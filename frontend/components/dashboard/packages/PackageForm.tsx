@@ -23,6 +23,8 @@ import type {
   AgentProfile,
 } from "../shared/types";
 import type { RouterInfo } from "../data/dashboard-data";
+import { canUse } from "../shared/features";
+import { useMe } from "../shared/useMe";
 import { PackageCapabilities } from "./PackageCapabilities";
 import { PackageStorefront } from "./PackageStorefront";
 
@@ -121,6 +123,8 @@ const DATA_GB = Array.from({ length: 20 }, (_, i) => i + 1);
 /** The standard a new package starts with: 10 Mbps both ways and, when it ends by data, 5 GB. */
 const STANDARD_MBPS = 10;
 const STANDARD_GB = 5;
+/** Speeds to go on at after the data (Mbps). */
+const SLOW_SPEEDS = [0.25, 0.5, 1, 2, 3, 5];
 /** What is typed in the price box: digits and one dot. */
 const priceText = (raw: string) => {
   const [whole, ...rest] = raw.replace(/[^0-9.]/g, "").split(".");
@@ -287,6 +291,12 @@ export function PackageForm({
     });
   }
 
+  // After the data: stop, or go on slowly until the time ends (New features → Slow down after the data).
+  const me = useMe();
+  const slowSpeed = form.slowAfterMbps ?? 0;
+  const slowRow = form.limitBy === "both" && (canUse(me, "slow-down") || slowSpeed > 0);
+  const slowTooFast = slowRow && slowSpeed > 0 && form.downloadMbps > 0 && slowSpeed >= form.downloadMbps;
+
   // Speed: one choice, the same for download and upload.
   const sameSpeed = form.downloadMbps === form.uploadMbps;
   const presetSpeed = sameSpeed && (form.downloadMbps === 0 || SPEEDS.includes(form.downloadMbps));
@@ -410,7 +420,7 @@ export function PackageForm({
   const otherTrial = form.freeTrial && form.status === "Active"
     ? allPackages.find((p) => p.id !== ownId && p.freeTrial && p.status === "Active" && (p.applyToAllSites || applyScope === "all" || p.routerIps.some((ip) => form.routerIps.includes(ip))))
     : undefined;
-  const hasValidTargets = form.name.trim() !== "" && priceOk && !otherTrial && form.routerIps.length > 0 && validityOk && dataOk && !nameTaken && !nameInTrash;
+  const hasValidTargets = form.name.trim() !== "" && priceOk && !otherTrial && form.routerIps.length > 0 && validityOk && dataOk && !slowTooFast && !nameTaken && !nameInTrash;
   const priceOverCap = isAgentPriceOverCap(form);
 
   function handleSubmit(event: FormEvent) {
@@ -713,7 +723,7 @@ export function PackageForm({
             <br />
             <b>Data:</b> the package ends when the data is used up. No time limit.
             <br />
-            <b>Time + data:</b> it ends when either one runs out.
+            <b>Time + data:</b> it ends when either one runs out{slowRow ? ", or goes on slowly after the data until the time ends" : ""}.
             <br />
             <b>Starts counting:</b> at first sign-in the time keeps running after they sign off; only while online it pauses. Data always counts as they browse.
           </>
@@ -849,6 +859,34 @@ export function PackageForm({
                 </span>
               )}
               {!dataOk && <span className="text-xs font-semibold text-red-600">Choose the data amount.</span>}
+            </Row>
+          )}
+
+          {slowRow && (
+            <Row label="When data is used up" testId="data-end">
+              <MiniChoice
+                value={slowSpeed > 0 ? "slow" : "stop"}
+                onChange={(value) => update("slowAfterMbps", value === "slow" ? slowSpeed || 1 : 0)}
+                options={[
+                  ["stop", "Stop"],
+                  ["slow", "Slow down"],
+                ] as const}
+                testIdPrefix="data-end"
+              />
+              {slowSpeed > 0 && (
+                <select
+                  aria-label="Slow speed"
+                  data-testid="slow-speed"
+                  value={String(slowSpeed)}
+                  onChange={(event) => update("slowAfterMbps", Number(event.target.value))}
+                  className={smallSelect}
+                >
+                  {[...new Set([...SLOW_SPEEDS, slowSpeed])].sort((a, b) => a - b).map((n) => (
+                    <option key={n} value={String(n)}>{n < 1 ? `${n * 1000} Kbps` : `${n} Mbps`}</option>
+                  ))}
+                </select>
+              )}
+              {slowTooFast && <span className="text-xs font-semibold text-red-600">Choose less than the package&apos;s own speed.</span>}
             </Row>
           )}
 

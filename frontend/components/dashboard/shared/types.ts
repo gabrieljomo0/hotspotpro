@@ -91,6 +91,8 @@ export type Package = {
   pushedToAgentIds: string[];
   // Made by an agent: hidden and not sellable until the owner approves it (and its price).
   pendingApproval?: boolean;
+  /** Time + data: Mbps it goes on at once the data is used up; 0 or missing = the internet stops. */
+  slowAfterMbps?: number;
   /** Names it had before it was renamed (newest first). */
   formerNames?: string[];
 };
@@ -108,6 +110,8 @@ export type PackageInput = {
   throttleAtValue: number | null;
   throttleAtUnit: FupUnit;
   throttleSpeedMbps: number;
+  /** See Package. */
+  slowAfterMbps?: number;
   price: string;
   devices: number;
   /** first = locked to the first device; switch = one at a time, newest takes over; together = `devices` at once. */

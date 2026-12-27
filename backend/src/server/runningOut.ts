@@ -12,7 +12,7 @@ import { letIn, onlineCodes, phonesOf, routerOf } from "./letIn";
 import { countPurchase } from "./loyalty";
 import {
   deviceRule, findPackageByName, findVoucher, list, logActivity, normalizeMac, oneDay, packageBytes, packageSeconds, priceOf, routerAllowsPackage, updateVoucher,
-  voucherAllowedOnRouter, voucherBytes, voucherCountFrom, voucherLimitBy, voucherSeconds, voucherUsesCalendar, type Pkg, type Vch,
+  voucherAllowedOnRouter, slowSpeed, voucherBytes, voucherCountFrom, voucherLimitBy, voucherSeconds, voucherUsesCalendar, type Pkg, type Vch,
 } from "./packages";
 import { payCountry, paymentMode } from "./payments";
 import { portalOrigin } from "./provision";
@@ -83,7 +83,7 @@ export function voucherLeft(v: Vch, pkg: Pkg, now = Date.now()): Left {
       secondsLeft = Math.max(0, Math.floor((endsAtMs - now) / 1000));
     } else secondsLeft = Math.max(0, durationSeconds - usedSeconds(v));
   }
-  const finished = v.status === "Expired" || (secondsLeft !== null && secondsLeft <= 0 && !!v.activatedAtMs) || (bytesLeft !== null && bytesLeft <= 0);
+  const finished = v.status === "Expired" || (secondsLeft !== null && secondsLeft <= 0 && !!v.activatedAtMs) || (bytesLeft !== null && bytesLeft <= 0 && !slowSpeed(v, pkg));
   return { durationSeconds, dataCapBytes, bytesUsed, bytesLeft, secondsLeft, endsAtMs, finished };
 }
 
@@ -100,7 +100,7 @@ export function lowOf(v: Vch, left: Left, s = runningOutSettings()): { by: "time
 export function topUpPackages(v: Vch, routerIp: string | null): Pkg[] {
   const own = findPackageByName(v.packageName);
   if (!own) return [];
-  const kind = (p: Pkg) => JSON.stringify([voucherLimitBy({ packageName: p.name }), voucherCountFrom({ packageName: p.name }), packageBytes(p) === null, p.downloadMbps, p.uploadMbps, deviceRule(p).mode, deviceRule(p).devices]);
+  const kind = (p: Pkg) => JSON.stringify([voucherLimitBy({ packageName: p.name }), voucherCountFrom({ packageName: p.name }), packageBytes(p) === null, p.downloadMbps, p.uploadMbps, p.slowAfterMbps || 0, deviceRule(p).mode, deviceRule(p).devices]);
   const mine = kind(own);
   // A voucher with rules of its own (set when it was made) only takes its own package.
   const special = voucherLimitBy(v) !== voucherLimitBy({ packageName: own.name }) || voucherCountFrom(v) !== voucherCountFrom({ packageName: own.name }) || (v.devices ?? deviceRule(own).devices) !== deviceRule(own).devices;

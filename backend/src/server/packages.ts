@@ -25,6 +25,8 @@ export type Pkg = {
   featured?: boolean; displayOrder?: number;
   /** Names it had before a rename: a voucher saved under the old name still finds it. */
   formerNames?: string[];
+  /** Time + data: Mbps the customer goes on at once the data is used up, until the time ends. Missing or 0: the internet stops. */
+  slowAfterMbps?: number;
 };
 
 /**
@@ -154,6 +156,18 @@ export function voucherSeconds(voucher: { extraSeconds?: number }, pkg: Pkg) {
 export function voucherBytes(voucher: { extraBytes?: number }, pkg: Pkg): number | null {
   const cap = packageBytes(pkg);
   return cap === null ? null : cap + Math.max(0, Number(voucher.extraBytes) || 0);
+}
+/** The speed after the data is used up, or null when the internet stops then. Only with a time limit too: it would never end otherwise. */
+export function slowSpeed(voucher: { limitBy?: string; packageName?: string }, pkg: Pkg | null | undefined): { up: number; down: number } | null {
+  const slow = Number(pkg?.slowAfterMbps);
+  if (!pkg || !(slow > 0) || packageBytes(pkg) === null || voucherLimitBy(voucher) !== "both") return null;
+  // Never faster than the package itself (0 there = no limit).
+  const under = (normal: number | undefined) => Math.min(slow, normal === 0 ? Infinity : normal ?? 5);
+  return { up: under(pkg.uploadMbps), down: under(pkg.downloadMbps) };
+}
+/** The data after which this voucher's internet ends. Null: data does not end it (no limit, or it slows down instead). */
+export function voucherStopBytes(voucher: Vch, pkg: Pkg | null | undefined): number | null {
+  return !pkg || voucherLimitBy(voucher) === "days" || slowSpeed(voucher, pkg) ? null : voucherBytes(voucher, pkg);
 }
 export const HOLD_MESSAGE = {
   paused: "Your internet is paused. Please ask the WiFi owner.",

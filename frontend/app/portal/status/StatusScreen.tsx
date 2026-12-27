@@ -36,6 +36,8 @@ type Status = {
   endsAtMs: number | null;
   activatedAtMs: number | null;
   finished: boolean;
+  /** Speed after the data is used up; null: the internet stops then. */
+  slowMbps?: number | null;
   /** Shown only on the phone that has the voucher: lets the customer take it to a new phone. */
   moveCode?: string | null;
 };
@@ -74,6 +76,8 @@ function endingNote(st: Status): string {
       : st.countFrom === "usage"
         ? `when you have been online for ${total} in total (time only counts while you are connected)`
         : `on ${ends} (the clock keeps running even when you are not connected)`;
+  const slow = cap && st.slowMbps ? st.slowMbps : null;
+  if (byTime && slow) return `Your WiFi ends ${byTime}. After ${cap} of data it goes on, at up to ${slow} Mbps.`;
   const byData = cap ? `when your ${cap} of data is used up` : null;
   if (byTime && byData) return `Your WiFi ends ${byTime}, or ${byData}, whichever comes first.`;
   if (byTime) return `Your WiFi ends ${byTime}. There is no data limit.`;

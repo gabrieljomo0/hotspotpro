@@ -24,7 +24,7 @@ import {
   addUsage, allSessions, getSession, nasKeyOf, noteNas, saveSession, secretFor, sessionsFor,
 } from "./store";
 import {
-  type Pkg, type Vch, deviceRule, normalizeMac, rosRate, findPackageByName, findVoucher, list, packageSeconds, voucherBytes, voucherSeconds, HOLD_MESSAGE, updateVoucher, voucherLimitBy, voucherUsesCalendar, packageIsOff, PACKAGE_OFF_MESSAGE,
+  type Pkg, type Vch, deviceRule, normalizeMac, rosRate, findPackageByName, findVoucher, list, packageSeconds, voucherBytes, voucherSeconds, HOLD_MESSAGE, updateVoucher, voucherLimitBy, voucherUsesCalendar, slowSpeed, voucherStopBytes, packageIsOff, PACKAGE_OFF_MESSAGE,
   businessPhone,
 } from "./packages";
 import { forEachTenant, getState, getTenant, listTenants, setState, tenantsForVoucher, withTenant } from "./store";
@@ -272,7 +272,11 @@ export function decide(
 
   const cap = limitBy === "days" ? null : voucherBytes(voucher, pkg);
   const used = Math.max(usedBytes(voucher.code), voucher.bytesUsed ?? 0);
-  if (cap !== null && used >= cap) return { ok: false, reason: "Your data is finished." };
+  const slow = slowSpeed(voucher, pkg);
+  if (cap !== null && used >= cap && !slow) return { ok: false, reason: "Your data is finished." };
+  // The router ends the session at the limit and the phone signs in again by itself: slow from then on. The router's
+  // last count can come a little short, so a few leftovers count as finished.
+  const slowNow = !!slow && cap !== null && cap - used < 1_000_000;
 
   // The voucher's own device limit (set when it was made) wins over the package's.
   // "switch": the new phone is let in (limit 2) and the profile's on-login signs the old one out.
@@ -288,8 +292,8 @@ export function decide(
   return {
     ok: true,
     seconds,
-    bytesLeft: cap === null ? null : cap - used,
-    rate: pkg ? `${mbps(pkg.uploadMbps)}/${mbps(pkg.downloadMbps)}` : "5000k/5000k",
+    bytesLeft: cap === null || slowNow ? null : cap - used,
+    rate: slowNow ? `${mbps(slow.up)}/${mbps(slow.down)}` : `${mbps(pkg.uploadMbps)}/${mbps(pkg.downloadMbps)}`,
     interim: 30,
     devices,
     // Mikrotik-Group → HotSpot user profile (must exist on router via packageProfileLines).
@@ -609,7 +613,7 @@ function recordAccounting(request: Packet, source: string): void {
     if (voucher && session.byCustomer) loggedOut(voucher, session.callingStation, nowMs);
     if (voucher) {
       const pkg = findPackageByName(voucher.packageName);
-      const cap = voucherLimitBy(voucher) === "days" ? null : pkg ? voucherBytes(voucher, pkg) : null;
+      const cap = voucherStopBytes(voucher, pkg);
       const online = !voucherUsesCalendar(voucher) && voucherLimitBy(voucher) !== "data";
       const spent = online ? usedSeconds(voucher) : 0;
       const timeSpent = online && !!pkg && spent >= voucherSeconds(voucher, pkg);

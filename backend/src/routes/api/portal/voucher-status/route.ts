@@ -3,6 +3,7 @@ import { atLimit, clientIp, crowdLimited, limited } from "@/server/limit";
 import {
   findPackageByName,
   findVoucher,
+  slowSpeed,
   voucherAllowedOnRouter,
   voucherCountFrom,
   voucherLimitBy,
@@ -54,6 +55,8 @@ export async function POST(request: Request) {
       endsAtMs,
       activatedAtMs: v.activatedAtMs ?? null,
       finished,
+      // Speed after the data is used up; null: the internet stops then.
+      slowMbps: slowSpeed(v, pkg)?.down ?? null,
       // Only for the phone that has the voucher: its address is the proof.
       moveCode: v.boundMac && !finished ? moveCodeFor(v, String(body.mac ?? "").slice(0, 40)) : null,
     },

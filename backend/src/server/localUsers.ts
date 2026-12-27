@@ -6,10 +6,10 @@
 import { deviceRememberRos } from "./hotspotPolicy";
 import { HOTSPOT_IDLE, HOTSPOT_KEEPALIVE } from "./routeros";
 import { voucherOnlyLogin } from "./hotspotPages";
-import { LOGIN_TAKEOVER, logoutApplyLine } from "./hotspotLogout";
+import { LOGIN_TAKEOVER, SLOW_SUFFIX, logoutApplyLine } from "./hotspotLogout";
 import { autoLoginFetchLines, latestTicketForToken, openTicketsForToken } from "./portalLogin";
 import { getState, setState } from "./store";
-import { type Pkg, type Vch, packageIsOff, deviceRule, rosRate, findPackageByName, findVoucher, list, normalizeMac, packageSeconds, voucherBytes, voucherSeconds, routerAllowsPackage, voucherAllowedOnRouter, voucherCountFrom, voucherLimitBy } from "./packages";
+import { type Pkg, type Vch, packageIsOff, deviceRule, rosRate, findPackageByName, findVoucher, list, normalizeMac, packageSeconds, slowSpeed, voucherBytes, voucherSeconds, routerAllowsPackage, voucherAllowedOnRouter, voucherCountFrom, voucherLimitBy } from "./packages";
 
 /** How many voucher accounts one check-in may add/remove. Kept modest so weak links stay fast. */
 const BATCH = 80;
@@ -173,9 +173,30 @@ function macBindLine() {
   return `:do { :foreach i in=[/ip hotspot active find] do={ :local u [/ip hotspot active get $i user]; :local m [/ip hotspot active get $i mac-address]; :local su 1; :do { :set su [/ip hotspot user profile get [find where name=[/ip hotspot user get [find where name=$u comment="HotspotPro"] profile]] shared-users] } on-error={ }; :if ([:len $u] > 0 && [:len $m] > 0 && $su = 1 && [:len [/ip hotspot user find where name=$u comment="HotspotPro"]] > 0) do={ :local cur ""; :do { :set cur [/ip hotspot user get [find where name=$u comment="HotspotPro"] mac-address] } on-error={ }; :if ([:len $cur] = 0) do={ /ip hotspot user set [find where name=$u comment="HotspotPro"] mac-address=$m } } } } on-error={ }`;
 }
 
+/** The package's profile and, when it slows down after its data, the slow twin (see hotspotLogout.ts). */
 function emitProfile(pkg: Pkg | null, fallbackName: string, lines: string[]) {
   const name = profileName(pkg, fallbackName);
-  const seconds = pkg ? packageSeconds(pkg) : 86400;
+  emitOneProfile(name, pkg, rate(pkg), lines);
+  const slow = slowSpeed({ limitBy: "both" }, pkg);
+  if (slow) emitOneProfile(name + SLOW_SUFFIX, pkg, `${rosRate(slow.up)}/${rosRate(slow.down)}`, lines);
+  return name;
+}
+
+/** Slow twins in use by the vouchers on this site, also those with a device count of their own. */
+function slowProfileNames(): string[] {
+  const names = new Set<string>(), seen = new Set<string>(), packages = packageMap();
+  for (const pkg of packages.values()) if (slowSpeed({ limitBy: "both" }, pkg)) names.add(profileName(pkg, pkg.name) + SLOW_SUFFIX);
+  for (const v of list<Vch>("vouchers")) {
+    const key = `${v?.packageName}|${v?.devices ?? ""}`;
+    if (!v?.packageName || seen.has(key)) continue;
+    seen.add(key);
+    const pkg = pkgForVoucher(packages.get(v.packageName) ?? findPackageByName(v.packageName), v);
+    if (pkg && slowSpeed({ limitBy: "both" }, pkg)) names.add(profileName(pkg, pkg.name) + SLOW_SUFFIX);
+  }
+  return [...names];
+}
+
+function emitOneProfile(name: string, pkg: Pkg | null, speed: string, lines: string[]) {
   const rule = deviceRule(pkg);
   // "switch": the router must let the 2nd phone log in so on-login can sign the old one out.
   const devices = rule.mode === "switch" ? 2 : rule.devices;
@@ -186,14 +207,13 @@ function emitProfile(pkg: Pkg | null, fallbackName: string, lines: string[]) {
   // property makes the router refuse the whole add (seen on a hAP ax S: "User Profile add failed").
   // The comment is set on its own below and may fail there harmlessly.
   lines.push(`:do { :if ([:len [/ip hotspot user profile find where name=${q}]] = 0) do={ /ip hotspot user profile add name=${q}; :put ("HotspotPro: User Profile " . ${q} . " created") } } on-error={ :log warning ("HotspotPro: User Profile add failed for " . ${q}) }`);
-  lines.push(`:do { /ip hotspot user profile set [find where name=${q}] rate-limit=${rate(pkg)} } on-error={ }`);
+  lines.push(`:do { /ip hotspot user profile set [find where name=${q}] rate-limit=${speed} } on-error={ }`);
   lines.push(`:do { /ip hotspot user profile set [find where name=${q}] shared-users=${devices} } on-error={ }`);
   lines.push(`:do { /ip hotspot user profile set [find where name=${q}] on-login=${rule.mode === "switch" ? LOGIN_TAKEOVER : '""'} } on-error={ }`);
   lines.push(`:do { /ip hotspot user profile set [find where name=${q}] session-timeout=0s } on-error={ }`);
   lines.push(`:do { /ip hotspot user profile set [find where name=${q}] idle-timeout=${HOTSPOT_IDLE} } on-error={ }`);
   lines.push(`:do { /ip hotspot user profile set [find where name=${q}] keepalive-timeout=${HOTSPOT_KEEPALIVE} } on-error={ }`);
   lines.push(`:do { /ip hotspot user profile set [find where name=${q}] mac-cookie-timeout=${deviceRememberRos()} } on-error={ }`);
-  return name;
 }
 
 /** Router-side record of the package profile names HotspotPro made (a /system script's source). */
@@ -233,7 +253,7 @@ function staleProfileCleanupLine(keep: string[], known: string[] = []) {
     `:local hpKeep {${list}};`,
     `:local hpOld [:toarray ""]; :do { :set hpOld [:toarray [/system script get [find where name=${PROFILE_LIST_SCRIPT}] source]] } on-error={ };`,
     knownList ? `:local hpKnown {${knownList}};` : `:local hpKnown [:toarray ""];`,
-    `:foreach p in=[/ip hotspot user profile find] do={ :local n [/ip hotspot user profile get $p name]; :local c ""; :do { :set c [/ip hotspot user profile get $p comment] } on-error={ }; :if ((([:typeof [:find $hpOld $n]] != "nil") || ([:typeof [:find $hpKnown $n]] != "nil") || ([:pick $c 0 11] = "HotspotPro:")) && [:typeof [:find $hpKeep $n]] = "nil" && [:len [/ip hotspot user find where profile=$n]] = 0) do={ :do { /ip hotspot user profile remove $p; :put ("HotspotPro: removed User Profile " . $n . " (package deleted on the site)") } on-error={ } } };`,
+    `:foreach p in=[/ip hotspot user profile find] do={ :local n [/ip hotspot user profile get $p name]; :local c ""; :do { :set c [/ip hotspot user profile get $p comment] } on-error={ }; :if ((([:typeof [:find $hpOld $n]] != "nil") || ([:typeof [:find $hpKnown $n]] != "nil") || ([:pick $c 0 11] = "HotspotPro:") || ($n ~ "${SLOW_SUFFIX}")) && [:typeof [:find $hpKeep $n]] = "nil" && [:len [/ip hotspot user find where profile=$n]] = 0) do={ :do { /ip hotspot user profile remove $p; :put ("HotspotPro: removed User Profile " . $n . " (package deleted on the site)") } on-error={ } } };`,
     `:if ([:len [/system script find where name=${PROFILE_LIST_SCRIPT}]] = 0) do={ /system script add name=${PROFILE_LIST_SCRIPT} source="${csv}" comment="HotspotPro: package profile names (do not edit)" } else={ :if ([/system script get [find where name=${PROFILE_LIST_SCRIPT}] source] != "${csv}") do={ /system script set [find where name=${PROFILE_LIST_SCRIPT}] source="${csv}" } }`,
     `} on-error={ }`,
   ].join(" ");
@@ -259,7 +279,7 @@ function emitPackageProfiles(routerIp: string, lines: string[]) {
   }
   if (seen.size > 0) {
     lines.push(`:put ("HotspotPro: ${seen.size} package profile(s) on this router")`);
-    lines.push(staleProfileCleanupLine([...seen], knownProfileNames()));
+    lines.push(staleProfileCleanupLine([...seen, ...slowProfileNames()], knownProfileNames()));
     // New profiles get the logout code (clears cookies, brings the portal back) this same check-in.
     lines.push(logoutApplyLine());
   }
@@ -284,6 +304,21 @@ export function packageProfileLines(routerIp: string): string[] {
   return lines;
 }
 
+/**
+ * Add or update one hotspot user. With a slow twin, a voucher whose data is used up on this router goes to (or stays on) the
+ * slow profile without a data limit; more data given later brings it back to the normal one.
+ */
+function userLine(name: string, secret: string, user: WantedUser, uptime: string, bytes: number, mac: string) {
+  const n = quote(name), profile = profileName(user.pkg, user.name);
+  const slow = bytes > 0 && !!slowSpeed({ limitBy: user.limitBy }, user.pkg);
+  const set = `password=${secret} profile=${slow ? "$hpP" : quote(profile)} limit-uptime=${uptime} limit-bytes-total=${slow ? "$hpB" : bytes}${mac}`;
+  const find = `[/ip hotspot user find where name=${n}]`;
+  const pick = slow
+    ? `:local hpP ${quote(profile)}; :local hpB ${bytes}; :do { :local hpU ${find}; :if ([:len $hpU] > 0 && [:len [/ip hotspot user profile find where name=${quote(profile + SLOW_SUFFIX)}]] > 0) do={ :if (([/ip hotspot user get $hpU bytes-in] + [/ip hotspot user get $hpU bytes-out]) >= $hpB) do={ :set hpP ${quote(profile + SLOW_SUFFIX)}; :set hpB 0 } } } on-error={ }; `
+    : "";
+  return `:do { ${pick}:if ([:len ${find}] = 0) do={ /ip hotspot user add name=${n} ${set} comment="HotspotPro" } else={ /ip hotspot user set [find where name=${n}] ${set} disabled=no } } on-error={ }`;
+}
+
 function emitUsers(users: WantedUser[], pin: boolean, lines: string[]) {
   const profiles = new Set<string>();
   for (const user of users) {
@@ -297,19 +332,10 @@ function emitUsers(users: WantedUser[], pin: boolean, lines: string[]) {
     const cap = (user.pkg ? voucherBytes(user, user.pkg) : 0) ?? 0;
     const uptime = user.limitBy === "data" ? "0s" : rosDuration(seconds);
     const bytes = user.limitBy === "days" ? 0 : cap;
-    const limits = `limit-uptime=${uptime} limit-bytes-total=${bytes}`;
-    const profile = quote(profileName(user.pkg, user.name));
     const secret = quote(pin ? user.name : user.password || user.name);
     const macSet = user.mac ? ` mac-address=${user.mac}` : deviceRule(user.pkg).mode === "first" ? "" : " mac-address=00:00:00:00:00:00";
-    lines.push(
-      `:do { :if ([:len [/ip hotspot user find where name=${quote(user.name)}]] = 0) do={ /ip hotspot user add name=${quote(user.name)} password=${secret} profile=${profile} ${limits}${macSet} comment="HotspotPro" } else={ /ip hotspot user set [find where name=${quote(user.name)}] password=${secret} profile=${profile} ${limits}${macSet} disabled=no } } on-error={ }`,
-    );
-    if (user.mac) {
-      const macName = quote(user.mac);
-      lines.push(
-        `:do { :if ([:len [/ip hotspot user find where name=${macName}]] = 0) do={ /ip hotspot user add name=${macName} password=${macName} profile=${profile} ${limits} mac-address=${user.mac} comment="HotspotPro" } else={ /ip hotspot user set [find where name=${macName}] password=${macName} profile=${profile} ${limits} mac-address=${user.mac} disabled=no } } on-error={ }`,
-      );
-    }
+    lines.push(userLine(user.name, secret, user, uptime, bytes, macSet));
+    if (user.mac) lines.push(userLine(user.mac, quote(user.mac), user, uptime, bytes, ` mac-address=${user.mac}`));
   }
 }
 
@@ -335,6 +361,8 @@ function userSig(user: WantedUser, pin: boolean) {
     user.limitBy === "data" ? "0s" : rosDuration(seconds),
     user.limitBy === "days" ? 0 : cap,
     user.mac,
+    // Only when it is on, so switching to this version does not send every voucher again.
+    ...(slowSpeed({ limitBy: user.limitBy }, user.pkg) ? ["slow"] : []),
   ].join("|");
 }
 
@@ -508,15 +536,12 @@ export function ensureOneLocalUser(
   const cap = (user.pkg ? voucherBytes(user, user.pkg) : 0) ?? 0;
   const uptime = user.limitBy === "data" ? "0s" : rosDuration(seconds);
   const bytes = user.limitBy === "days" ? 0 : cap;
-  const limits = `limit-uptime=${uptime} limit-bytes-total=${bytes}`;
   const macSet = user.mac ? ` mac-address=${user.mac}` : deviceRule(user.pkg).mode === "first" ? "" : " mac-address=00:00:00:00:00:00";
   const lines: string[] = ["# HotspotPro ensure one voucher (Connect)"];
   // Package profile when possible (speed limits); login still works on default if it is missing.
   if (user.pkg) emitProfile(user.pkg, user.name, lines);
   const profile = user.pkg ? quote(profileName(user.pkg, user.name)) : `"default"`;
-  lines.push(
-    `:do { :if ([:len [/ip hotspot user find where name=${quote(user.name)}]] = 0) do={ /ip hotspot user add name=${quote(user.name)} password=${secret} profile=${profile} ${limits}${macSet} comment="HotspotPro" } else={ /ip hotspot user set [find where name=${quote(user.name)}] password=${secret} profile=${profile} ${limits}${macSet} disabled=no } } on-error={ }`,
-  );
+  lines.push(userLine(user.name, secret, user, uptime, bytes, macSet));
   // If the package profile is missing, fall back so /login still accepts the voucher.
   lines.push(
     `:do { :if ([:len [/ip hotspot user profile find where name=${profile}]] = 0) do={ /ip hotspot user set [find where name=${quote(user.name)}] profile=default } } on-error={ }`,

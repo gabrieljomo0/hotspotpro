@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { sessionFromRequest, type Session } from "@/server/auth";
 import { AGENT_NEEDS, agentMayDo } from "@/server/agentCustomer";
 import { loyaltyFor, loyaltyKey, loyaltyProgress, spendReward } from "@/server/loyalty";
-import { addVoucher, findPackageByName, findVoucher, list, packageBytes, packageSeconds, uniqueCode, updateVoucher, voucherBytes, voucherLimitBy, voucherSeconds, voucherUsesCalendar, type Pkg, type Vch } from "@/server/packages";
+import { addVoucher, findPackageByName, findVoucher, list, packageBytes, packageSeconds, uniqueCode, updateVoucher, voucherBytes, voucherStopBytes, voucherLimitBy, voucherSeconds, voucherUsesCalendar, type Pkg, type Vch } from "@/server/packages";
 import { letIn } from "@/server/letIn";
 import { usedBytes, usedSeconds } from "@/server/radius";
 import { staffMaySeeVoucher, staffOf, staffPerms } from "@/server/staff";
@@ -82,8 +82,8 @@ export async function POST(request: Request) {
     if (voucherLimitBy(v) === "data") return no("This voucher has no time limit, only data. Top up its data instead.", 400);
     const add = Math.round(minutes * 60);
     const ended = v.status === "Expired" || (!!v.expiresAtMs && v.expiresAtMs <= now);
-    const cap = pkg && voucherLimitBy(v) === "both" ? packageBytes(pkg) : null;
-    if (ended && cap !== null && (v.bytesUsed ?? 0) >= cap + (v.extraBytes ?? 0)) return no("This customer's data is finished too. Use Renew, or add data first.", 400);
+    const cap = voucherStopBytes(v, pkg);
+    if (ended && cap !== null && (v.bytesUsed ?? 0) >= cap) return no("This customer's data is finished too. Use Renew, or add data first.", 400);
     // The clock already runs: it ends later. One that ran out starts again from now.
     const expiresAtMs = clock ? Math.max(now, v.expiresAtMs ?? now) + add * 1000 : undefined;
     updateVoucher(v.code, {
@@ -98,7 +98,7 @@ export async function POST(request: Request) {
     const limitBy = voucherLimitBy(v), calendar = voucherUsesCalendar(v);
     const used = Math.max(usedBytes(v.code), v.bytesUsed ?? 0), spent = usedSeconds(v);
     const cap = limitBy === "days" ? null : voucherBytes(v, pkg);
-    const over = v.status === "Expired" || (calendar && !!v.expiresAtMs && v.expiresAtMs <= now) || (cap !== null && used >= cap) || (!calendar && limitBy !== "data" && spent >= voucherSeconds(v, pkg));
+    const over = v.status === "Expired" || (calendar && !!v.expiresAtMs && v.expiresAtMs <= now) || (voucherStopBytes(v, pkg) !== null && used >= voucherStopBytes(v, pkg)!) || (!calendar && limitBy !== "data" && spent >= voucherSeconds(v, pkg));
     if (!over) return no("This voucher still has time and data. Add time or data instead.", 400);
     const allSeconds = Math.max(v.extraSeconds ?? 0, spent) + packageSeconds(pkg);
     updateVoucher(v.code, {
@@ -134,7 +134,7 @@ export async function POST(request: Request) {
       : v.activatedAtMs + voucherSeconds(next, to) * 1000;
     if (expiresAtMs && expiresAtMs <= now) return no("This customer has already used more time than that package gives.", 400);
     if (!calendar && voucherLimitBy(next) !== "data" && (v.secondsUsed ?? 0) >= voucherSeconds(next, to)) return no("This customer has already used more time than that package gives.", 400);
-    const cap = voucherLimitBy(next) === "days" ? null : voucherBytes(next, to);
+    const cap = voucherStopBytes(next, to);
     if (cap !== null && Math.max(usedBytes(v.code), v.bytesUsed ?? 0) >= cap) return no("This customer has already used more data than that package gives.", 400);
     updateVoucher(v.code, { changes: withChange(v, { at: now, kind: "package", packageName: v.packageName, by }), packageName: next.packageName, devices: undefined, pruneEnabled: undefined, pruneAfterDays: undefined, limitBy: undefined, countFrom: undefined, expiresAtMs, ...(v.status === "Expired" && v.activatedAtMs ? { status: "Used" as const } : {}) });
   } else if (action === "pause" || action === "block") {

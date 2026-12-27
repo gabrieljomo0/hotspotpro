@@ -11,6 +11,7 @@ import {
   updateVoucher,
   HOLD_MESSAGE,
   voucherBytes,
+  slowSpeed,
   voucherSeconds,
   voucherAllowedOnRouter,
   packageIsOff,
@@ -103,7 +104,7 @@ export async function POST(request: Request) {
 
   const cap = limitBy === "days" ? null : voucherBytes(v, pkg);
   const used = Math.max(usedBytes(v.code), v.bytesUsed ?? 0);
-  if (cap !== null && used >= cap) {
+  if (cap !== null && used >= cap && !slowSpeed(v, pkg)) {
     return NextResponse.json(
       { valid: false, code: "used", message: "This voucher has already been used. Its data is finished." },
       { status: 403 },

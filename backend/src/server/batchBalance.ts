@@ -1,7 +1,7 @@
 // What a whole batch gave, what was used of it, what was lost and what is left: the sum of its vouchers, each worked
 // out as on its own page (voucherBalance.ts). A voucher nobody has used yet still has everything.
 
-import { findPackageByName, list, voucherBytes, voucherLimitBy, voucherSeconds, voucherUsesCalendar, type Pkg, type Vch } from "./packages";
+import { findPackageByName, list, slowSpeed, voucherBytes, voucherLimitBy, voucherSeconds, voucherUsesCalendar, type Pkg, type Vch } from "./packages";
 import { allSessions, allVoucherSpells } from "./store";
 import { voucherBalance } from "./voucherBalance";
 
@@ -58,7 +58,7 @@ export function batchBalances(vouchers: Vch[], now = Date.now()): Map<string, Ba
       givenSeconds: voucherSeconds(v, pkg), givenBytes: limitBy === "days" ? null : voucherBytes(v, pkg),
       usedBytes, countedSeconds: Math.max(v.secondsUsed ?? 0, s?.seconds ?? 0), online: s?.online ?? [],
     });
-    const spent = (b.time && b.time.left <= 0) || (b.data.given !== null && (b.data.left ?? 0) <= 0);
+    const spent = (b.time && b.time.left <= 0) || (b.data.given !== null && (b.data.left ?? 0) <= 0 && !slowSpeed(v, pkg));
     const fresh = !started && !ended && v.status === "Available";
     if (fresh) sum.unused += 1; else if (ended || spent) sum.finished += 1; else sum.inUse += 1;
     if (b.time) {

@@ -173,7 +173,7 @@ const ROUTER_LOCKED = [
   "defaultSetup", "siteId", "apiUsername", "apiPassword", "radiusSecret", "adminPasswordSetAt", "adminPasswordDismissed", "routerUsers", "autoBackup", "backupTime",
 ] as const;
 /** Package fields that set what is charged: only the owner changes them. */
-const PACKAGE_LOCKED = ["price", "agentPrice", "durationValue", "durationUnit", "fupValue", "fupUnit", "downloadMbps", "uploadMbps"] as const;
+const PACKAGE_LOCKED = ["price", "agentPrice", "durationValue", "durationUnit", "fupValue", "fupUnit", "slowAfterMbps", "downloadMbps", "uploadMbps"] as const;
 
 function keepFields(row: Row, before: Row, fields: readonly string[]): Row {
   const out: Row = { ...row };

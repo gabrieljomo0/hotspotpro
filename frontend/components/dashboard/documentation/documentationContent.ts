@@ -149,6 +149,17 @@ export const DOCUMENTATION: DocCategory[] = [
           "Packages an agent made are marked so you can check the price. Deleted packages can be brought back from Recently deleted.",
         ],
       },
+      {
+        id: "slow-down",
+        title: "Slow down after the data",
+        feature: "slow-down",
+        summary: "For Time + data packages: Time & data → When data is used up → Slow down, then the speed.",
+        points: [
+          "When the data is used up the internet goes on at the slow speed until the time ends. Set to Stop, it ends there, as before.",
+          "On a MikroTik the phone may lose the internet for a moment and comes back by itself. On a Virtual Gateway the customer types the voucher again.",
+          "Adding data to the voucher makes it fast again.",
+        ],
+      },
     ],
   },
   {

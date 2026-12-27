@@ -7,7 +7,7 @@ import type { Me } from "./useMe";
 /** One thing to try yourself on the live site before releasing. */
 export type TestStep = { id: string; text: string; href?: string };
 
-export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps" | "ip-binding" | "rewards" | "voucher-move" | "running-out" | "device-page";
+export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps" | "ip-binding" | "rewards" | "voucher-move" | "running-out" | "device-page" | "slow-down";
 
 export type Feature = {
   key: FeatureKey;
@@ -269,6 +269,24 @@ export const FEATURES: Feature[] = [
     checkedOnTestCopy: [
       "Only the browser that opened it can see the page, and a copied link does not work twice",
       "It closes after half an hour without use, or two hours at most",
+    ],
+  },
+  {
+    key: "slow-down",
+    name: "Slow down after the data",
+    about: "A Time + data package can go on at a slow speed when its data is used up, instead of stopping, until its time ends. The router does it by itself.",
+    tryHref: "/dashboards/packages/create",
+    paths: [],
+    steps: [
+      { id: "make", text: "Make a package with Time + data: 1 hour, 50 MB, When data is used up: Slow down to 1 Mbps. Then make a voucher from it.", href: "/dashboards/packages/create" },
+      { id: "use", text: "Sign in with it on a phone and use more than 50 MB, for example with a video. The internet may stop for a moment and then go on, slower." },
+      { id: "no-login", text: "The phone should not have to type the voucher again. If it does, tell HotspotPro which router model it is." },
+      { id: "topup", text: "Top up that voucher's data (Active Users → the customer). It should be fast again." },
+      { id: "end", text: "When the hour is over the internet should stop and the login page open, as before." },
+      { id: "others", text: "Check that a package without it still stops when its data is used up." },
+    ],
+    checkedOnTestCopy: [
+      "The login server and the lines sent to the router were tested, not a real MikroTik",
     ],
   },
 ];

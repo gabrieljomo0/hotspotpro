@@ -39,7 +39,7 @@ THE DASHBOARD (left sidebar)
 Main
 - Dashboard: the home page with today's figures, recent sales and quick actions.
 - Vouchers: Wi-Fi access codes. You generate them in batches for a package, can push a batch to an agent and/or to one or more routers, print them, and see each voucher's state (Available, Used, Expired). Giveaway and Free Trial vouchers are free and never count as sales.
-- Packages: what you sell — a price plus time and/or data limits and speed. Vouchers are made from a package. Active: on sale. Hidden: not sold on the login page, but its vouchers still work. Disabled: its vouchers stop working until it is Active again. Featured packages show first on the login page.
+- Packages: what you sell — a price plus time and/or data limits and speed. Vouchers are made from a package. Active: on sale. Hidden: not sold on the login page, but its vouchers still work. Disabled: its vouchers stop working until it is Active again. Featured packages show first on the login page. A Time + data package can slow down instead of stopping when its data is used up (Packages → the package → Time & data → When data is used up), if that choice shows; the time still ends it.
 - Trash: deleted vouchers, batches, packages and routers wait here for 7 days; restore them before they are cleared.
 - Active Users: people connected to your hotspots right now, with their data use and time left; you can disconnect someone.
 - Agents: the people who sell your vouchers. Each agent can be tied to a router, has a commission rate (their own, or the business default), a wallet, a PIN, devices and permissions. From an agent you can open Performance, Activity & audit, Devices, PIN & security and Support tickets. Agents sign in to their own agent portal.

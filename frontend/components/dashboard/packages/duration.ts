@@ -50,11 +50,13 @@ export function packageLimitText(pkg: {
   limitBy?: "days" | "data" | "both";
   fupValue: number | null;
   fupUnit: string;
+  slowAfterMbps?: number;
 }): string {
   const time = durationLabel(pkg.durationValue, pkg.durationUnit);
   const data = pkg.fupValue ? `${pkg.fupValue} ${pkg.fupUnit}` : "Unlimited data";
   const by = pkg.limitBy ?? "days";
   if (by === "data") return data;
+  if (by === "both" && pkg.fupValue && pkg.slowAfterMbps) return `${time}, slower after ${data}`;
   if (by === "both" && pkg.fupValue) return `${time} or ${data}`;
   return time;
 }

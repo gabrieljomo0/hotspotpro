@@ -11,10 +11,17 @@
 // The phone reconnects by itself, checks the internet, meets the login page and shows the portal
 // (iPhone opens it, Android shows "Sign in to Wi-Fi network") - no "forget network" needed.
 //
+// A package that slows down after its data has a second profile, "<profile> hpslow": at the data limit the router itself
+// moves the voucher there and lifts that limit. The cookie stays, so the phone signs straight back in, at the slow speed. Only with a time limit,
+// or it would never end.
+//
 // Any other logout (screen off for the idle timeout, out of range for the keepalive) keeps the
 // cookie and the Wi-Fi, so the phone is logged straight back in when it talks again.
 // Cloud (RADIUS) vouchers have no local user: the server sends the same clean-up when one runs out.
 // Each Wi-Fi menu is parsed at run time, so a router without wifiwave2 or wireless is not affected.
+
+/** Name ending of the slow twin of a package's user profile. */
+export const SLOW_SUFFIX = " hpslow";
 
 const SOURCE = [
   `:local mac $"mac-address"; :local user $user; :local hpDone false;`,
@@ -23,7 +30,7 @@ const SOURCE = [
   `:if ([:len $u] > 0) do={`,
   `:do { :if ([/ip hotspot user get $u disabled]) do={ :set hpDone true } } on-error={ };`,
   `:do { :local lu [/ip hotspot user get $u limit-uptime]; :if ($lu > 0s && [/ip hotspot user get $u uptime] >= $lu) do={ :set hpDone true } } on-error={ };`,
-  `:do { :local lb [/ip hotspot user get $u limit-bytes-total]; :if ($lb > 0 && ([/ip hotspot user get $u bytes-in] + [/ip hotspot user get $u bytes-out]) >= $lb) do={ :set hpDone true } } on-error={ };`,
+  `:do { :local lb [/ip hotspot user get $u limit-bytes-total]; :if ($lb > 0 && ([/ip hotspot user get $u bytes-in] + [/ip hotspot user get $u bytes-out]) >= $lb) do={ :local sp ([/ip hotspot user get $u profile] . "${SLOW_SUFFIX}"); :if ([/ip hotspot user get $u limit-uptime] > 0s && [:len [/ip hotspot user profile find where name=$sp]] > 0) do={ /ip hotspot user set $u profile=$sp limit-bytes-total=0 } else={ :set hpDone true } } } on-error={ };`,
   `};`,
   `:if ($hpDone) do={`,
   `:if ([:len $mac] > 0) do={ :do { /ip hotspot cookie remove [find where mac-address=$mac] } on-error={ } };`,
