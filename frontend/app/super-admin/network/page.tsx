@@ -46,7 +46,7 @@ function OneRouter({ tenant, ip }: { tenant: string; ip: string }) {
           <div className="mb-4 rounded-2xl border border-line bg-surface p-3 sm:p-5">
             <NetworkMapView map={data.map} routerName={data.name.split(" (")[0]} picked={picked} onPick={(id) => setPicked((p) => (p === id ? null : id))} query="" />
           </div>
-          {picked && <div className="mb-4"><MapDetails map={data.map} picked={picked} onClose={() => setPicked(null)} save={() => undefined} busy={false} /></div>}
+          {picked && <div className="mb-4"><MapDetails ip={ip} name={data.name.split(" (")[0]} map={data.map} picked={picked} onClose={() => setPicked(null)} save={() => undefined} busy={false} /></div>}
           <DeviceList routers={[{ ip, name: data.name, map: data.map }]} />
         </>
       )}

@@ -3,11 +3,13 @@
 // The drawing itself: internet, the router with its ports in order, and a line of its own to every device, with how many
 // people are on it, how far they are and how strong their signal is. Tap anything and its whole way to the internet lights up.
 
-import { useId, useMemo, useState, type CSSProperties } from "react";
-import { Cable, Cloud, Globe, HardDrive, Network, RadioTower, Router as RouterIcon, Users, Wifi } from "lucide-react";
-import { HEALTH_COLOR, type HealthLevel } from "@/components/dashboard/routers/deviceHealth";
+import { useId, useMemo, useState, type CSSProperties, type FocusEvent, type PointerEvent } from "react";
+import { Cable, Cloud, Globe, HardDrive, Network, Plug, RadioTower, Router as RouterIcon, Users, Wifi } from "lucide-react";
+import { type HealthLevel, HEALTH_COLOR } from "@/components/dashboard/routers/deviceHealth";
 import { StatusLight } from "@/components/dashboard/routers/StatusLight";
-import { CLOUD_W, deviceText, drawMap, isLost, KIND_LABEL, LINE_H, LINE_W, lineText, lineTone, type DeviceKind, type MapDevice, type MapPerson, type MapPort, type NetworkMapData, personText, PORT_H, ROUTER_W, type Tone, toneOf } from "./layout";
+import { factsOf } from "./facts";
+import { HoverCard, TONE_COLOR as COLOR } from "./HoverCard";
+import { CLOUD_W, deviceText, drawMap, isLost, LINE_H, LINE_W, lineText, lineTone, type DeviceKind, type MapDevice, type MapPerson, type NetworkMapData, personText, ROUTER_W, type Tone, toneOf } from "./layout";
 import { MapCanvas } from "./MapCanvas";
 import { heard, SignalBar } from "./signals";
 
@@ -15,9 +17,8 @@ const ICON: Record<DeviceKind, typeof Wifi> = { ap: Wifi, link: RadioTower, swit
 /** Green = on and working, red = off or cut off, grey = cannot be checked. */
 export const stateLevel = (s: MapDevice["state"]): HealthLevel => (s === "on" ? "good" : s === "unknown" ? "off" : "problem");
 export const STATE_LABEL: Record<MapDevice["state"], string> = { on: "On", off: "Off", cut: "Cut off", unknown: "Not checked" };
-const COLOR: Record<Tone, string> = { on: HEALTH_COLOR.good, off: HEALTH_COLOR.problem, idle: "#94a3b8" };
-/** Only what is wrong is coloured in: that is what the eye should find first. */
-const paint = (tone: Tone) => (tone === "off" ? { borderColor: COLOR.off, backgroundImage: `linear-gradient(${COLOR.off}18, ${COLOR.off}18)` } : {});
+/** Light green = working, red = not working. */
+const paint = (tone: Tone) => (tone === "idle" ? {} : { borderColor: tone === "off" ? COLOR.off : `${COLOR.on}80`, backgroundImage: `linear-gradient(${COLOR[tone]}18, ${COLOR[tone]}18)` });
 const people = (n: number) => `${n} ${n === 1 ? "client" : "clients"}`;
 
 /** "12 clients · about 14 m · 3 weak" */
@@ -38,7 +39,7 @@ const FLOW = "@keyframes nm-flow{to{stroke-dashoffset:-16}}.nm-flow{stroke-dasha
 
 export function NetworkMapView({ map, routerName, picked, onPick, query, tallest = 640 }: { map: NetworkMapData; routerName: string; picked: string | null; onPick: (id: string) => void; query: string; tallest?: number }) {
   const mark = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const [over, setOver] = useState<string | null>(null);
+  const [over, setOver] = useState<{ id: string; /** As the map names it, for its card. */ about: string; near: DOMRect } | null>(null);
   const draw = useMemo(() => drawMap(map), [map]);
   const { routerX } = draw;
   const q = query.trim().toLowerCase();
@@ -48,6 +49,7 @@ export function NetworkMapView({ map, routerName, picked, onPick, query, tallest
     if (!q) return null;
     const hits: string[] = [];
     for (const b of draw.boxes) {
+      if (b.type === "plug") continue;
       const crowd = b.type === "device" ? b.device : b.crowd;
       if ((b.type === "device" && deviceText(b.device).includes(q)) || [...crowd.people, ...crowd.waiting].some((p) => personText(p).includes(q))) hits.push(b.id);
     }
@@ -79,23 +81,34 @@ export function NetworkMapView({ map, routerName, picked, onPick, query, tallest
   // A group of people is picked by its own name, not by its box.
   const boxOf = (id: string | null) => (id ? draw.boxes.find((b) => b.id === id || (b.type === "people" && b.pick === id && !id.startsWith("port:")))?.id ?? (id.startsWith("port:") ? id : null) : null);
   const chosen = boxOf(picked);
-  const lit = found ? wayOf(found, false) : chosen ? wayOf([chosen], true) : null;
-  const strong = lit ?? (over ? wayOf([over], false) : null);
+  // An empty port leads nowhere, so it lights up alone.
+  const empties = new Set(draw.ports.filter((p) => p.empty).map((p) => `port:${p.port.name}`));
+  const lit = found ? wayOf(found, false) : chosen && !empties.has(chosen) ? wayOf([chosen], true) : null;
+  const strong = lit ?? (over && !empties.has(over.id) ? wayOf([over.id], false) : null);
 
   // People known to be on one of several access points: those do not show a count of their own.
   const sharing = new Set(map.shared.flatMap((s) => s.among));
   const dim = (id: string) => (lit && !lit.has(id) ? "opacity-30" : "");
   const ring = (on: boolean, id: string) => (on ? "border-focus ring-2 ring-focus" : strong?.has(id) ? "border-ink-2" : "border-line-strong hover:border-ink-2");
-  const hover = (id: string) => ({ onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType === "mouse") setOver(id); }, onPointerLeave: () => setOver(null) });
-  const portTitle = (port: MapPort, up: boolean | null) => `${port.name}: ${up === null ? "not checked" : up ? (port.wifi ? "Wi-Fi in use" : `cable in${port.rate ? `, ${port.rate}` : ""}`) : "nothing plugged in, or no power at the other end"}`;
+  const hover = (id: string, about = id) => {
+    const show = (el: Element) => setOver({ id, about, near: el.getBoundingClientRect() });
+    return {
+      onPointerEnter: (e: PointerEvent) => { if (e.pointerType === "mouse" && !e.buttons) show(e.currentTarget); },
+      onPointerDown: () => setOver(null),
+      onPointerLeave: () => setOver(null),
+      onFocus: (e: FocusEvent) => { if (e.currentTarget.matches(":focus-visible")) show(e.currentTarget); },
+      onBlur: () => setOver(null),
+    };
+  };
+  const card = over ? factsOf(map, over.about, routerName) : null;
 
   // The way in words, under the map.
   const trail: string[] = [];
-  if (chosen && !found) {
+  if (chosen && !found && !empties.has(chosen)) {
     for (let id: string | undefined = chosen; id && id !== "router"; id = draw.parentOf.get(id)) {
       const b = draw.boxes.find((x) => x.id === id);
       const port = id.startsWith("port:") ? id.slice(5) : "";
-      trail.unshift(b?.type === "device" ? b.device.name : b ? people(b.crowd.people.length + b.crowd.waiting.length) : port ? draw.lines.find(({ line }) => line.port === port)?.line.label ?? port : id === "loose" ? "port not reported" : "");
+      trail.unshift(b?.type === "device" ? b.device.name : b?.type === "plug" ? "Device" : b ? people(b.crowd.people.length + b.crowd.waiting.length) : port ? draw.lines.find(({ line }) => line.port === port)?.line.label ?? port : id === "loose" ? "port not reported" : "");
     }
     const incoming = feeds.includes(chosen) || draw.lines.some(({ line }) => `port:${line.port}` === chosen);
     if (incoming) trail.push(routerName);
@@ -148,7 +161,7 @@ export function NetworkMapView({ map, routerName, picked, onPick, query, tallest
         {draw.lines.map(({ line, y }) => {
           const id = `port:${line.port}`, tone = lineTone(line);
           return (
-            <button key={line.port} type="button" data-testid="map-line" data-port={line.port} data-state={line.state ?? "unknown"} data-use={line.use ?? ""} aria-pressed={picked === id} onClick={() => onPick(id)} {...hover(id)} title={`${line.label} on ${line.port}: ${lineText(line)}`} className={`absolute flex items-center gap-2 rounded-xl border bg-surface px-2.5 text-left transition ${ring(picked === id, id)} ${dim(id)}`} style={{ ...at(LINE_X, y - LINE_H / 2, LINE_W, LINE_H), ...paint(tone) }}>
+            <button key={line.port} type="button" data-testid="map-line" data-port={line.port} data-state={line.state ?? "unknown"} data-use={line.use ?? ""} aria-pressed={picked === id} onClick={() => onPick(id)} {...hover(id)} className={`absolute flex items-center gap-2 rounded-xl border bg-surface px-2.5 text-left transition ${ring(picked === id, id)} ${dim(id)}`} style={{ ...at(LINE_X, y - LINE_H / 2, LINE_W, LINE_H), ...paint(tone) }}>
               <Globe size={18} className="shrink-0" style={{ color: COLOR[tone] }} />
               <span className="min-w-0 flex-1 leading-tight">
                 <span className="block truncate text-sm font-bold text-ink">{line.label}</span>
@@ -158,11 +171,11 @@ export function NetworkMapView({ map, routerName, picked, onPick, query, tallest
           );
         })}
 
-        <div className="absolute rounded-2xl border-2 border-line-strong bg-soft" style={at(routerX, 0, ROUTER_W, draw.height)} data-testid="map-router">
+        <div className="absolute rounded-2xl border-2 border-line-strong bg-soft" style={at(routerX, 0, ROUTER_W, draw.height)} data-testid="map-router" {...hover("router")}>
           <div className="flex h-14 items-center gap-2.5 rounded-t-xl border-b border-line bg-surface px-3" style={map.routerOnline || map.byLogins ? undefined : paint("off")}>
             <RouterIcon size={22} className="shrink-0 text-ink" />
             <div className="min-w-0 leading-tight">
-              <p className="truncate text-sm font-bold text-ink" title={routerName}>{routerName}</p>
+              <p className="truncate text-sm font-bold text-ink">{routerName}</p>
               <p className="flex items-center gap-1.5 text-xs text-ink-2">
                 <StatusLight level={map.routerOnline ? "good" : map.byLogins ? "off" : "problem"} size={7} />
                 {map.routerOnline ? people(map.online + map.waiting) : map.byLogins ? "Quiet" : "Offline"}
@@ -170,29 +183,41 @@ export function NetworkMapView({ map, routerName, picked, onPick, query, tallest
             </div>
           </div>
         </div>
-        {draw.ports.map(({ port, y }) => {
+        {draw.ports.map(({ port, y, h, empty }) => {
           const id = `port:${port.name}`;
           const up = map.routerOnline ? port.up : null;
-          const lost = isLost(map, port) || (port.role === "internet" && up === false);
+          const lost = !empty && (isLost(map, port) || (port.role === "internet" && up === false));
           const n = port.total + port.waitingTotal;
           const Jack = port.wifi ? Wifi : Cable;
           return (
-            <button key={port.name} type="button" data-testid="map-port" data-port={port.name} data-up={String(up)} aria-pressed={picked === id} onClick={() => onPick(id)} {...hover(id)} title={portTitle(port, up)} className={`absolute flex items-center gap-2 rounded-lg border bg-surface px-2.5 text-left text-xs transition ${ring(picked === id, id)} ${dim(id)}`} style={{ ...at(routerX + 8, y - PORT_H / 2, ROUTER_W - 16, PORT_H), ...paint(lost ? "off" : "on") }}>
+            <button key={port.name} type="button" data-testid="map-port" data-port={port.name} data-up={String(up)} aria-pressed={picked === id} onClick={() => onPick(id)} {...hover(id)} data-empty={empty} className={`absolute flex items-center gap-2 rounded-lg border px-2.5 text-left text-xs transition ${empty ? "bg-transparent" : "bg-surface"} ${empty && picked !== id ? "border-dashed border-line-strong hover:border-ink-2" : ring(picked === id, id)} ${dim(id)}`} style={{ ...at(routerX + 8, y - h / 2, ROUTER_W - 16, h), ...paint(lost ? "off" : up ? "on" : "idle") }}>
               <Jack size={16} style={{ color: up ? COLOR.on : lost ? COLOR.off : COLOR.idle }} className="shrink-0" />
-              <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-ink">{port.name}</span>
-              <span className={`shrink-0 tabular-nums ${lost ? "is-off font-semibold" : "text-ink-2"}`}>{lost ? "No signal" : port.role === "internet" ? "Internet" : n > 0 ? people(n) : port.role === "admin" ? "Admin" : ""}</span>
+              <span className={`min-w-0 flex-1 truncate text-[13px] font-bold ${empty ? "text-muted" : "text-ink"}`}>{port.name}</span>
+              <span className={`shrink-0 tabular-nums ${lost ? "is-off font-semibold" : empty ? "text-muted" : "text-ink-2"}`}>{lost ? "No signal" : empty ? (up === null && !(port.wifi && map.routerOnline) ? "Not checked" : port.wifi ? "Nobody on it" : "Not connected") : port.role === "internet" ? "Internet" : n > 0 ? people(n) : port.role === "admin" ? "Admin" : up ? "Connected" : ""}</span>
             </button>
           );
         })}
 
         {draw.boxes.map((b) => {
           const spotAt = at(b.x, b.y, b.w, b.h);
+          if (b.type === "plug") {
+            const id = `port:${b.port}`;
+            return (
+              <button key={b.id} type="button" data-testid="map-plug" data-port={b.port} aria-pressed={picked === id} onClick={() => onPick(id)} {...hover(b.id)} className={`absolute flex items-center gap-2.5 rounded-xl border bg-surface px-3 text-left transition ${ring(false, b.id)} ${dim(b.id)}`} style={{ ...spotAt, ...paint("on") }}>
+                <Plug size={20} className="shrink-0" style={{ color: COLOR.on }} />
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="block truncate text-sm font-bold text-ink">A device is plugged in</span>
+                  <span className="block truncate text-xs text-ink-2">No clients on it yet</span>
+                </span>
+              </button>
+            );
+          }
           if (b.type === "people") {
             const { crowd } = b;
             const all = [...crowd.people, ...crowd.waiting];
             const names = crowd.among?.map((m) => map.devices.find((d) => d.mac === m)?.name ?? m);
             return (
-              <button key={b.id} type="button" data-testid="map-people" data-people={crowd.people.length} data-shared={!!crowd.among} aria-pressed={picked === b.pick} onClick={() => onPick(b.pick)} {...hover(b.id)} title={names ? `On one of: ${names.join(", ")}` : undefined} className={`absolute flex items-center gap-2.5 rounded-xl border bg-surface px-3 text-left transition ${b.guess ? "border-dashed" : ""} ${ring(picked === b.pick, b.id)} ${dim(b.id)}`} style={spotAt}>
+              <button key={b.id} type="button" data-testid="map-people" data-people={crowd.people.length} data-shared={!!crowd.among} aria-pressed={picked === b.pick} onClick={() => onPick(b.pick)} {...hover(b.id, b.pick)} className={`absolute flex items-center gap-2.5 rounded-xl border bg-surface px-3 text-left transition ${b.guess ? "border-dashed" : ""} ${ring(picked === b.pick, b.id)} ${dim(b.id)}`} style={spotAt}>
                 <Users size={20} className="shrink-0 text-ink" />
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="block truncate text-sm font-bold text-ink">{names ? `On one of ${names.length} access points` : b.pick === "loose" ? "Port not reported" : map.byLogins ? "Signed in here" : map.ports.some((p) => p.wifi && `port:${p.name}` === b.pick) ? "Router's own Wi-Fi" : "Straight on this port"}</span>
@@ -207,7 +232,7 @@ export function NetworkMapView({ map, routerName, picked, onPick, query, tallest
           const own = [...d.people, ...d.waiting], n = d.total + d.waitingTotal;
           const h = heard(own);
           return (
-            <button key={b.id} type="button" data-testid="map-device" data-mac={d.mac} data-state={d.state} data-total={d.total} aria-pressed={picked === b.id} onClick={() => onPick(b.id)} {...hover(b.id)} title={d.state === "on" ? `${d.name}: ${KIND_LABEL[d.kind]}` : d.note} className={`absolute flex items-center gap-2.5 rounded-xl border bg-surface px-3 text-left transition ${b.guess ? "border-dashed" : ""} ${ring(picked === b.id, b.id)} ${dim(b.id)}`} style={{ ...spotAt, ...paint(toneOf(d.state)) }}>
+            <button key={b.id} type="button" data-testid="map-device" data-mac={d.mac} data-state={d.state} data-total={d.total} aria-pressed={picked === b.id} onClick={() => onPick(b.id)} {...hover(b.id)} className={`absolute flex items-center gap-2.5 rounded-xl border bg-surface px-3 text-left transition ${b.guess ? "border-dashed" : ""} ${ring(picked === b.id, b.id)} ${dim(b.id)}`} style={{ ...spotAt, ...paint(toneOf(d.state)) }}>
               <Icon size={20} className="shrink-0" style={{ color: HEALTH_COLOR[stateLevel(d.state)] }} />
               <span className="min-w-0 flex-1 leading-tight">
                 <span className="block truncate text-sm font-bold text-ink">{d.name}{map.devices.some((o) => o !== d && o.name === d.name) ? <span className="font-normal text-muted"> {d.mac.slice(-5)}</span> : null}</span>
@@ -220,14 +245,7 @@ export function NetworkMapView({ map, routerName, picked, onPick, query, tallest
           );
         })}
       </MapCanvas>
-      {draw.empty.length > 0 && (
-        <p className="flex flex-wrap items-center gap-1.5 px-3 pt-3 text-xs text-muted" data-testid="map-empty-ports">
-          Nothing on
-          {draw.empty.map((port) => (
-            <button key={port.name} type="button" data-testid="map-port" data-port={port.name} data-up={String(map.routerOnline ? port.up : null)} aria-pressed={picked === `port:${port.name}`} onClick={() => onPick(`port:${port.name}`)} title={portTitle(port, map.routerOnline ? port.up : null)} className={`rounded-full border px-2 py-0.5 font-semibold ${picked === `port:${port.name}` ? "border-focus ring-1 ring-focus" : "border-line hover:border-line-strong"}`}>{port.name}{port.role === "admin" ? " (admin)" : ""}</button>
-          ))}
-        </p>
-      )}
+      {card && over && <HoverCard facts={card} near={over.near} />}
     </>
   );
 }

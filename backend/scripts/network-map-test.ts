@@ -440,6 +440,19 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   const old = { multiWanMode: "Failover", ispLinks: [isp(1), isp(2)], lineStates: told("up", "up"), lineStatesAt: iso(3_600_000) };
   check("an old report or a router that is off says nothing", say(nm.mapLines(old, true, null, now)) === "null/null null/null" && say(nm.mapLines({ ...old, lineStatesAt: iso() }, false, null, now)) === "null/null null/null");
   check("a pulled cable shows from the port report at once", say(nm.mapLines({ ...old, lineStatesAt: iso() }, true, nm.parseLive([`s|${R}`, "p|ether1|0|", "p|ether2|1|"].join("\n"), now), now)) === "cable/null up/main");
+  // Only lines that are really there are drawn.
+  const here = (row: Record<string, unknown>, live: ReturnType<typeof nm.parseLive> | null = null, online = true) => { const m = nm.mapLines({ multiWanMode: "Load Balancing + Failover", ispLinks: [isp(1), isp(2)], lineStatesAt: iso(), ...row }, online, live, now); return `${m.lines.filter((l) => l.here).map((l) => l.port).join()}|${m.mode}`; };
+  const both = "ether1,ether2|Load Balancing + Failover";
+  const ports = (a: 0 | 1, b: 0 | 1, more: string[] = []) => nm.parseLive([`s|${R}`, `p|ether1|${a}|1Gbps`, `p|ether2|${b}|`, ...more].join("\n"), now);
+  check("a second line that is only in the settings is not drawn", here({ lineStates: told("up", "cable") }) === "ether1|Single WAN" && here({ lineStates: told("up", "cable") }, ports(1, 0)) === "ether1|Single WAN");
+  check("nor when the router is off or its line report is old", here({ lineStates: told("up", "cable"), lineStatesAt: iso(3_600_000) }) === "ether1|Single WAN" && here({ lineStates: told("up", "cable") }, null, false) === "ether1|Single WAN");
+  check("it is drawn as soon as a cable is in", here({ lineStates: told("up", "cable") }, ports(1, 1)) === both && here({ lineStates: told("up", "address") }) === both);
+  check("a line that worked and lost its cable stays, for a week", here({ lineStates: told("up", "up") }, ports(1, 0)) === both && here({ lineStates: [told("up")[0], { port: "ether2", state: "cable", since: iso(8 * 86_400_000), worked: true }] }) === "ether1|Single WAN");
+  check("with nothing known the first stands for the internet", here({}) === "ether1|Single WAN" && here({ lineStates: [{ port: "ether1", state: "cable", since: iso() }] }, ports(0, 0)) === "ether1|Single WAN");
+  const nets = ports(1, 1, ["n|ether1|192.168.1.7/24", "g|ether1|192.168.1.1%ether1", "n|hotspotpro-bridge|10.5.50.1/24", "n|ether2|<b>", "n|bad"]);
+  const withIp = nm.mapLines({ multiWanMode: "Single WAN", ispLinks: [isp(1)], lineStates: told("up"), lineStatesAt: iso(), wanAddress: "9.9.9.9" }, true, nets, now).lines[0];
+  check("the address of a line and of the box before it", withIp.ip === "192.168.1.7" && withIp.gateway === "192.168.1.1" && nets.nets!.size === 2, [...nets.nets!]);
+  check("until then, the address of the check-in, only while it works", nm.mapLines({ multiWanMode: "Single WAN", ispLinks: [isp(1)], lineStates: told("up"), lineStatesAt: iso(), wanAddress: "9.9.9.9" }, true, null, now).lines[0].ip === "9.9.9.9" && nm.mapLines({ multiWanMode: "Single WAN", ispLinks: [isp(1)], wanAddress: "9.9.9.9" }, true, null, now).lines[0].ip === "");
   check("switched off where the map is not used", networkMapLines("https://x.test", "t", false).join("").includes("scheduler remove"));
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

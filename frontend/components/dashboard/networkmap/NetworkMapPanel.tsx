@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { Plus, Search } from "lucide-react";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { ago } from "@/components/dashboard/accesspoints/apLive";
-import { KIND_LABEL, type NetworkMapData } from "./layout";
+import { KIND_LABEL, type NetworkMapData, realLines } from "./layout";
 import { CopyCommand, MapDetails } from "./MapDetails";
 import { NetworkMapView } from "./NetworkMapView";
 import { heard } from "./signals";
@@ -77,6 +77,7 @@ export function NetworkMapPanel({ ip, name, feed, query: given, addHref = `/dash
   const on = map?.devices.filter((d) => d.state === "on").length ?? 0;
   const off = map?.devices.filter((d) => d.state === "off") ?? [];
   const cut = map?.devices.filter((d) => d.state === "cut").length ?? 0;
+  const isps = map ? realLines(map) : [];
   const guess = map?.devices.some((d) => d.link === "guess") || !!map?.shared.length;
 
   return (
@@ -120,10 +121,10 @@ export function NetworkMapPanel({ ip, name, feed, query: given, addHref = `/dash
             <span><b className="tabular-nums text-ink">{on}</b> {on === 1 ? "device" : "devices"} on</span>
             {off.length > 0 && <span className="font-semibold" style={{ color: "#dc2626" }}>{off.length} off: {off.map((d) => `${d.name}${d.port ? ` (${d.port})` : ""}`).join(", ")}</span>}
             {cut > 0 && <span>{cut} cut off</span>}
-            {(map.lines?.length ?? 0) > 1 && (
+            {isps.length > 1 && (
               <span data-testid="map-lines-summary">
-                {map.lines!.some((l) => l.state) && <><b className="tabular-nums text-ink">{map.lines!.filter((l) => l.state === "up").length}</b> of </>}
-                {map.lines!.length} internet lines{map.lines!.some((l) => l.state) ? " working" : ""} · {map.mode}
+                {isps.some((l) => l.state) && <><b className="tabular-nums text-ink">{isps.filter((l) => l.state === "up").length}</b> of </>}
+                {isps.length} internet lines{isps.some((l) => l.state) ? " working" : ""} · {map.mode}
               </span>
             )}
             {h && h.known > 0 && (
@@ -156,7 +157,7 @@ export function NetworkMapPanel({ ip, name, feed, query: given, addHref = `/dash
             </div>
           )}
 
-          {picked && <MapDetails map={map} picked={picked} onClose={() => setPicked(null)} save={(mac, change) => void save(mac, change)} busy={busy} />}
+          {picked && <MapDetails ip={ip} name={name.split(" (")[0]} map={map} picked={picked} onClose={() => setPicked(null)} save={(mac, change) => void save(mac, change)} busy={busy} />}
 
           {!feed && map.events.length > 0 && (
             <article className="mt-4 rounded-2xl border border-line bg-surface p-4 sm:p-5" data-testid="map-events">

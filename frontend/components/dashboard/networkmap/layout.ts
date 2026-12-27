@@ -9,19 +9,29 @@ export type MapDevice = {
   addedId: string | null; /** Recognised by its maker only. */ found: boolean; /** Skips the login page. */ allowed: boolean; people: MapPerson[]; waiting: MapPerson[]; total: number; /** Connected but not signed in, on it and behind it. */ waitingTotal: number; alert: boolean;
 };
 export type MapShared = { id: string; port: string; parent: string | null; among: string[]; people: MapPerson[]; waiting: MapPerson[] };
-export type MapPort = { name: string; role: "internet" | "admin" | "network"; wifi: boolean; up: boolean | null; rate: string; people: MapPerson[]; waiting: MapPerson[]; total: number; waitingTotal: number; hiddenSwitch: boolean };
+export type MapPort = { name: string; role: "internet" | "admin" | "network"; wifi: boolean; up: boolean | null; rate: string; people: MapPerson[]; waiting: MapPerson[]; total: number; waitingTotal: number; hiddenSwitch: boolean; /** The router's own address on this port. */ ip?: string };
 /** One internet line. unused = nothing plugged in and it never worked. */
-export type MapLine = { port: string; label: string; state: "up" | "cable" | "address" | "dead" | "unused" | null; since: string | null; use: "share" | "main" | "standby" | null };
+export type MapLine = { port: string; label: string; state: "up" | "cable" | "address" | "dead" | "unused" | null; since: string | null; use: "share" | "main" | "standby" | null; /** false = only written in the settings, nothing was ever connected. */ here?: boolean; ip?: string; gateway?: string };
 export const LINE_LABEL = { up: "Working", cable: "No cable", address: "No address from provider", dead: "No internet", unused: "Nothing plugged in" } as const;
 export const LINE_USE = { share: "sharing", main: "in use", standby: "standby" } as const;
 export const lineTone = (l: MapLine): "on" | "off" | "idle" => (l.state === "up" ? "on" : !l.state || l.state === "unused" ? "idle" : "off");
 export const lineText = (l: MapLine) => (l.state ? `${LINE_LABEL[l.state]}${l.use ? `, ${LINE_USE[l.use]}` : ""}` : "Not checked");
 export type NetworkMapData = {
   /** How the internet lines are used together, as named on the Multi-WAN tab. */
-  mode?: string; lines?: MapLine[];
+  mode?: string; lines?: MapLine[]; /** The router's address towards the customers. */ lanIp?: string;
   ports: MapPort[]; devices: MapDevice[]; shared: MapShared[]; unplaced: MapPerson[]; online: number; waiting: number;
   events: { at: string; name: string; kind: DeviceKind; port: string; off: boolean }[];
   reportAt: string | null; routerOnline: boolean; /** A gateway that does not report by itself: known only from its sign-ins. */ byLogins: boolean; canAllow: boolean; edit: boolean; collecting: boolean; deviceScript: string | null;
+};
+
+/** The internet lines that are really there. */
+export const realLines = (map: NetworkMapData) => (map.lines ?? []).filter((l) => l.here !== false);
+/** The line this port is kept for, while nothing is connected to it. */
+export const spareLine = (map: NetworkMapData, port: string) => map.lines?.find((l) => l.port === port && l.here === false);
+/** Everyone on a port: on it, on every device on it, and shared between those. */
+export const onPort = (map: NetworkMapData, port: MapPort): Crowd => {
+  const all = [port, ...map.devices.filter((d) => d.port === port.name), ...map.shared.filter((s) => s.port === port.name)];
+  return { people: all.flatMap((x) => x.people), waiting: all.flatMap((x) => x.waiting) };
 };
 
 export const KIND_LABEL: Record<DeviceKind, string> = { ap: "Access point", link: "Point-to-point link", switch: "Switch", router: "Router", other: "Other device" };
@@ -31,20 +41,23 @@ export type Crowd = { people: MapPerson[]; waiting: MapPerson[]; among?: string[
 export type Box = { id: string; x: number; y: number; w: number; h: number; guess: boolean } & (
   | { type: "device"; device: MapDevice }
   | { type: "people"; crowd: Crowd; pick: string }
+  /** A cable is in, but what is at the other end does not say what it is. */
+  | { type: "plug"; port: string }
 );
-export type PortBox = { port: MapPort; y: number };
+/** empty = nothing on it: a lower row, without a line. */
+export type PortBox = { port: MapPort; y: number; h: number; empty: boolean };
 export type Tone = "on" | "off" | "idle";
 /** A line to one box ("to"), from whatever it hangs on. guess = worked out, not proved. */
 export type Wire = { id: string; to: string; d: string; tone: Tone; guess: boolean };
 export type LineBox = { line: MapLine; y: number };
 export type Drawing = {
   width: number; height: number; cloudY: number; routerX: number;
-  lines: LineBox[]; ports: PortBox[]; empty: MapPort[]; boxes: Box[]; wires: Wire[];
+  lines: LineBox[]; ports: PortBox[]; boxes: Box[]; wires: Wire[];
   /** What each thing hangs on, up to "router". */
   parentOf: Map<string, string>;
 };
 
-export const CLOUD_W = 64, ROUTER_W = 196, PORT_H = 36, LINE_W = 172, LINE_H = 50, TILE_W = 216, TILE_H = 58;
+export const CLOUD_W = 64, ROUTER_W = 196, PORT_H = 36, EMPTY_H = 28, LINE_W = 172, LINE_H = 50, TILE_W = 216, TILE_H = 58;
 /** From here on, devices on one port stand on both sides of one line, so the map stays half as high. */
 const MANY = 8;
 const GAP = 12, COL = 56, TOP = 70, SIDE = 26, RAIL = 18;
@@ -76,11 +89,12 @@ export function drawMap(map: NetworkMapData): Drawing {
   const boxes: Box[] = [], wires: Wire[] = [], ports: PortBox[] = [], lines: LineBox[] = [];
   const parentOf = new Map<string, string>();
   const kids = (mac: string | null, port?: string) => map.devices.filter((d) => d.parent === mac && (port === undefined || d.port === port));
-  const several = (map.lines?.length ?? 0) > 1;
+  const isps = realLines(map);
+  const several = isps.length > 0;
   const routerX = several ? CLOUD_W + COL + LINE_W + COL : CLOUD_W + COL;
   let width = routerX + ROUTER_W;
 
-  type Item = { id: string; guess: boolean; tone: Tone; device?: MapDevice; crowd?: Crowd; pick: string; leaf: boolean };
+  type Item = { id: string; guess: boolean; tone: Tone; device?: MapDevice; crowd?: Crowd; plug?: string; pick: string; leaf: boolean };
   /** One line still to be drawn from the box before: through these points. */
   type End = { to: string; via: Point[]; tone: Tone; guess: boolean };
   const itemsOf = (from: string, devices: MapDevice[], crowds: { crowd: Crowd; pick: string }[]): Item[] => [
@@ -89,7 +103,7 @@ export function drawMap(map: NetworkMapData): Drawing {
   ];
   const place = (it: Item, x: number, y: number) => {
     const at = { id: it.id, x, y, w: TILE_W, h: TILE_H, guess: it.guess };
-    boxes.push(it.device ? { ...at, type: "device", device: it.device } : { ...at, type: "people", crowd: it.crowd!, pick: it.pick });
+    boxes.push(it.plug ? { ...at, type: "plug", port: it.plug } : it.device ? { ...at, type: "device", device: it.device } : { ...at, type: "people", crowd: it.crowd!, pick: it.pick });
     width = Math.max(width, x + TILE_W);
   };
   const connect = (x: number, y: number, ends: End[]) => {
@@ -135,18 +149,26 @@ export function drawMap(map: NetworkMapData): Drawing {
     return { height: Math.max(0, y - top - GAP), ends };
   };
 
-  const inUse = map.ports.filter((p) => p.role === "internet" || p.people.length || p.waiting.length || p.up || isLost(map, p) || map.devices.some((d) => d.port === p.name) || map.shared.some((s) => s.port === p.name));
+  // An internet port with nothing in it is an empty port like any other.
+  const inUse = (p: MapPort) => !!((p.role === "internet" && !spareLine(map, p.name)) || p.people.length || p.waiting.length || p.up || isLost(map, p) || map.devices.some((d) => d.port === p.name) || map.shared.some((s) => s.port === p.name));
   const devX = routerX + ROUTER_W + COL;
   let y = TOP;
-  for (const port of inUse) {
+  for (const port of map.ports) {
     const id = `port:${port.name}`;
     parentOf.set(id, "router");
-    const inner = after(id, devX, y, itemsOf(id, kids(null, port.name), [
+    if (!inUse(port)) {
+      ports.push({ port, y: y + EMPTY_H / 2, h: EMPTY_H, empty: true });
+      y += EMPTY_H + 6;
+      continue;
+    }
+    const items = itemsOf(id, kids(null, port.name), [
       ...(port.people.length + port.waiting.length ? [{ crowd: { people: port.people, waiting: port.waiting } as Crowd, pick: id }] : []),
       ...map.shared.filter((g) => !g.parent && g.port === port.name).map((s) => ({ crowd: s as Crowd, pick: `s:${s.id}` })),
-    ]));
+    ]);
+    if (!items.length && port.up && port.role !== "internet" && !port.wifi && !map.byLogins) items.push({ id: `x:${port.name}`, guess: false, tone: "on", plug: port.name, pick: id, leaf: true });
+    const inner = after(id, devX, y, items);
     const mid = Math.max(y + PORT_H / 2, inner.ends.length ? middle(inner.ends) : 0);
-    ports.push({ port, y: mid });
+    ports.push({ port, y: mid, h: PORT_H, empty: false });
     connect(routerX + ROUTER_W - 8, mid, inner.ends);
     y = Math.max(y + inner.height, mid + PORT_H / 2) + (inner.ends.length ? GAP + 6 : 6);
   }
@@ -154,18 +176,17 @@ export function drawMap(map: NetworkMapData): Drawing {
   const loose = itemsOf("loose", map.devices.filter((d) => !d.parent && !map.ports.some((p) => p.name === d.port)), map.unplaced.length ? [{ crowd: { people: map.unplaced, waiting: [] }, pick: "loose" }] : []);
   if (loose.length) y += after("loose", devX, y, loose).height + GAP;
 
-  const wan = ports.filter((p) => p.port.role === "internet");
-  const only = map.lines?.length === 1 ? map.lines[0] : undefined;
+  const wan = ports.filter((p) => p.port.role === "internet" && !p.empty);
   let cloudY = wan.length ? (wan[0].y + wan[wan.length - 1].y) / 2 : TOP;
   const turn = CLOUD_W + COL / 2;
   if (several) {
     // Each internet line in front of its own port, never on top of each other.
     const at = (l: MapLine) => ports.find((p) => p.port.name === l.port)?.y;
     let next = LINE_H / 2 + 2;
-    const sorted = [...map.lines!].sort((a, b) => (at(a) ?? 1e6) - (at(b) ?? 1e6));
+    const sorted = [...isps].sort((a, b) => (at(a) ?? 1e6) - (at(b) ?? 1e6));
     const span = sorted.length * (LINE_H + GAP) - GAP;
     const firstPort = at(sorted[0]);
-    if (firstPort !== undefined) next = Math.max(next, firstPort + PORT_H / 2 - span / 2);
+    if (firstPort !== undefined) next = sorted.length === 1 ? firstPort : Math.max(next, firstPort + PORT_H / 2 - span / 2);
     for (const line of sorted) { lines.push({ line, y: next }); next += LINE_H + GAP; }
     cloudY = (lines[0].y + lines[lines.length - 1].y) / 2;
     const lineX = CLOUD_W + COL;
@@ -181,14 +202,14 @@ export function drawMap(map: NetworkMapData): Drawing {
     y = Math.max(y, next - LINE_H / 2);
   } else {
     for (const p of wan) {
-      const tone: Tone = !map.routerOnline ? "idle" : p.port.up === false ? "off" : only?.port === p.port.name && only.state ? lineTone(only) : "on";
+      const tone: Tone = !map.routerOnline ? "idle" : p.port.up === false ? "off" : "on";
       wires.push({ id: `net>${p.port.name}`, to: `port:${p.port.name}`, d: path([[CLOUD_W, cloudY], [turn, cloudY], [turn, p.y], [routerX + 8, p.y]]), tone, guess: false });
     }
   }
   // Where lines run together the working one is on top, so a red piece is only what really is off.
   const rank: Record<Tone, number> = { idle: 0, off: 1, on: 2 };
   wires.sort((a, b) => rank[a.tone] - rank[b.tone]);
-  return { width: width + 4, height: Math.max(y + 6, cloudY + 40, TOP + 40), cloudY, routerX, lines, ports, empty: map.ports.filter((p) => !inUse.includes(p)), boxes, wires, parentOf };
+  return { width: width + 4, height: Math.max(y + 6, cloudY + 40, TOP + 40), cloudY, routerX, lines, ports, boxes, wires, parentOf };
 }
 
 /** "Voucher ABC, Ama-phone, 10.5.50.9, AA:BB…" for searching. */

@@ -16,7 +16,7 @@ import { type Band, distanceOf } from "./wifiSignal";
 export type LivePort = { name: string; up: boolean; rate: string };
 export type HotRow = { mac: string; ip: string; user: string; bypassed: boolean };
 export type LeaseRow = { mac: string; ip: string; host: string; option82: string };
-export type LiveTable = { at: number; self: string[]; ports: LivePort[]; hosts: Map<string, string>; hot: HotRow[]; leases: Map<string, LeaseRow>; /** On the router's own Wi-Fi right now. Missing = it has none, or an older report that did not say. */ wifi?: Map<string, { iface: string; signal: string; band?: "" | "2" | "5" | "6" }> };
+export type LiveTable = { at: number; self: string[]; ports: LivePort[]; hosts: Map<string, string>; hot: HotRow[]; leases: Map<string, LeaseRow>; /** The router's own address on each interface, and the box that gives that interface its internet. */ nets?: Map<string, { ip: string; gateway: string }>; /** On the router's own Wi-Fi right now. Missing = it has none, or an older report that did not say. */ wifi?: Map<string, { iface: string; signal: string; band?: "" | "2" | "5" | "6" }> };
 /** What one MikroTik access point / link says about itself. */
 export type DeviceReport = {
   at: number;
@@ -90,7 +90,7 @@ export type MapDevice = {
   alert: boolean;
 };
 export type MapShared = { id: string; port: string; parent: string | null; among: string[]; people: MapPerson[]; waiting: MapPerson[] };
-export type MapPort = { name: string; role: "internet" | "admin" | "network"; wifi: boolean; up: boolean | null; rate: string; people: MapPerson[]; waiting: MapPerson[]; total: number; waitingTotal: number; hiddenSwitch: boolean };
+export type MapPort = { name: string; role: "internet" | "admin" | "network"; wifi: boolean; up: boolean | null; rate: string; people: MapPerson[]; waiting: MapPerson[]; total: number; waitingTotal: number; hiddenSwitch: boolean; /** The router's own address on this port, when it has one. */ ip?: string };
 export type NetworkMap = {
   ports: MapPort[];
   devices: MapDevice[];

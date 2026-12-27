@@ -5,6 +5,7 @@
 //   p|port|1 or 0|speed   s|own MAC   h|MAC|port (bridge table)   q|hotspot|interface
 //   o|MAC|IP|hotspot (every device on the hotspot)   a|MAC|voucher|IP (signed in)
 //   l|MAC|IP|option 82 remote|option 82 circuit|name (DHCP)   i|identity  m|model  w|MAC|radio|signal|band
+//   n|interface|address   g|interface|gateway (addresses of the router, and who gives it the internet)
 //   r|1 (this router has Wi-Fi of its own, so its w lines say who is really in range)
 
 import { optionalRos } from "./routeros";
@@ -33,6 +34,8 @@ export function networkMapLines(origin: string, token: string, on: boolean): str
     `:local o ""; ` +
     `:do { :foreach i in=[/interface ethernet find] do={ :local u 0; :local r ""; :local n [/interface ethernet get $i name]; :if ([/interface get [find where name=$n] running]) do={ :set u 1; :do { :set r ([/interface ethernet monitor $i once as-value]->"rate") } on-error={ } }; :set o ($o . "p|" . $n . "|" . $u . "|" . $r . ${NL}) } } on-error={ }; ` +
     own(4000) +
+    each("/ip address print as-value where disabled=no", 4500, `:set o ($o . "n|" . ($h->"interface") . "|" . ($h->"address") . ${NL})`) +
+    each("/ip dhcp-client print as-value where status=bound", 4800, `:set o ($o . "g|" . ($h->"interface") . "|" . ($h->"gateway") . ${NL})`) +
     wifiLines(12000) +
     each("/ip hotspot print as-value", 5000, `:set o ($o . "q|" . ($h->"name") . "|" . ($h->"interface") . ${NL})`) +
     each("/ip hotspot active print as-value", 18000, `:set o ($o . "a|" . ($h->"mac-address") . "|" . ($h->"user") . "|" . ($h->"address") . ${NL})`) +

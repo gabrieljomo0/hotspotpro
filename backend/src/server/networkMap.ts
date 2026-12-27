@@ -57,6 +57,11 @@ export function parseLive(body: string, now = Date.now()): LiveTable {
   for (const f of rows(body)) {
     if (f[0] === "p" && PORT.test(f[1] ?? "") && t.ports.length < 80) t.ports.push({ name: f[1], up: f[2] === "1", rate: text(f[3], 12) });
     else if (f[0] === "r") t.wifi ??= new Map();
+    else if ((f[0] === "n" || f[0] === "g") && PORT.test(f[1] ?? "")) {
+      const ip = (f[2] ?? "").split(/[/%]/)[0];
+      const net = (t.nets ??= new Map()).get(f[1]) ?? { ip: "", gateway: "" };
+      if (IPV4.test(ip) && t.nets.size < 200) t.nets.set(f[1], f[0] === "n" ? { ...net, ip: net.ip || ip } : { ...net, gateway: ip });
+    }
     else if (f[0] === "q" && PORT.test(f[2] ?? "")) servers.set(f[1], f[2]);
     else {
       const mac = normMac(f[1]);
@@ -183,7 +188,7 @@ const saved = (): Saved => {
   return { places: o.places ?? {}, log: o.log ?? {} };
 };
 
-export type RouterMap = NetworkMap & { mode: string; lines: MapLine[]; events: MapEvent[]; reportAt: string | null; routerOnline: boolean; /** The gateway does not report by itself: "online" means used lately. */ byLogins: boolean; /** A MikroTik: it can let a device skip the login page. */ canAllow: boolean };
+export type RouterMap = NetworkMap & { mode: string; lines: MapLine[]; /** The router's address towards the customers. */ lanIp: string; events: MapEvent[]; reportAt: string | null; routerOnline: boolean; /** The gateway does not report by itself: "online" means used lately. */ byLogins: boolean; /** A MikroTik: it can let a device skip the login page. */ canAllow: boolean };
 
 const LOGIN_PORT = "Customers";
 const WAN_PORT = "WAN";
@@ -212,7 +217,9 @@ function fromLogins(router: RouterRow, reports: DeviceReport[], now: number) {
 }
 
 /** One internet line on the map. `use`: share = carries customers with the others, main = carries them all, standby = waits for the main one to fail. */
-export type MapLine = { port: string; label: string; state: LineState | "unused" | null; since: string | null; use: "share" | "main" | "standby" | null };
+export type MapLine = { port: string; label: string; state: LineState | "unused" | null; since: string | null; use: "share" | "main" | "standby" | null; /** Something is, or lately was, really connected: a line that is only written in the settings is not drawn. */ here: boolean; ip: string; gateway: string };
+/** A line that stopped this long ago was taken away, not lost. */
+const LINE_GONE_MS = 7 * 86_400_000;
 /** The router repeats its line report every ten minutes. */
 const LINES_FRESH_MS = 15 * 60_000;
 
@@ -221,25 +228,40 @@ export function mapLines(router: RouterRow, routerOnline: boolean, live: LiveTab
   const row = router as Record<string, unknown>;
   const mode = typeof row.multiWanMode === "string" ? row.multiWanMode : "Single WAN";
   const links = (Array.isArray(row.ispLinks) ? row.ispLinks : []) as IspLink[];
-  const told = routerOnline && typeof row.lineStatesAt === "string" && now - Date.parse(row.lineStatesAt) < LINES_FRESH_MS && Array.isArray(row.lineStates)
-    ? (row.lineStates as { port: string; state: LineState; since: string; worked?: boolean }[]) : [];
+  const heard = Array.isArray(row.lineStates) ? (row.lineStates as { port: string; state: LineState; since: string; worked?: boolean }[]) : [];
+  const told = routerOnline && typeof row.lineStatesAt === "string" && now - Date.parse(row.lineStatesAt) < LINES_FRESH_MS ? heard : [];
   const fresh = routerOnline && live && now - live.at < REPORT_FRESH_MS ? live : null;
   const lines = linePorts(mode, links, typeof row.managementPort === "string" ? row.managementPort : "").map((port, i): MapLine => {
     const t = told.find((x) => x?.port === port);
     // A pulled cable is in the port report first.
     const dark = fresh?.ports.find((p) => p.name === port)?.up === false;
     const found = dark ? "cable" : t?.state ?? null;
+    const lit = fresh?.ports.find((p) => p.name === port)?.up === true;
+    const last = heard.find((x) => x?.port === port);
+    const empty = dark || (!lit && (!last || last.state === "cable"));
+    const lately = !!last?.worked && (last.state !== "cable" || !(now - Date.parse(last.since) > LINE_GONE_MS));
+    const link = links.find((l) => l?.interface?.trim() === port);
+    const net = fresh?.nets?.get(port);
+    const fixed = link?.connectionType === "Static";
     return {
       port,
-      label: text(String(links.find((l) => l?.interface?.trim() === port)?.label ?? ""), 40) || `ISP ${i + 1}`,
+      label: text(String(link?.label ?? ""), 40) || `ISP ${i + 1}`,
       state: found === "cable" && !t?.worked ? "unused" : found,
       since: t && t.state === found ? t.since : null,
       use: null,
+      here: !empty || lately,
+      ip: net?.ip || (fixed ? String(link?.address ?? "").split("/")[0].trim() : ""),
+      gateway: net?.gateway || (fixed ? String(link?.gateway ?? "").trim() : ""),
     };
   });
+  // Nothing known yet, or nothing plugged in at all: the first one stands for the internet.
+  if (lines.length && !lines.some((l) => l.here)) lines[0].here = true;
+  const real = lines.filter((l) => l.here);
+  // Until the router sends its addresses: the one it gave at its check-in.
+  if (real.length === 1 && real[0].state === "up" && !real[0].ip && typeof row.wanAddress === "string") real[0].ip = row.wanAddress;
   const working = lines.filter((l) => l.state === "up");
   for (const l of working) l.use = mode.startsWith("Load Balancing") && working.length > 1 ? "share" : l === working[0] ? "main" : "standby";
-  return { mode: lines.length > 1 ? mode : "Single WAN", lines };
+  return { mode: real.length > 1 ? mode : "Single WAN", lines };
 }
 
 export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
@@ -286,7 +308,10 @@ export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
   );
   nameBound(map, router.ip ?? "");
   const wan = logins ? { mode: "Single WAN", lines: [] } : mapLines(router, routerOnline, live, now);
-  return { ...map, ...wan, events: saved().log[router.ip ?? ""] ?? [], reportAt: logins ? logins.last : live ? new Date(live.at).toISOString() : null, routerOnline, byLogins: !!logins, canAllow: !logins && quiet };
+  const nets = !logins && live && routerOnline && now - live.at < REPORT_FRESH_MS ? live.nets : undefined;
+  for (const p of map.ports) p.ip = nets?.get(p.name)?.ip || undefined;
+  const lanIp = nets?.get("hotspotpro-bridge")?.ip ?? [...(nets ?? [])].find(([name]) => /bridge/i.test(name))?.[1].ip ?? "";
+  return { ...map, ...wan, lanIp, events: saved().log[router.ip ?? ""] ?? [], reportAt: logins ? logins.last : live ? new Date(live.at).toISOString() : null, routerOnline, byLogins: !!logins, canAllow: !logins && quiet };
 }
 
 /**
