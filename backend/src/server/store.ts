@@ -91,6 +91,8 @@ export type TenantRecord = {
   routerSubs?: import("./routerSubs").RouterSub[];
   /** Super admin: this business uses HotspotPro without paying the subscription. */
   freeAccess?: { at: string; by: string } | null;
+  /** Super admin: an account made only for testing. It sees the features that are not released yet. */
+  testing?: { at: string; by: string } | null;
   /** One-time extras paid for or given. */
   extras?: Partial<Record<"remote" | "balancing" | "brand" | "wishes", { at: string; amount: number }>>;
   /** Routers (ip) the owner switched load balancing on for. */

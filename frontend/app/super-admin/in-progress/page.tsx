@@ -1,7 +1,7 @@
 "use client";
 
-// Super admin → New features. Every new feature starts here switched off: only the super admin sees it, in their own
-// dashboard, in a business opened with "Open its dashboard", and in agent views opened from there. Test it, then
+// Super admin → New features. Every new feature starts here switched off: it shows only in the super admin's own
+// business and in testing accounts (a business's page → Controls → Testing account). Test it, then
 // release it to every business with its switch. Switching it off again takes it back to super admin only.
 
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
@@ -52,14 +52,14 @@ export default function NewFeaturesPage() {
     const ok = await askConfirm(
       released
         ? `${left > 0 ? `You haven't ticked ${left} of its test steps yet. ` : ""}Release ${name} to every business? Owners, their staff and agents will see it straight away.`
-        : `Take ${name} back? Businesses stop seeing it; only you can open it again until you release it.`,
+        : `Take ${name} back? Businesses stop seeing it; only your own business and testing accounts have it until you release it.`,
     );
     if (!ok) return;
     setBusy(key);
     setNote(null);
     try {
       await api("/api/super/features", { method: "POST", body: JSON.stringify({ key, released }) });
-      setNote({ ok: true, text: released ? `${name} is now live for every business.` : `${name} is back to testing: only you see it.` });
+      setNote({ ok: true, text: released ? `${name} is now live for every business.` : `${name} is back to testing: businesses no longer see it.` });
       await reload();
     } catch (e) {
       setNote({ ok: false, text: (e as Error).message });
@@ -70,8 +70,7 @@ export default function NewFeaturesPage() {
 
   return (
     <>
-      <PageInfo>A new feature stays here until you release it. While it is off only you see it, tagged &quot;Testing&quot;: in your own dashboard, in any business you open
-        with &quot;Open its dashboard&quot;, and in agent views opened from there. Use Early access to give it to a few businesses first. Switch it on to give it to every business; switch it off to take it back while you fix it.</PageInfo>
+      <PageInfo>A new feature stays here until you release it. While it is off it shows only in your own business and in accounts you marked as a testing account (open the business, then Controls), tagged &quot;Testing&quot;. A real business you open shows only what its owner sees. Use Early access to give it to a few businesses first. Switch it on to give it to every business; switch it off to take it back while you fix it.</PageInfo>
       <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3" data-testid="owner-preview-row">
         <Toggle on={ownerPreview} onChange={(v) => setOwnerPreview(v)} label="See it as owners will" testId="owner-preview-toggle" />
         <span className="text-sm font-semibold text-ink">See it as owners will</span>

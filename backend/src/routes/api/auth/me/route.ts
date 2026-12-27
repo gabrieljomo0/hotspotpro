@@ -3,7 +3,7 @@ import { endedIdle, sessionFromRequest, viewTenantFromRequest } from "@/server/a
 import { findAccountByLogin, getTenant, listAccounts } from "@/server/store";
 import { isHandedOverClient } from "@/server/installerAccess";
 import { staffRoleName, scopeOf, staffOf, staffPerms, staffRoleOf } from "@/server/staff";
-import { featuresFor } from "@/server/features";
+import { featuresFor, testingFor } from "@/server/features";
 import { greetingsAllowed, mayGreet } from "@/server/greetings";
 import { withTenant } from "@/server/store";
 
@@ -31,6 +31,7 @@ export async function GET(request: Request) {
       super: false,
       // New features released to every business, plus any this business was given early (Platform Admin → New features).
       features: featuresFor(tenant.id),
+      testing: testingFor(tenant.id),
       greets: greetingsAllowed() && withTenant(tenant.id, () => mayGreet(session)),
       tenantId: tenant.id,
       suspended: tenant.status === "suspended",
@@ -69,7 +70,9 @@ export async function GET(request: Request) {
     name: account?.name,
     businessName: tenant?.name ?? account?.businessName,
     super: isSuper,
-    features: featuresFor(session.tid),
+    // Inside a business they opened, the super admin sees what its owner sees.
+    features: featuresFor(viewing?.id ?? session.tid),
+    testing: testingFor(viewing?.id ?? session.tid, session),
     greets: greetingsAllowed() && mayGreet(session),
     tenantId: session.tid ?? null,
     suspended: tenant?.status === "suspended",

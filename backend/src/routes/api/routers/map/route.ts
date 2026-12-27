@@ -1,7 +1,7 @@
 import { routerLocked, ROUTER_UNPAID } from "@/server/accessGate";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
-import { featuresFor } from "@/server/features";
+import { featureOn } from "@/server/features";
 import { isLoginGateway } from "@/server/cloudGateway";
 import { doorReady } from "@/server/deviceDoor";
 import { deviceKey, mapFeatureOn, mapOf, mappable, routerList, setPlace } from "@/server/networkMap";
@@ -15,7 +15,7 @@ import { currentTenantId } from "@/server/store";
 function signedIn(request: Request) {
   const session = sessionFromRequest(request);
   if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 401 });
-  if (!session.sup && !featuresFor(currentTenantId()).includes("network-map")) return NextResponse.json({ message: "The network map is not available yet." }, { status: 403 });
+  if (!featureOn("network-map", currentTenantId(), session)) return NextResponse.json({ message: "The network map is not available yet." }, { status: 403 });
   return session;
 }
 function open(request: Request) {

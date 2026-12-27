@@ -1,5 +1,5 @@
 // New features the super admin releases to businesses (Platform Admin → New features).
-// Until released, only the super admin sees a feature (menu, pages and agent views); released, every business does.
+// Until released, a feature shows only in the super admin's own business and in testing accounts; released, every business has it.
 // Keep the keys in step with backend/src/server/features.ts.
 import { useSyncExternalStore } from "react";
 import type { Me } from "./useMe";
@@ -291,10 +291,12 @@ export const FEATURES: Feature[] = [
   },
 ];
 
-/** Released to every business. */
+/** This business has it: released, given early, or it is a testing account. */
 export const isReleased = (me: Me | null | undefined, key: FeatureKey) => !!me?.features?.includes(key);
-/** This person may use it: released, or they are the super admin testing it. */
-export const canUse = (me: Me | null | undefined, key: FeatureKey) => !!me?.super || isReleased(me, key);
+/** Not released yet, shown here only to test it. */
+export const isTesting = (me: Me | null | undefined, key: FeatureKey) => !!me?.testing?.includes(key);
+/** May be used here: this business has it, or it is a place for testing. */
+export const canUse = (me: Me | null | undefined, key: FeatureKey) => isReleased(me, key) || isTesting(me, key);
 
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
 /** The feature a page belongs to, if any. Data Usage is already released on its own. */

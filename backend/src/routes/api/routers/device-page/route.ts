@@ -3,7 +3,7 @@ import { routerLocked, ROUTER_UNPAID } from "@/server/accessGate";
 import { sessionFromRequest } from "@/server/auth";
 import { isLoginGateway } from "@/server/cloudGateway";
 import { doorReady, openDevice } from "@/server/deviceDoor";
-import { featuresFor } from "@/server/features";
+import { featureOn } from "@/server/features";
 import { routerList } from "@/server/networkMap";
 import { mayUse } from "@/server/pricing";
 import { staffConfigures, staffOf } from "@/server/staff";
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   const no = (status: number, message: string, more = {}) => NextResponse.json({ message, ...more }, { status });
   const session = sessionFromRequest(request);
   if (!session || session.role !== "admin") return no(401, "Admin only.");
-  if (!session.sup && !featuresFor(currentTenantId()).includes("device-page")) return no(403, "This is not available yet.");
+  if (!featureOn("device-page", currentTenantId(), session)) return no(403, "This is not available yet.");
   const staff = session.st ? staffOf(session) : null;
   if (session.ro || (session.st && !(staff && staffConfigures(staff)))) return no(403, "Your role cannot open device pages.");
   const ip = (new URL(request.url).searchParams.get("ip") ?? "").slice(0, 200);

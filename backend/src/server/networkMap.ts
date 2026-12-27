@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import { isLoginGateway } from "./cloudGateway";
 import { equipmentOf } from "./deviceMakers";
-import { type FeatureKey, featuresFor } from "./features";
+import { featureOn } from "./features";
 import { type AddedDevice, buildNetworkMap, type DeviceKind, type DeviceReport, type Flow, type InOut, type LeaseRow, type LiveTable, type Neighbor, type NetworkMap, normMac, ownerSet, type Place, REPORT_FRESH_MS, SEEN_KEEP_MS } from "./networkMapTree";
 import { bindingsFor } from "./ipBindings";
 import { type IspLink, linePorts, type LineState } from "./multiWan";
@@ -15,7 +15,7 @@ import { OPEN_WINDOW_MS } from "./radius";
 import { bandOf, noteOnAir, notePlaces, noteSignals } from "./wifiSignal";
 import { reaches } from "./wifiReach";
 import { isFree } from "./saleRecords";
-import { allSessions, beatOf, currentTenantId, forEachTenant, getState, getTenant, listAccounts, setState } from "./store";
+import { allSessions, beatOf, currentTenantId, forEachTenant, getState, setState } from "./store";
 
 export type RouterRow = Record<string, unknown> & { ip?: string; name?: string; provisioningToken?: string; vendor?: string };
 export type MapEvent = { at: string; name: string; kind: DeviceKind; port: string; off: boolean };
@@ -34,12 +34,6 @@ const mem = (): G => (g.__hpNetMap ??= { live: new Map(), devices: new Map(), ke
 export const mapFeatureOn = (tenantId = currentTenantId()): boolean => featureOn("network-map", tenantId);
 /** Access points found by their maker, letting one skip the login page, own photos and tips. */
 export const foundOn = (tenantId = currentTenantId()): boolean => featureOn("found-aps", tenantId);
-function featureOn(key: FeatureKey, tenantId: string | null | undefined): boolean {
-  if (!tenantId) return false;
-  if (featuresFor(tenantId).includes(key)) return true;
-  const owner = getTenant(tenantId)?.ownerAccountId;
-  return !!owner && listAccounts().some((a) => a.id === owner && a.role === "superadmin");
-}
 
 const PORT = /^[A-Za-z0-9 ._:/+@-]{1,40}$/;
 const COUNT = /^\d{1,18}$/;

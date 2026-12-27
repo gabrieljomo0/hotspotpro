@@ -95,6 +95,24 @@ try {
   check("taken back: nobody has it", !(await feature(kojo, "slow-down")) && !(await feature(ama, "slow-down")));
   await sup("POST", "features", { key: "slow-down", check: "one", done: true });
   check("a ticked step is kept", (await sup("GET", "features")).body.features["slow-down"].checks?.includes("one"));
+  // Not released yet: seen in the super admin's own business and in testing accounts only.
+  const whoami = async (who) => (await call("GET", "/api/auth/me", undefined, who)).body;
+  const openAs = async (id) => { const v = await sup("POST", "view", { tenantId: id }); return `${top}; ${v.cookie}`; };
+  const ownMe = await whoami(top);
+  check("the super admin's own business shows it, tagged as testing", ownMe.testing.includes("slow-down") && !ownMe.features.includes("slow-down"), ownMe);
+  const kojoMe = await whoami(kojo), kojoOpened = await whoami(await openAs(ids["Kojo Net"]));
+  check("an owner sees nothing that is not released", !kojoMe.testing.length && !kojoMe.features.includes("slow-down"), kojoMe);
+  check("…and the super admin inside that business sees exactly the same", kojoOpened.viewing?.id === ids["Kojo Net"] && !kojoOpened.testing.length && kojoOpened.features.join() === kojoMe.features.join(), kojoOpened);
+  await sup("POST", "features", { key: "slow-down", tenants: [ids["Kojo Net"]] });
+  const earlyMe = await whoami(await openAs(ids["Kojo Net"]));
+  check("a feature given early shows there too, as an ordinary one", earlyMe.features.includes("slow-down") && !earlyMe.testing.length, earlyMe);
+  await sup("POST", "features", { key: "slow-down", tenants: [] });
+  await sup("PATCH", `tenants/${ids["Kojo Net"]}`, { testing: true });
+  const tester = await whoami(kojo), testerOpened = await whoami(await openAs(ids["Kojo Net"]));
+  check("a testing account has every feature, the unreleased ones tagged", tester.features.includes("slow-down") && tester.testing.includes("slow-down") && testerOpened.testing.join() === tester.testing.join() && !(await whoami(ama)).testing.length, tester);
+  check("an owner cannot make their own account a testing one", [401, 403].includes((await call("PATCH", `/api/super/tenants/${ids["Ama Net"]}`, { testing: true }, ama)).status));
+  await sup("PATCH", `tenants/${ids["Kojo Net"]}`, { testing: false });
+  check("switched off, it is an ordinary account again", !(await feature(kojo, "slow-down")));
 
   // ---- notice for one business ----
   const notices = async (who) => (await call("GET", "/api/announcements?for=dashboards", undefined, who)).body.announcements ?? [];

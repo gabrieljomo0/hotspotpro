@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 
 import { navigationGroups, clientNetworkGroup } from "../data/dashboard-data";
-import { canUse, featureOfHref, featureOfSection, isReleased, useOwnerPreview } from "../shared/features";
+import { canUse, featureOfHref, featureOfSection, isTesting, useOwnerPreview } from "../shared/features";
 import { useDashboard } from "../context/DashboardContext";
 import { ThemePicker } from "./ThemePicker";
 import { isClientView, staffMenu, useMe } from "../shared/useMe";
@@ -123,8 +123,8 @@ export function DashboardSidebar({
 
           <div className="px-3 py-5">
             {navigationGroups
-              // New features not released yet (Platform Admin → New features): only the super admin sees them,
-              // tagged "Testing". Once released, every business sees them like any other menu item.
+              // New features not released yet (Platform Admin → New features): seen only in the super admin's own
+              // business and in testing accounts, tagged "Testing". Once released, every business sees them like any other menu item.
               .filter((group) => {
                 const f = featureOfSection(group.title);
                 return !f || canUse(me, f.key);
@@ -132,7 +132,7 @@ export function DashboardSidebar({
               .map((group) => {
                 const sectionTesting = (() => {
                   const f = featureOfSection(group.title);
-                  return !!f && !isReleased(me, f.key);
+                  return !!f && isTesting(me, f.key);
                 })();
                 return {
                   ...group,
@@ -143,7 +143,7 @@ export function DashboardSidebar({
                     })
                     .map((item) => {
                       const f = featureOfHref(item.href);
-                      return sectionTesting || (f && !isReleased(me, f.key)) ? { ...item, testing: true } : item;
+                      return sectionTesting || (f && isTesting(me, f.key)) ? { ...item, testing: true } : item;
                     }),
                 };
               })

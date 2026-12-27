@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
-import { sessionFromRequest } from "@/server/auth";
+import { type Session, sessionFromRequest } from "@/server/auth";
+import { featureOn } from "@/server/features";
 import { limited } from "@/server/limit";
-import { foundOn, mapOf, mappable, routerList } from "@/server/networkMap";
+import { mapOf, mappable, routerList } from "@/server/networkMap";
 import { normMac } from "@/server/networkMapTree";
 import { staffConfigures, staffOf } from "@/server/staff";
-import { getState, setState } from "@/server/store";
+import { currentTenantId, getState, setState } from "@/server/store";
 
 // The owner's own photos of access points, by MAC. Kept apart from the lists that every screen reloads.
 //   GET            -> { photos: { MAC: version } }
@@ -20,13 +21,14 @@ const saved = (): Record<string, string> => {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string>) : {};
 };
 const version = (image: string) => createHash("sha256").update(image).digest("hex").slice(0, 10);
+const photosOn = (session: Session) => featureOn("found-aps", currentTenantId(), session);
 const no = (message: string, status: number) => NextResponse.json({ message }, { status });
 
 export async function GET(request: Request) {
   const session = sessionFromRequest(request);
   if (!session || session.role !== "admin") return no("Admin only.", 401);
   const asked = new URL(request.url).searchParams.get("mac");
-  const photos = foundOn() || session.sup ? saved() : {}; // until released: only the super admin
+  const photos = photosOn(session) ? saved() : {};
   if (asked === null) {
     return NextResponse.json({ photos: Object.fromEntries(Object.entries(photos).map(([mac, image]) => [mac, version(image)])) }, { headers: { "Cache-Control": "no-store" } });
   }
@@ -41,7 +43,7 @@ export async function POST(request: Request) {
   if (!session || session.role !== "admin") return no("Admin only.", 401);
   const staff = session.st ? staffOf(session) : null;
   if (session.ro || (session.st && (!staff || !staffConfigures(staff)))) return no("Your role cannot change this.", 403);
-  if (!foundOn() && !session.sup) return no("This is not available yet.", 403);
+  if (!photosOn(session)) return no("This is not available yet.", 403);
   if (limited(`devicephoto|${session.sub}`, 30, 60_000)) return no("Too many photos. Wait a minute.", 429);
   const body = (await request.json().catch(() => ({}))) as { mac?: unknown; image?: unknown };
   const mac = normMac(body.mac);

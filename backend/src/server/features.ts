@@ -1,7 +1,9 @@
 // New features the super admin releases to businesses (Platform Admin → New features).
-// Until a feature is released only the super admin sees it: in their own dashboard, in a business they
-// open with "Open its dashboard", and in agent views opened from there. Released = every business sees it.
-import { platformSettings, setPlatformSettings } from "./store";
+// Until a feature is released it is seen only in the super admin's own business and in accounts marked "Testing account"
+// (Super admin → a business → Controls). A business the super admin opens shows what its owner sees, nothing more.
+// Released = every business sees it.
+import type { Session } from "./auth";
+import { currentTenantId, getTenant, listAccounts, platformSettings, setPlatformSettings } from "./store";
 
 /** Every switchable feature. Keep in step with frontend/components/dashboard/shared/features.ts. */
 export const FEATURE_KEYS = ["virtual-gateway", "analysis", "marketing", "client-sites", "isp-subscription", "arkesel-sms", "network-map", "tplink-cudy", "found-aps", "ip-binding", "rewards", "voucher-move", "running-out", "device-page", "slow-down"] as const;
@@ -38,11 +40,32 @@ export function releasedFeatures(): FeatureKey[] {
   return FEATURE_KEYS.filter((k) => states[k].released);
 }
 
-/** The features one business sees: everything released, plus what it was given early. */
+/** The features one business sees: everything released, plus what it was given early. A testing account has them all. */
 export function featuresFor(tenantId: string | null | undefined): FeatureKey[] {
   const states = featureStates();
-  return FEATURE_KEYS.filter((k) => states[k].released || (!!tenantId && !!states[k].tenants?.includes(tenantId)));
+  const all = !!tenantId && !!getTenant(tenantId)?.testing;
+  return FEATURE_KEYS.filter((k) => all || states[k].released || (!!tenantId && !!states[k].tenants?.includes(tenantId)));
 }
+
+/** Where features are tested before their release: the super admin's own business, and testing accounts. */
+export function isTestingPlace(tenantId: string | null | undefined, session?: Session | null): boolean {
+  if (!tenantId) return false;
+  const tenant = getTenant(tenantId);
+  if (tenant?.testing) return true;
+  if (session?.sup && session.via !== "installer" && session.tid === tenantId) return true;
+  return !!tenant?.ownerAccountId && listAccounts().some((a) => a.id === tenant.ownerAccountId && a.role === "superadmin");
+}
+
+/** What this business sees only because it is a place for testing. */
+export function testingFor(tenantId: string | null | undefined, session?: Session | null): FeatureKey[] {
+  if (!isTestingPlace(tenantId, session)) return [];
+  const states = featureStates();
+  return FEATURE_KEYS.filter((k) => !states[k].released && !states[k].tenants?.includes(tenantId!));
+}
+
+/** May the business this request is for use the feature: it has it, or it is a place for testing. */
+export const featureOn = (key: FeatureKey, tenantId: string | null | undefined = currentTenantId(), session?: Session | null): boolean =>
+  featuresFor(tenantId).includes(key) || isTestingPlace(tenantId, session);
 
 /** Give a feature early to these businesses only (Platform Admin → New features → Early access). */
 export function setFeatureTenants(key: FeatureKey, tenants: string[]) {

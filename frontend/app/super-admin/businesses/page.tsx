@@ -19,6 +19,7 @@ export type TenantRow = {
     paymentsPaid: number; paymentsPending: number; revenue30d: Record<string, number>; lastActivityAt: string | null;
   };
   subscription: Subscription;
+  testing?: { at: string } | null;
   billing: { autoRenew: boolean; method: string | null; lastRenewalFailed: boolean; lastResult: string | null };
   referredBy: { id: string; name: string } | null;
   /** Vouchers used and paid for, per day: how many, how many online, and their worth. */
@@ -53,12 +54,13 @@ function salesIn(days: TenantRow["voucherSales"], w: SalesWindow) {
   return out;
 }
 
-type Filter = "all" | "help" | "norouter" | "trial" | "paid" | "grace" | "locked" | "free" | "suspended";
+type Filter = "all" | "help" | "norouter" | "trial" | "paid" | "grace" | "locked" | "free" | "testing" | "suspended";
 
 function matches(t: TenantRow, f: Filter) {
   if (f === "all") return true;
   if (f === "help") return t.help.length > 0;
   if (f === "norouter") return t.stats.routers === 0;
+  if (f === "testing") return !!t.testing;
   if (f === "suspended") return t.status === "suspended";
   if (t.status === "suspended") return false;
   if (f === "free") return t.subscription.given === true;
@@ -108,6 +110,7 @@ function BusinessesList() {
     { id: "grace", label: "In grace" },
     { id: "locked", label: "Deactivated" },
     { id: "suspended", label: "Suspended" },
+    { id: "testing", label: "Testing accounts" },
   ];
 
   return (
@@ -169,6 +172,7 @@ function BusinessesList() {
             >
               <Td className="md:min-w-[160px]">
                 <Link href={`/super-admin/businesses/${t.id}`} className="font-semibold text-ink hover:underline">{t.name}</Link>
+                {t.testing && <span className="ml-2"><Badge tone="amber">Testing account</Badge></span>}
                 {t.referredBy && (
                   <p className="mt-0.5 text-xs text-muted" data-testid="referred-by">
                     Referred by <Link href={`/super-admin/businesses/${t.referredBy.id}`} className="font-semibold text-ink-2 hover:underline">{t.referredBy.name}</Link>

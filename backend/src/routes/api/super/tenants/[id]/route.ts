@@ -42,7 +42,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const { id } = await params;
   const tenant = getTenant(id);
   if (!tenant) return NextResponse.json({ message: "No such business." }, { status: 404 });
-  const body = (await request.json().catch(() => ({}))) as { status?: string; reason?: string; name?: string; notes?: string; plan?: string; poweredBy?: { show?: boolean; name?: string } | null; billPlan?: string; extra?: { key?: string; on?: boolean }; freeAccess?: boolean };
+  const body = (await request.json().catch(() => ({}))) as { status?: string; reason?: string; name?: string; notes?: string; plan?: string; poweredBy?: { show?: boolean; name?: string } | null; billPlan?: string; extra?: { key?: string; on?: boolean }; freeAccess?: boolean; testing?: boolean };
   const reason = String(body.reason ?? "").trim().slice(0, 300);
 
   if ((body.status === "suspended" || body.status === "active") && body.status !== tenant.status) {
@@ -89,6 +89,10 @@ export async function PATCH(request: Request, { params }: Ctx) {
   if (typeof body.freeAccess === "boolean" && body.freeAccess !== !!tenant.freeAccess) {
     setFreeAccess(id, body.freeAccess, guard.email);
     addAudit({ type: "access", text: `${guard.email} ${body.freeAccess ? `gave "${tenant.name}" free access: no subscription to pay` : `ended free access for "${tenant.name}": it pays the subscription again`}`, tenantId: id, actor: guard.email });
+  }
+  if (typeof body.testing === "boolean" && body.testing !== !!tenant.testing) {
+    updateTenant(id, { testing: body.testing ? { at: new Date().toISOString(), by: guard.email } : null });
+    addAudit({ type: "feature", text: `${guard.email} ${body.testing ? `made "${tenant.name}" a testing account: it sees features that are not released yet` : `made "${tenant.name}" an ordinary account again`}`, tenantId: id, actor: guard.email });
   }
   const extra = EXTRAS.find((e) => e.key === body.extra?.key);
   if (extra) {

@@ -31,6 +31,7 @@ type Detail = {
     owner: Owner;
     subscription: Subscription;
     freeAccess?: { at: string; by: string } | null;
+    testing?: { at: string; by: string } | null;
     pay: { plan: "percent" | "flat"; due: number; extras: { key: string; label: string; owned: boolean }[] };
     billing: { autoRenew: boolean; method: string | null; lastAttemptAt: string | null; lastResult: string | null; lastRenewalFailed: boolean; paidCount: number; lastPaidAt: string | null };
     referredBy: { id: string; name: string } | null;
@@ -156,7 +157,7 @@ export default function BusinessDetailPage() {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="flex flex-wrap items-center gap-3 text-3xl font-bold tracking-tight">
-            {t.name} <Badge tone={t.status === "active" ? "green" : "red"}>{t.status === "active" ? "Active" : "Suspended"}</Badge>
+            {t.name} <Badge tone={t.status === "active" ? "green" : "red"}>{t.status === "active" ? "Active" : "Suspended"}</Badge>{t.testing && <Badge tone="amber">Testing account</Badge>}
           </h1>
           <p className="mt-1 text-sm text-muted">
             {t.owner ? `${t.owner.name || "Owner"} · ${t.owner.email} · last signed in ${ago(t.owner.lastLoginAt)}` : "No owner account"} · joined {when(t.createdAt)}
@@ -322,6 +323,21 @@ export default function BusinessDetailPage() {
               );
             })}
             <span className="text-xs text-muted">Pro lets the business hide &ldquo;Powered by Great PJ Enterprise&rdquo; on its captive portal.</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-3" data-testid="testing-control">
+            <span className="flex items-center gap-1 text-sm font-semibold text-ink">
+              Testing account
+              <InfoTip label="About testing accounts">Switch this on only for an account made for testing. It then shows the new features you have not released yet, tagged &quot;Testing&quot;. Real businesses never see them, and neither do you when you open a real business.</InfoTip>
+            </span>
+            <Toggle
+              on={!!t.testing}
+              label="Testing account"
+              testId="testing-toggle"
+              onChange={async (on) => {
+                if (busy || (on && !(await askConfirm(`Make ${t.name} a testing account? Its owner, staff and agents will see every feature you have not released yet.`, "Make it a testing account", { calm: true })))) return;
+                void run("Could not change it", () => api(`/api/super/tenants/${id}`, { method: "PATCH", body: JSON.stringify({ testing: on }) }), on ? "This is now a testing account." : "This is an ordinary account again.");
+              }}
+            />
           </div>
           <div className="flex flex-wrap items-center gap-3" data-testid="pay-control">
             <span className="flex items-center gap-1 text-sm font-semibold text-ink">
