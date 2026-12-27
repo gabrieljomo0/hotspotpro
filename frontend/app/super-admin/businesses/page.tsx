@@ -3,16 +3,20 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
-import { ExternalLink, LifeBuoy } from "lucide-react";
+import { ExternalLink, LifeBuoy, Send } from "lucide-react";
 
 import { PeriodPicker, newPeriod, selBounds, selLabel, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import {
-  Badge, Card, ContactLinks, Loading, SubscriptionBadge, Table, Td, ago, money, useApi,
+  Badge, Card, ContactLinks, Loading, SubscriptionBadge, Table, Td, ago, inputClass, money, primaryButton, quietButton, useApi,
   type HelpReason, type Owner, type Subscription, PageInfo } from "../ui";
 import { dayText } from "@/lib/dates";
+import { ContactTools, plural, type Person } from "../ContactTools";
 import { ListBar } from "../ListBar";
 import { openDashboard } from "../openDashboard";
 import { dayMs, sumDays } from "../period";
+import { MessageOwners, type Reach } from "./MessageOwners";
+
+type Contact = { id: string; name: string; phone: string; email: string; joinedAt: string | null };
 
 export type TenantRow = {
   id: string; tag: string; name: string; status: "active" | "suspended"; createdAt: string;
@@ -36,25 +40,55 @@ function salesIn(days: TenantRow["voucherSales"], start: number, end: number) {
   return { ...sumDays(days, start, end), on };
 }
 
-type Filter = "all" | "help" | "norouter" | "trial" | "paid" | "grace" | "locked" | "free" | "testing" | "suspended";
+type Status = "any" | "trial" | "paid" | "grace" | "locked" | "free" | "suspended";
+type Routers = "any" | "none" | "offline" | "online";
+type Kind = "any" | "help" | "testing";
+type Filters = { status: Status; routers: Routers; kind: Kind };
 
-function matches(t: TenantRow, f: Filter) {
-  if (f === "all") return true;
-  if (f === "help") return t.help.length > 0;
-  if (f === "norouter") return t.stats.routers === 0;
-  if (f === "testing") return !!t.testing;
+const STATUS: [Status, string][] = [["any", "Any subscription"], ["trial", "On trial"], ["paid", "Paid"], ["grace", "In grace"], ["locked", "Deactivated"], ["free", "Free access"], ["suspended", "Suspended"]];
+const ROUTERS: [Routers, string][] = [["any", "With or without"], ["none", "No router yet"], ["offline", "All offline"], ["online", "At least one online"]];
+const KINDS: [Kind, string][] = [["any", "Every business"], ["help", "Needs help"], ["testing", "Testing accounts"]];
+const NO_FILTERS: Filters = { status: "any", routers: "any", kind: "any" };
+
+function hasStatus(t: TenantRow, f: Status) {
+  if (f === "any") return true;
   if (f === "suspended") return t.status === "suspended";
   if (t.status === "suspended") return false;
   if (f === "free") return t.subscription.given === true;
   if (f === "locked" && (t.subscription.routers ?? []).some((r) => r.locked)) return true;
   return t.subscription.mode === f;
 }
+const hasRouters = (t: TenantRow, f: Routers) =>
+  f === "any" || (f === "none" ? t.stats.routers === 0 : f === "online" ? t.stats.routersOnline > 0 : t.stats.routers > 0 && t.stats.routersOnline === 0);
+const isKind = (t: TenantRow, f: Kind) => f === "any" || (f === "help" ? t.help.length > 0 : !!t.testing);
+const matches = (t: TenantRow, f: Filters) => hasStatus(t, f.status) && hasRouters(t, f.routers) && isKind(t, f.kind);
+
+/** Links from other pages open the list already cut down: ?filter=trial, help, norouter… */
+function filtersFrom(asked: string | null): Filters {
+  if (asked === "norouter") return { ...NO_FILTERS, routers: "none" };
+  return { ...NO_FILTERS, status: STATUS.find(([id]) => id === asked)?.[0] ?? "any", kind: KINDS.find(([id]) => id === asked)?.[0] ?? "any" };
+}
+
+/** One choice of the filter form; each option says how many businesses it leaves with the other choices kept. */
+function Choice<T extends string>({ label, options, value, onChange, count, testId }: { label: string; options: [T, string][]; value: T; onChange: (v: T) => void; count: (v: T) => number; testId: string }) {
+  return (
+    <label className="block min-w-40 flex-1 text-xs font-semibold text-muted">
+      {label}
+      <select value={value} onChange={(e) => onChange(e.target.value as T)} data-testid={testId} className={`${inputClass} mt-1 font-semibold ${value === "any" ? "" : "border-focus!"}`}>
+        {options.map(([id, text]) => <option key={id} value={id}>{text} ({count(id)})</option>)}
+      </select>
+    </label>
+  );
+}
 
 function BusinessesList() {
   const { data, error } = useApi<{ tenants: TenantRow[] }>("/api/super/tenants");
-  const initial = (useSearchParams().get("filter") as Filter | null) ?? "all";
+  const asked = useSearchParams().get("filter");
+  const { data: book } = useApi<{ contacts: Contact[] } & Reach>("/api/super/contact-book", 60000);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>(initial);
+  const [filters, setFilters] = useState<Filters>(() => filtersFrom(asked));
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [writing, setWriting] = useState<Person[] | null>(null);
   const router = useRouter();
   const [opening, setOpening] = useState<string | null>(null);
   const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("month"));
@@ -74,10 +108,10 @@ function BusinessesList() {
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (data?.tenants ?? [])
-      .filter((t) => matches(t, filter))
+      .filter((t) => matches(t, filters))
       .filter((t) => !q || `${t.name} ${t.tag} ${t.owner?.name ?? ""} ${t.owner?.email ?? ""} ${t.owner?.phone ?? ""} ${t.owner?.whatsapp ?? ""}`.toLowerCase().includes(q))
-      .sort((a, b) => (filter === "help" ? Number(b.help.some((h) => h.urgent)) - Number(a.help.some((h) => h.urgent)) : 0) || b.createdAt.localeCompare(a.createdAt));
-  }, [data, query, filter]);
+      .sort((a, b) => (filters.kind === "help" ? Number(b.help.some((h) => h.urgent)) - Number(a.help.some((h) => h.urgent)) : 0) || b.createdAt.localeCompare(a.createdAt));
+  }, [data, query, filters]);
 
   if (!data) return <Loading error={error} />;
   const { start, end } = selBounds(period, nowMs, 0);
@@ -87,37 +121,58 @@ function BusinessesList() {
     for (const [cur, v] of Object.entries(x.m)) acc.m[cur] = Math.round(((acc.m[cur] ?? 0) + v) * 100) / 100;
     return acc;
   }, { n: 0, m: {} as Record<string, number> });
-  const count = (f: Filter) => data.tenants.filter((t) => matches(t, f)).length;
-  const FILTERS: { id: Filter; label: string }[] = [
-    { id: "all", label: "All" },
-    { id: "help", label: "Needs help" },
-    { id: "norouter", label: "No router" },
-    { id: "free", label: "Free access" },
-    { id: "trial", label: "On trial" },
-    { id: "paid", label: "Paid" },
-    { id: "grace", label: "In grace" },
-    { id: "locked", label: "Deactivated" },
-    { id: "suspended", label: "Suspended" },
-    { id: "testing", label: "Testing" },
-  ];
+  const count = (patch: Partial<Filters>) => data.tenants.filter((t) => matches(t, { ...filters, ...patch })).length;
+  const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
+  const filtered = Object.values(filters).some((v) => v !== "any");
+  // Ticked ones, or everyone in the list. Only what is on screen counts, so nobody hidden is ever messaged.
+  const chosen = rows.filter((t) => ticked.includes(t.id));
+  const owners = new Map((book?.contacts ?? []).map((c) => [c.id, c]));
+  const people: Person[] = (chosen.length ? chosen : rows).flatMap((t) => {
+    const c = t.owner && owners.get(t.owner.id);
+    return c ? [{ name: c.name, phone: c.phone, email: c.email, type: "Business owner", business: t.name, joinedAt: c.joinedAt }] : [];
+  });
 
   return (
     <>
-      <PageInfo>Everyone who has created an account. Search by name, email or phone; open one to see its details and help them.</PageInfo>
+      <PageInfo>Everyone who has created an account. Search by name, email or phone; open one to see its details and help them. Copy, Download and Send message use the owners of the businesses in the list, or only the ones you tick.</PageInfo>
 
-      <ListBar query={query} onQuery={setQuery} placeholder="Search by business, owner, email or phone" pills={FILTERS.map((f) => ({ ...f, count: count(f.id) }))} value={filter} onPick={setFilter}>
+      <ListBar
+        query={query} onQuery={setQuery} placeholder="Search by business, owner, email or phone"
+        form={(
+          <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-4" data-testid="business-filters">
+            <Choice label="Subscription" testId="filter-status" options={STATUS} value={filters.status} onChange={(status) => set({ status })} count={(status) => count({ status })} />
+            <Choice label="Routers" testId="filter-routers" options={ROUTERS} value={filters.routers} onChange={(routers) => set({ routers })} count={(routers) => count({ routers })} />
+            <Choice label="Show" testId="filter-kind" options={KINDS} value={filters.kind} onChange={(kind) => set({ kind })} count={(kind) => count({ kind })} />
+            <button type="button" disabled={!filtered} onClick={() => setFilters(NO_FILTERS)} data-testid="filter-clear" className={quietButton}>Clear filters</button>
+          </div>
+        )}
+      >
         <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} testId="sales-period" />
       </ListBar>
 
-      <Card title={`${rows.length} business${rows.length === 1 ? "" : "es"}`} action={<p className="text-sm text-muted" data-testid="sales-total">Sales, {selLabel(period, nowMs).split(" · ").pop()}: <b className="text-ink">{money(total.m)}</b> · {total.n} voucher{total.n === 1 ? "" : "s"} sold</p>}>
-        <Table head={["Business", "Owner", "Subscription", "Routers", "Sales", "Last seen", ""]} empty={rows.length ? undefined : "No businesses match."}>
+      <Card
+        title={chosen.length ? `${chosen.length} chosen` : plural(rows.length, "business").replace("businesss", "businesses")}
+        subtitle={`Sales, ${selLabel(period, nowMs).split(" · ").pop()}: ${money(total.m)} · ${plural(total.n, "voucher")} sold`}
+        action={(
+          <ContactTools title="Business owners" people={people}>
+            <button type="button" disabled={!people.length || !book} onClick={() => setWriting(people)} data-testid="message-button" className={`inline-flex items-center gap-1.5 ${primaryButton} py-1.5!`}><Send size={14} /> Send message</button>
+          </ContactTools>
+        )}
+      >
+        <Table head={["", "Business", "Owner", "Subscription", "Routers", "Sales", "Last seen", ""]} empty={rows.length ? undefined : "No businesses match."}>
           {rows.map((t) => (
             <tr
               key={t.id}
               data-testid="business-row"
-              onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) router.push(`/super-admin/businesses/${t.id}`); }}
+              onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button,input,label")) router.push(`/super-admin/businesses/${t.id}`); }}
               className="cursor-pointer align-top hover:bg-soft-2"
             >
+              <Td className="md:w-10 md:pr-0!">
+                <label className="inline-flex items-center gap-2 py-0.5 text-xs text-muted">
+                  <input type="checkbox" aria-label={`Choose ${t.name}`} checked={ticked.includes(t.id)} onChange={(e) => setTicked((c) => (e.target.checked ? [...c, t.id] : c.filter((id) => id !== t.id)))} className="h-4 w-4" />
+                  <span className="md:hidden">Choose</span>
+                </label>
+              </Td>
               <Td className="md:min-w-[160px]">
                 <Link href={`/super-admin/businesses/${t.id}`} className="font-semibold text-ink hover:underline">{t.name}</Link>
                 {t.testing && <span className="ml-2"><Badge tone="amber">Testing account</Badge></span>}
@@ -169,6 +224,7 @@ function BusinessesList() {
           ))}
         </Table>
       </Card>
+      {writing && book && <MessageOwners people={writing} reach={book} onClose={() => setWriting(null)} />}
     </>
   );
 }

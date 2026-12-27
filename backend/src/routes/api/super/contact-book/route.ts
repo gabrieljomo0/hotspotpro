@@ -1,17 +1,19 @@
 import { NextResponse } from "next/server";
 import { contactBook, inviteContacts, inviteLinks } from "@/server/groupInvites";
+import { platformSmsReady } from "@/server/installers";
 import { limited } from "@/server/limit";
+import { mailConfig } from "@/server/mail";
 import { isDenied, requireSuper } from "@/server/superGuard";
 
 // Super admin -> Contacts.
-//   GET            everyone with an account (owners, agents, installers) and which group links are set
+//   GET            everyone with an account (owners, agents, installers) which group links are set, and whether SMS and email can be sent
 //   POST { ids }   text the WhatsApp group link to these people (those who have it already are skipped)
 export async function GET(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
   const links = inviteLinks();
   return NextResponse.json(
-    { contacts: contactBook(), groups: { owner: !!links.owner, agent: !!links.agent, installer: !!links.installer } },
+    { contacts: contactBook(), groups: { owner: !!links.owner, agent: !!links.agent, installer: !!links.installer }, ownerLink: links.owner, smsReady: platformSmsReady(), emailReady: mailConfig().ready },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

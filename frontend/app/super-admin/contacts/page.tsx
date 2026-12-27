@@ -6,12 +6,13 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Check, Copy, Download, MessageCircle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 
 import { PeriodPicker, newPeriod, selBounds, within, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { dayText } from "@/lib/dates";
+import { ContactTools, plural, smallButton, unique } from "../ContactTools";
 import { ListBar } from "../ListBar";
-import { Badge, Card, Loading, PageInfo, Table, Td, api, downloadPdf, intlDigits, primaryButton, quietButton, useApi } from "../ui";
+import { Badge, Card, Loading, PageInfo, Table, Td, api, intlDigits, primaryButton, quietButton, useApi } from "../ui";
 
 type Kind = "owner" | "agent" | "installer";
 type Contact = { id: string; kind: Kind; name: string; phone: string; email: string; business: string; tenantId: string; joinedAt: string | null; invitedAt: string | null };
@@ -23,38 +24,6 @@ const KIND: Record<Kind, { one: string; many: string }> = {
   installer: { one: "Installer", many: "Installers" },
 };
 const KINDS = Object.keys(KIND) as Kind[];
-const unique = (list: string[]) => [...new Set(list.filter(Boolean))];
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-
-function save(text: string, type: string, name: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([text], { type }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
-const smallButton = "inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm font-semibold text-ink-2 hover:bg-soft disabled:opacity-50";
-const oneLine = (v: string) => v.replace(/\s+/g, " ").trim();
-
-const table = (rows: Contact[]) => [
-  ["Name", "Phone", "Email", "Type", "Business", "Joined"],
-  ...rows.map((c) => [c.name, c.phone, c.email, KIND[c.kind].one, c.business, c.joinedAt ? dayText(c.joinedAt) : ""]),
-];
-
-/** A contacts file phones can open: every person is saved into the phone book in one go. */
-function phoneBook(rows: Contact[]) {
-  const esc = (v: string) => oneLine(v).replace(/([\\,;])/g, "\\$1");
-  const seen = new Set<string>();
-  return rows
-    .filter((c) => c.phone && !seen.has(c.phone) && seen.add(c.phone))
-    .map((c) => {
-      const name = esc(c.name || c.business || c.phone);
-      return ["BEGIN:VCARD", "VERSION:3.0", `N:;${name};;;`, `FN:${name}`, `ORG:${esc(c.business)}`, `TEL;TYPE=CELL:${c.phone}`, ...(c.email ? [`EMAIL:${esc(c.email)}`] : []), `NOTE:HotspotPro ${KIND[c.kind].one.toLowerCase()}`, "END:VCARD"].join("\r\n");
-    })
-    .join("\r\n");
-}
-
 export default function ContactsPage() {
   const { data, error, reload } = useApi<Data>("/api/super/contact-book", 60000);
   const [kind, setKind] = useState<Kind | "all">("all");
@@ -62,7 +31,6 @@ export default function ContactsPage() {
   const [nowMs] = useState(() => Date.now());
   const [query, setQuery] = useState("");
   const [note, setNote] = useState("");
-  const [copied, setCopied] = useState("");
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -76,23 +44,10 @@ export default function ContactsPage() {
 
   if (!data) return <Loading error={error} />;
 
-  const phones = unique(rows.map((c) => c.phone));
-  const emails = unique(rows.map((c) => c.email));
   const waiting = rows.filter((c) => c.phone && !c.invitedAt && data.groups[c.kind]);
   const waitingNumbers = unique(waiting.map((c) => c.phone)).length;
   const noLink = KINDS.filter((k) => !data.groups[k]);
-  const file = `hotspotpro-${kind === "all" ? "contacts" : KIND[kind].many.toLowerCase().replace(/ /g, "-")}`;
 
-  async function copy(what: string, text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(what);
-      setNote("");
-      setTimeout(() => setCopied((c) => (c === what ? "" : c)), 2000);
-    } catch {
-      setNote("Your browser did not allow copying. Use Download instead.");
-    }
-  }
   async function invite() {
     setBusy(true);
     try {
@@ -105,12 +60,6 @@ export default function ContactsPage() {
     setAsking(false);
     setBusy(false);
   }
-
-  const copyButton = (what: string, label: string, count: number, text: () => string) => (
-    <button type="button" data-testid={`copy-${what}`} disabled={!count} onClick={() => void copy(what, text())} className={smallButton}>
-      {copied === what ? <Check size={14} /> : <Copy size={14} />} {copied === what ? "Copied" : label}
-    </button>
-  );
 
   return (
     <>
@@ -144,28 +93,13 @@ export default function ContactsPage() {
         flush
         title={plural(rows.length, "contact")}
         action={(
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2" data-testid="contact-actions">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-semibold text-muted">Copy</span>
-              {copyButton("phones", plural(phones.length, "number"), phones.length, () => phones.join("\n"))}
-              {copyButton("emails", plural(emails.length, "email"), emails.length, () => emails.join(", "))}
-              {copyButton("all", "Everything", rows.length, () => rows.map((c) => [c.name, c.phone, c.email].map(oneLine).join("\t")).join("\n"))}
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-semibold text-muted">Download</span>
-              <button type="button" data-testid="download-pdf" disabled={!rows.length} onClick={() => downloadPdf(kind === "all" ? "Contacts" : KIND[kind].many, table(rows), file)} className={smallButton}>
-                <Download size={14} /> PDF
-              </button>
-              <button type="button" data-testid="download-vcf" disabled={!phones.length} onClick={() => save(phoneBook(rows), "text/vcard", `${file}.vcf`)} className={smallButton}>
-                <Download size={14} /> Phone contacts
-              </button>
-            </div>
+          <ContactTools title={kind === "all" ? "Contacts" : KIND[kind].many} people={rows.map((c) => ({ ...c, type: KIND[c.kind].one }))}>
             {waitingNumbers > 0 && (
               <button type="button" data-testid="invite-waiting" onClick={() => { setAsking(true); setNote(""); }} className={smallButton}>
                 <MessageCircle size={14} /> Invite {waitingNumbers} to the group
               </button>
             )}
-          </div>
+          </ContactTools>
         )}
       >
         {asking && (

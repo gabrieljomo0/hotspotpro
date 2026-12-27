@@ -1253,6 +1253,13 @@ try {
   const n2 = sentSms().length;
   const cast = await json(await send("POST", "/api/super/contacts", { audience: "holders", channel: "email", subject: "News today", message: "Hello everyone", emails: ["adwoa@wifi.test", "stranger@else.test"] }, superCookie));
   check("an email goes to the chosen owners only, one each", cast.sent === 1 && sentSms().slice(n2).length === 1 && sentSms().at(-1).mail.length === 1, JSON.stringify(cast));
+  const n3 = sentSms().length;
+  const reach = await json(await send("GET", "/api/super/contact-book", undefined, superCookie));
+  const adwoa = reach.contacts.find((c) => c.email === "adwoa@wifi.test");
+  check("contacts say whether SMS and email can be sent", reach.smsReady === true && reach.emailReady === true && reach.ownerLink.includes("PlAtFoRmOwNeRs1"), JSON.stringify([reach.smsReady, reach.emailReady, reach.ownerLink]));
+  const text1 = await json(await send("POST", "/api/super/contacts", { audience: "holders", message: "Read this https://books.test/a?b=1", phones: [adwoa?.phone, "+233249999999"] }, superCookie));
+  const out1 = sentSms().slice(n3);
+  check("a text with a link goes to the chosen owners only", text1.sent === 1 && out1.length === 1 && out1[0].text === "HotspotPro: Read this https://books.test/a?b=1", JSON.stringify([text1, out1]));
   await sleep(600);
   const onDisk = fs.readdirSync(data).filter((f) => f.endsWith(".json")).map((f) => fs.readFileSync(path.join(data, f), "utf8")).join("");
   check("the data file holds the Paystack and email keys only locked", onDisk.includes('"vault"') && !onDisk.includes(good) && !onDisk.includes("re_smoketest123"));

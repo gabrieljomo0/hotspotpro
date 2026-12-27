@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { rawSessionFromRequest, VIEW_COOKIE, sessionCookie, type Session } from "./auth";
 import { activeSupport, INSTALLER_ROLES } from "./installerAccess";
-import { sendSms } from "./sms";
+import { sendSms, smsReady } from "./sms";
 import { getTenant, listAccounts, listTenants, withTenant, type TenantRecord } from "./store";
 
 /** The signed-in installer account, or a ready "not allowed" answer. */
@@ -69,6 +69,12 @@ export async function platformSms(phone: string, text: string): Promise<boolean>
   if (!superAccount) return false;
   const result = await withTenant(superAccount.tenantId, () => sendSms(phone, text)).catch(() => ({ ok: false }));
   return result.ok;
+}
+
+/** The super admin's own SMS account is connected, so platform texts can go out. */
+export function platformSmsReady(): boolean {
+  const me = listAccounts().find((a) => a.role === "superadmin");
+  return !!me && withTenant(me.tenantId, smsReady);
 }
 
 export function newSetupToken() {
