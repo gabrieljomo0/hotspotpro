@@ -52,7 +52,7 @@ Configuration
 - Sites: group routers by location. A site made by mistake can be deleted from the list or its own page; its routers stay and keep working.
 - Network Map: every router with its ports, internet lines, access points and the clients on them, how far they are and how strong their Wi-Fi signal is. It can be drawn as Ports, Tree or Circle. Tap anything and its details open beside it. Each client shows Paid, Free (giveaway, reward, free trial, or let through in IP Binding), No internet (not signed in yet) or Blocked. Open device page opens the device's own settings page from anywhere; the router must be online with remote access on.
 Revenue
-- Revenue Overview: total revenue for the period you pick, with breakdowns and history, sales by agent, revenue by source, and expected agent commission.
+- Revenue Overview: total revenue for the period you pick, with breakdowns and history, sales by agent, revenue by source, and expected agent commission. Its Packages tab (also in Reports) shows how well each package does in those dates: share of sales, sales compared with the same length of time before, how many of the vouchers made to sell by hand have sold (all time), and how much of their data customers used by the time their voucher ended. Low data used means customers pay for more than they need; near 100% means a bigger package may sell.
 - Router & Agent Revenue: revenue split by router and by agent, with each sale counted once on one router.
 - Payment: payment settings and mobile-money payments.
 - Transactions: every sale in a list that follows the dates you pick, with a Walk-in / Online filter.

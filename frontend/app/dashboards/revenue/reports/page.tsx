@@ -10,13 +10,15 @@ import { Download, FileBarChart, Printer } from "lucide-react";
 
 import { saveCsv } from "@/lib/csv";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { defaultPeriod, inPeriod, periodLabel, periodWindow, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
+import { defaultPeriod, inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
 import { isFreeVoucher, parsePrice, routerIpOf as sharedRouterIpOf, saleAmount, saleTimeMs, sellerOf as sharedSellerOf, sourceOfSale } from "@/components/dashboard/revenue/sales";
 import type { AgentSale } from "@/components/agent-portal/salesData";
 import { BatchesChart, BreakdownChart, PackagesChart, SalesChannelChart, SharedRevenuePeriod, VouchersChart } from "@/components/dashboard/revenue/PeriodCharts";
 import { revenueDate } from "@/components/dashboard/shared/revenueDay";
 import { sym } from "@/components/dashboard/shared/currency";
+import { PackagePerformance } from "@/components/dashboard/revenue/PackagePerformance";
+import { packagePerformance, windowBefore } from "@/components/dashboard/revenue/packageResults";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { DEFAULT_AGENT_ID } from "@/components/dashboard/context/utils";
 import { commissionFor } from "@/components/dashboard/agents/commission";
@@ -144,16 +146,10 @@ export default function SalesReportPage() {
   const ownWalkin = total - online - agentSales;
 
   // The same length of time just before this period, to compare against.
-  const win = periodWindow(period);
-  const prev =
-    win && win.startMs !== null && win.endMs !== null
-      ? sales
-          .filter((s) => {
-            const t = saleTimeMs(s.voucher);
-            return t >= win.startMs! - (win.endMs! - win.startMs!) && t < win.startMs!;
-          })
-          .reduce((sum, s) => sum + s.amount, 0)
-      : null;
+  const before = windowBefore(period);
+  const prev = before
+    ? sales.filter((s) => saleTimeMs(s.voucher) >= before.from && saleTimeMs(s.voucher) < before.to).reduce((sum, s) => sum + s.amount, 0)
+    : null;
   const change = prev === null ? null : prev === 0 ? (total > 0 ? 100 : 0) : Math.round(((total - prev) / prev) * 100);
 
   // Agents' sales by where the voucher came from, and their commission. Commission is earned on vouchers they made
@@ -259,14 +255,12 @@ export default function SalesReportPage() {
   const byAgent = new Map<string, Row>();
   const byRouter = new Map<string, Row>();
   const bySite = new Map<string, Row>();
-  const byPackage = new Map<string, Row>();
   const byDay = new Map<string, Row & { ms: number }>();
   const byBatch = new Map<string, Row>();
   for (const s of inside) {
     addTo(byAgent, agentName(s.seller), s);
     addTo(byRouter, routerName(s), s);
     addTo(bySite, siteOf(s), s);
-    addTo(byPackage, s.voucher.packageName || "Unknown", s);
     const batch = s.voucher.batchId ? batchById.get(s.voucher.batchId) : undefined;
     addTo(byBatch, s.voucher.batchId ? `${batch?.reference || batch?.packageName || "Deleted batch"}` : "No batch (online or single)", s);
     const d = revenueDate(saleTimeMs(s.voucher));
@@ -612,11 +606,15 @@ export default function SalesReportPage() {
         </div>
       </SharedRevenuePeriod.Provider>
 
+      <PackagePerformance
+        rows={packagePerformance({ packages, vouchers: scoped, sales, period, filtered: siteFilter !== "All" || routerFilter !== "All" || agentFilter !== "All" })}
+        label={label}
+      />
+
       <div className="mb-5 grid gap-4 xl:grid-cols-2">
         <SalesTable title="By agent" first="Agent" rows={sorted(byAgent)} total={total} showMade testId="report-table-agents" />
         <SalesTable title="By router" first="Router" rows={sorted(byRouter)} total={total} testId="report-table-routers" />
         <SalesTable title="By site" first="Site" rows={sorted(bySite)} total={total} testId="report-table-sites" />
-        <SalesTable title="By package" first="Package" rows={sorted(byPackage)} total={total} testId="report-table-packages" />
         <SalesTable title="By batch" first="Batch" rows={sorted(byBatch)} total={total} testId="report-table-batches" />
       </div>
 

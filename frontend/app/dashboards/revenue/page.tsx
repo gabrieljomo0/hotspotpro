@@ -17,14 +17,17 @@ import { Fold } from "@/components/dashboard/revenue/Fold";
 import { RevenueInsights } from "@/components/dashboard/revenue/RevenueInsights";
 import { SoldVouchers } from "@/components/dashboard/revenue/SoldVouchers";
 import { RevenueSettingsModal } from "@/components/dashboard/revenue/RevenueSettingsModal";
+import { PackagePerformance } from "@/components/dashboard/revenue/PackagePerformance";
+import { packagePerformance } from "@/components/dashboard/revenue/packageResults";
 import { revenueDate, revenueDayStart, revenueMonthStart } from "@/components/dashboard/shared/revenueDay";
 
 
-// Three tabs. Overview: the figures in one row and one chart box. Vouchers bought: each voucher behind the
-// revenue. Breakdowns: every table, each opens when wanted, revenue day by day included.
+// Four tabs. Overview: the figures in one row and one chart box. Vouchers bought: each voucher behind the
+// revenue. Packages: how well each package is doing. Breakdowns: every table, each opens when wanted, revenue day by day included.
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "vouchers", label: "Vouchers bought" },
+  { id: "packages", label: "Packages" },
   { id: "breakdowns", label: "Breakdowns" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
@@ -374,7 +377,7 @@ function RevenueOverview() {
             aria-selected={tab === t.id}
             data-testid={`revenue-tab-${t.id}`}
             onClick={() => setTab(t.id)}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition ${tab === t.id ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"}`}
+            className={`-mb-px flex-1 border-b-2 px-1 py-2.5 text-[13px] font-semibold transition sm:flex-none sm:px-4 sm:text-sm ${tab === t.id ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"}`}
           >
             {t.label}
           </button>
@@ -453,6 +456,13 @@ function RevenueOverview() {
         <>
           {scopeFilter}
           <SoldVouchers key={JSON.stringify(period)} sales={periodSales} label={periodLabel(period)} />
+        </>
+      )}
+
+      {tab === "packages" && (
+        <>
+          {scopeFilter}
+          <PackagePerformance rows={packagePerformance({ packages, vouchers: scopedVouchers, sales: paidSales, period, filtered: hasRevenueFilter })} label={historyLabel} />
         </>
       )}
 
