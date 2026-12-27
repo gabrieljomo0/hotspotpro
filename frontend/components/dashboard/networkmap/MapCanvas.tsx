@@ -9,9 +9,11 @@ import { Expand, Minus, Plus, Scan, X } from "lucide-react";
 const MIN = 0.2, MAX = 2, EDGE = 14;
 /** Smaller than this the names cannot be read: start here and let the rest be dragged into view. */
 const READABLE = 0.72;
+/** The card beside what was tapped: its width, its distance from it, and what the buttons at the top take. */
+const CARD = 420, GAP = 10, TOP = 54;
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
 
-export function MapCanvas({ width, height, tallest, startX, middle, goTo, label, children, foot }: {
+export function MapCanvas({ width, height, tallest, startX, middle, goTo, label, children, foot, card, cardKey, onClose, still }: {
   width: number; height: number;
   /** The most it may take of the page, in pixels. */
   tallest: number;
@@ -22,7 +24,12 @@ export function MapCanvas({ width, height, tallest, startX, middle, goTo, label,
   /** Bring this spot into view when it changes (what was searched for). */
   goTo: { key: string; x: number; y: number } | null;
   label: string; children: ReactNode; /** A line on top of the map, at the bottom. */ foot?: ReactNode;
+  /** Opens on the map, beside whatever is pressed, and stays beside it when the map moves. */
+  card?: ReactNode; /** What the card is about. */ cardKey?: string | null; onClose?: () => void;
+  /** Opened by a search: leave the page where it is. */ still?: boolean;
 }) {
+  const aside = useRef<HTMLDivElement>(null);
+  const open = !!card;
   const frame = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const view = useRef({ x: 0, y: 0, k: 1 });
@@ -33,6 +40,36 @@ export function MapCanvas({ width, height, tallest, startX, middle, goTo, label,
   const [room, setRoom] = useState({ w: 0, h: 0 });
   const [percent, setPercent] = useState(100);
 
+  /** Where the pressed box is now, inside the frame. */
+  const pressed = useCallback(() => {
+    const el = frame.current, box = sheet.current?.querySelector('[aria-pressed="true"]'), whole = box?.closest("[data-with-name]") ?? box;
+    if (!el || !whole) return null;
+    const a = el.getBoundingClientRect(), b = whole.getBoundingClientRect();
+    return { x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height };
+  }, []);
+  /** No room for the card beside a box: it goes under it. */
+  const under = (space: number, box: number) => space < 640 || space < box + CARD + GAP + 16;
+  const place = useCallback(() => {
+    const el = frame.current, c = aside.current;
+    if (!el || !c) return;
+    const w = el.clientWidth, h = el.clientHeight, cw = c.offsetWidth;
+    const at = pressed() ?? { x: w / 2, y: TOP, w: 0, h: 0 };
+    let left: number, top: number;
+    if (under(w, at.w)) {
+      c.style.maxHeight = `${Math.round(h * 0.68)}px`;
+      left = clamp(at.x + at.w / 2 - cw / 2, 8, w - cw - 8);
+      top = clamp(at.y + at.h + GAP, 8, h - c.offsetHeight - 8);
+    } else {
+      const right = at.x + at.w + GAP, before = at.x - GAP - cw;
+      left = right + cw + 8 <= w && right >= 8 ? right : before >= 8 && before + cw + 8 <= w ? before : at.x + at.w / 2 < w / 2 ? w - cw - 8 : 8;
+      c.style.maxHeight = `${h - TOP - 8}px`;
+      top = clamp(at.y - 8, TOP, h - c.offsetHeight - 8);
+    }
+    c.style.left = `${Math.round(left)}px`;
+    c.style.top = `${Math.round(top)}px`;
+    c.style.visibility = "visible";
+  }, [pressed]);
+
   /** Moves the sheet anywhere, but never so far that nothing of it is left to see. */
   const show = useCallback((x: number, y: number, k: number) => {
     const el = frame.current;
@@ -42,7 +79,8 @@ export function MapCanvas({ width, height, tallest, startX, middle, goTo, label,
     view.current = { x: hold(x, sw, w), y: hold(y, sh, h), k };
     sheet.current.style.transform = `translate(${view.current.x}px, ${view.current.y}px) scale(${k})`;
     setPercent(Math.round(k * 100));
-  }, [width, height]);
+    place();
+  }, [width, height, place]);
 
   const whole = useCallback(() => {
     const el = frame.current;
@@ -100,6 +138,39 @@ export function MapCanvas({ width, height, tallest, startX, middle, goTo, label,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when something else is looked for
   }, [goKey]);
 
+  // Something was tapped: move the map just enough for it and its card to be seen together.
+  useLayoutEffect(() => {
+    const el = frame.current, c = aside.current;
+    if (!open || !el || !c || !room.w) return;
+    place();
+    const at = pressed();
+    if (at) {
+      const w = el.clientWidth, h = el.clientHeight, cw = c.offsetWidth;
+      let dx = 0, dy = 0;
+      if (under(w, at.w)) { dx = (w - at.w) / 2 - at.x; dy = TOP - at.y; }
+      else {
+        const right = at.x >= 8 && at.x + at.w + GAP + cw + 8 <= w, before = at.x + at.w <= w - 8 && at.x - GAP - cw >= 8;
+        if (!right && !before) dx = Math.max(8, (w - at.w - GAP - cw) / 2) - at.x;
+        if (at.y < TOP || at.y + at.h > h - 12) dy = clamp((h - at.h) / 2, TOP, h) - at.y;
+      }
+      touched.current = true;
+      show(view.current.x + dx, view.current.y + dy, view.current.k);
+    }
+    if (!still) c.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when something else is tapped, or the frame gets another size
+  }, [cardKey, open, room.w, full]);
+  // The card grows and shrinks, and the boxes move when a new report comes in.
+  useLayoutEffect(() => { place(); });
+  useEffect(() => {
+    if (!open || !aside.current) return;
+    const seen = new ResizeObserver(() => place());
+    seen.observe(aside.current);
+    // At once when something is added in it: the size itself is only told at the next frame.
+    const more = new MutationObserver(() => place());
+    more.observe(aside.current, { childList: true, subtree: true });
+    return () => { seen.disconnect(); more.disconnect(); };
+  }, [open, place]);
+
   // The wheel moves the page, as everywhere; with Ctrl (or two fingers on a touchpad), or over the whole screen, it zooms.
   useEffect(() => {
     const el = frame.current;
@@ -118,10 +189,19 @@ export function MapCanvas({ width, height, tallest, startX, middle, goTo, label,
     if (!full) return;
     const before = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const key = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") { touched.current = false; setFull(false); } };
-    window.addEventListener("keydown", key);
-    return () => { document.body.style.overflow = before; window.removeEventListener("keydown", key); };
+    return () => { document.body.style.overflow = before; };
   }, [full]);
+  // Esc closes the card first, then the full screen; a question on top of them goes before both.
+  useEffect(() => {
+    if (!full && !open) return;
+    const key = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      if (open) onClose?.();
+      else { touched.current = false; setFull(false); }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [full, open, onClose]);
 
   function down(e: PointerEvent<HTMLDivElement>) {
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -169,7 +249,7 @@ export function MapCanvas({ width, height, tallest, startX, middle, goTo, label,
 
   const button = "grid h-9 w-9 place-items-center text-ink-2 hover:bg-soft";
   // As high as the map needs when it is as wide as the page, up to the most it may take.
-  const natural = Math.max(200, height * (room.w ? clamp((room.w - EDGE * 2) / width, READABLE, 1) : 1) + EDGE * 2);
+  const natural = Math.max(open ? 540 : 200, height * (room.w ? clamp((room.w - EDGE * 2) / width, READABLE, 1) : 1) + EDGE * 2);
   return (
     <div className={full ? "fixed inset-0 z-[90] flex flex-col bg-surface" : "relative"} data-testid="map-canvas" data-full={full}>
       <div
@@ -179,13 +259,14 @@ export function MapCanvas({ width, height, tallest, startX, middle, goTo, label,
         aria-label={`${label}. Drag to move it, arrow keys work too.`}
         data-testid="network-map"
         className={`relative cursor-grab select-none active:cursor-grabbing ${full ? "min-h-0 flex-1" : "rounded-2xl"}`}
-        style={{ overflow: "clip", /* Out of sight nothing moves, so many maps on one page stay light. */ contentVisibility: "auto", touchAction: "none", height: full ? undefined : `min(${Math.round(natural)}px, ${tallest}px, ${room.w && room.w < 640 ? 58 : 72}vh)` }}
+        style={{ overflow: "clip", /* Out of sight nothing moves, so many maps on one page stay light. */ contentVisibility: "auto", touchAction: "none", height: full ? undefined : `min(${Math.round(natural)}px, ${open ? Math.max(tallest, 540) : tallest}px, ${room.w && room.w < 640 ? (open ? 78 : 58) : 72}vh)` }}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
         onPointerLeave={(e) => { if (!moved.current) up(e); }}
         onClickCapture={(e) => { if (moved.current) { e.preventDefault(); e.stopPropagation(); } }}
+        onClick={(e) => { if (open && !(e.target as HTMLElement).closest("button")) onClose?.(); }}
         onDragStart={(e) => e.preventDefault()}
         onKeyDown={keys}
         onFocus={(e) => focused(e.target as HTMLElement)}
@@ -199,11 +280,11 @@ export function MapCanvas({ width, height, tallest, startX, middle, goTo, label,
         <button type="button" className={button} onClick={() => { touched.current = true; fit(); }} aria-label="Show all of it" title="Show all of it" data-testid="map-fit"><Scan size={16} /></button>
         <button type="button" className={button} onClick={() => { touched.current = false; setFull((f) => !f); }} aria-label={full ? "Close full screen" : "Full screen"} title={full ? "Close full screen" : "Full screen"} data-testid="map-full">{full ? <X size={16} /> : <Expand size={16} />}</button>
       </div>
-      {foot && (
+      {card && <div ref={aside} role="group" aria-label="Details" data-testid="map-card" className="absolute z-10 scroll-mb-24 scroll-mt-20 overflow-y-auto overscroll-contain rounded-2xl border border-line-strong bg-surface shadow-xl" style={{ width: `min(${CARD}px, calc(100% - 16px))`, visibility: "hidden" }}>{card}</div>}
+      {foot && !card && (
         <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 flex" data-testid="map-trail">
           <div className="flex max-w-full flex-wrap items-center gap-x-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink shadow-sm">
             {foot}
-            {full && <button type="button" onClick={() => { touched.current = false; setFull(false); }} data-testid="map-see-details" className="pointer-events-auto ml-2 rounded-md bg-primary px-2.5 py-1 font-bold text-on-primary hover:bg-primary-hover">See details</button>}
           </div>
         </div>
       )}

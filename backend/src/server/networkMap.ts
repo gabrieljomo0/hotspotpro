@@ -14,6 +14,7 @@ import { findVoucher } from "./packages";
 import { OPEN_WINDOW_MS } from "./radius";
 import { bandOf, noteOnAir, notePlaces, noteSignals } from "./wifiSignal";
 import { reaches } from "./wifiReach";
+import { isFree } from "./saleRecords";
 import { allSessions, beatOf, currentTenantId, forEachTenant, getState, getTenant, listAccounts, setState } from "./store";
 
 export type RouterRow = Record<string, unknown> & { ip?: string; name?: string; provisioningToken?: string; vendor?: string };
@@ -337,6 +338,7 @@ export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
     now,
   );
   nameBound(map, router.ip ?? "");
+  namePay(map);
   const wan = logins ? { mode: "Single WAN", lines: [] } : mapLines(router, routerOnline, live, now);
   const nets = !logins && live && routerOnline && now - live.at < REPORT_FRESH_MS ? live.nets : undefined;
   for (const p of map.ports) p.ip = nets?.get(p.name)?.ip || undefined;
@@ -372,6 +374,20 @@ function restingOn(live: LiveTable, now: number): Map<string, string> {
     out.set(mac, v.code);
   }
   return out;
+}
+
+/** Who paid for their internet and who has it free (a giveaway, a reward or a free trial). */
+function namePay(map: NetworkMap) {
+  const people = [...map.ports, ...map.devices, ...map.shared].flatMap((x) => x.people).concat(map.unplaced).filter((p) => p.user);
+  if (!people.length) return;
+  const wanted = new Set(people.map((p) => p.user.toLowerCase()));
+  const pay = new Map<string, "paid" | "free">();
+  const vouchers = getState("vouchers")?.value;
+  for (const v of (Array.isArray(vouchers) ? vouchers : []) as Record<string, unknown>[]) {
+    const code = typeof v?.code === "string" ? v.code.toLowerCase() : "";
+    if (wanted.has(code)) pay.set(code, isFree(v) ? "free" : "paid");
+  }
+  for (const p of people) p.pay = pay.get(p.user.toLowerCase());
 }
 
 /** Devices that are not signed in and are in IP Binding. */

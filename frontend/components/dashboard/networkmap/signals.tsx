@@ -47,13 +47,13 @@ export function SignalBar({ h, className = "" }: { h: Heard; className?: string 
 }
 
 /** Distance and strength of a group of people, side by side. */
-export function SignalShares({ people }: { people: MapPerson[] }) {
+export function SignalShares({ people, narrow }: { people: MapPerson[]; narrow?: boolean }) {
   const h = heard(people);
   if (!people.length) return null;
   if (!h.known) return <p className="flex items-center gap-1.5 text-sm text-muted" data-testid="map-signal-none">Distance and signal are not reported here. <InfoTip label="Why">Only a MikroTik knows them: its own Wi-Fi, or a MikroTik access point that runs the copied command. Other brands do not tell the router how strong a phone&apos;s signal is.</InfoTip></p>;
   return (
-    <div className="grid gap-x-10 gap-y-4 sm:grid-cols-2" data-testid="map-signal">
-      {h.known > 1 && <p className="text-sm font-semibold text-ink sm:col-span-2" data-testid="map-mostly">{mostly(h)}{h.about !== null && <span className="font-normal text-ink-2"> · {farText(h)}</span>}</p>}
+    <div className={`grid gap-x-10 gap-y-4 ${narrow ? "" : "sm:grid-cols-2"}`} data-testid="map-signal">
+      {h.known > 1 && <p className="text-sm font-semibold text-ink col-span-full" data-testid="map-mostly">{mostly(h)}{h.about !== null && <span className="font-normal text-ink-2"> · {farText(h)}</span>}</p>}
       <Shares title={h.known < people.length ? `Distance (${h.known} of ${people.length} known)` : "Distance"} parts={zoneParts(h.zones)} testId="map-distance" />
       <Shares title="Signal strength" parts={ORDER.map((s) => ({ label: STRENGTH[s].label, color: STRENGTH[s].color, count: h.strength[s] }))} testId="map-strength" />
     </div>

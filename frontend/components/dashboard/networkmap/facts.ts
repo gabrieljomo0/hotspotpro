@@ -2,6 +2,7 @@
 
 import { isLost, KIND_LABEL, lineText, lineTone, type MapPerson, type NetworkMapData, onPort, realLines, spareLine, type Tone, toneOf } from "./layout";
 import { flowOf, flowText } from "./flow";
+import { accessText } from "./access";
 import { farText, heard, mostly } from "./signals";
 
 export type Facts = { title: string; tone: Tone; status: string; rows: [string, string][] };
@@ -14,7 +15,7 @@ const data = (map: NetworkMapData, id: string): [string, string][] => { const f 
 
 const crowd = (all: MapPerson[], total = all.length): [string, string][] => {
   const h = heard(all);
-  return [["Clients", String(total)], ...(h.known ? [["Signal", mostly(h)] as [string, string]] : []), ...(h.about !== null ? [["Distance", farText(h)] as [string, string]] : [])];
+  return [["Clients", String(total)], ...(all.length ? [["Internet", accessText(all)] as [string, string]] : []), ...(h.known ? [["Signal", mostly(h)] as [string, string]] : []), ...(h.about !== null ? [["Distance", farText(h)] as [string, string]] : [])];
 };
 
 /** `id` as the map names it: port:ether1, d:MAC, s:shared, x:ether3, loose, router. */

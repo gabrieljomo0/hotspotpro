@@ -202,7 +202,7 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   s.withTenant(g.id, () => {
     const token = "tok-rg-12345678";
     s.setState("packages", [{ name: "Day", price: 5, durationValue: 1, durationUnit: "Days", downloadMbps: 5, uploadMbps: 5, status: "Active" }], "t");
-    s.setState("vouchers", ["RGA", "RGB", "RGC", "MKA"].map((code) => ({ code, packageName: "Day", price: 5, status: "Active" })), "t");
+    s.setState("vouchers", ["RGA", "RGB", "RGC", "MKA"].map((code) => ({ code, packageName: "Day", price: 5, status: "Active", ...(code === "RGB" ? { saleType: "Giveaway" } : {}) })), "t");
     s.setState("routers", [
       { ip: "rg1", name: "Ruijie hall", vendor: "Ruijie", provisioningToken: token, serialNumber: "G1QH12345" },
       { ip: "rg2", name: "Ruijie shop", vendor: "Ruijie", provisioningToken: "tok-rg-2", serialNumber: "G1QH99999" },
@@ -230,6 +230,7 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
     check("ruijie: everyone signed in through it is on its map once", x.byLogins && x.routerOnline && x.online === 3 && counted(x) && users() === "RGA,RGB,RGC", { x, u: users() });
     check("ruijie: each on the access point the gateway named", d(AP(1)).people[0]?.user === "RGA" && d(AP(1)).state === "on" && d(AP(2)).people[0]?.user === "RGB", x.devices);
     check("ruijie: an access point nobody added is found; without a name the person is on the gateway", d(AP(2)).name.startsWith("Access point") && x.ports.find((p) => p.name === "Customers")!.people[0]?.user === "RGC", x);
+    check("clients: who paid and who has it free", d(AP(1)).people[0]?.pay === "paid" && d(AP(2)).people[0]?.pay === "free", x);
     check("ruijie: a quiet access point is not called off", d(AP(9)).state === "unknown" && !x.shared.length, d(AP(9)));
     check("ruijie: the other gateway and the MikroTik keep their own", of("rg2").online === 0 && !of("rg2").routerOnline && !of("mk1").byLogins);
     const why = nm.setPlace(nm.routerList()[0], AP(1), { under: AP(9) });

@@ -3,7 +3,7 @@
 // The drawing itself: internet, the router with its ports in order, and a line of its own to every device, with how many
 // people are on it, how far they are and how strong their signal is. Tap anything and its whole way to the internet lights up.
 
-import { useMemo, useState, type CSSProperties, type FocusEvent, type PointerEvent } from "react";
+import { useMemo, useState, type CSSProperties, type FocusEvent, type PointerEvent, type ReactNode } from "react";
 import { Cable, Cloud, Globe, Plug, Router as RouterIcon, Users, Wifi } from "lucide-react";
 import { HEALTH_COLOR } from "@/components/dashboard/routers/deviceHealth";
 import { StatusLight } from "@/components/dashboard/routers/StatusLight";
@@ -24,7 +24,7 @@ export { STATE_LABEL, stateLevel };
 const Tag = ({ children }: { children: string }) => <span className="mb-0.5 block truncate text-[11px] font-semibold uppercase tracking-wide text-muted" data-testid="map-tag">{children}</span>;
 
 const LINE_X = CLOUD_W + 56;
-type Props = { map: NetworkMapData; routerName: string; picked: string | null; onPick: (id: string) => void; query: string; tallest?: number };
+type Props = { map: NetworkMapData; routerName: string; picked: string | null; onPick: (id: string) => void; query: string; tallest?: number; /** About what is picked: opens on the map, beside it. */ card?: ReactNode; onClose?: () => void; still?: boolean };
 
 /** In the form chosen on this device: by its ports, as a tree or as a circle. */
 export function NetworkMapView({ tallest = 640, ...rest }: Props) {
@@ -32,7 +32,7 @@ export function NetworkMapView({ tallest = 640, ...rest }: Props) {
   return form === "ports" ? <PortsView {...rest} tallest={tallest} /> : <ShapeView {...rest} form={form} tallest={tallest} />;
 }
 
-function PortsView({ map, routerName, picked, onPick, query, tallest }: Props & { tallest: number }) {
+function PortsView({ map, routerName, picked, onPick, query, tallest, card: about, onClose, still }: Props & { tallest: number }) {
   const [over, setOver] = useState<{ id: string; /** As the map names it, for its card. */ about: string; near: DOMRect } | null>(null);
   const draw = useMemo(() => drawMap(map), [map]);
   const { routerX } = draw;
@@ -128,6 +128,10 @@ function PortsView({ map, routerName, picked, onPick, query, tallest }: Props & 
         startX={routerX - 8}
         goTo={spot ? { key: `${q}|${spot.id}`, x: spot.x + spot.w / 2, y: spot.y + spot.h / 2 } : null}
         label={`Network map of ${routerName}`}
+        card={about}
+        cardKey={picked}
+        onClose={onClose}
+        still={still}
         foot={trail.length > 0 && trail.map((step, i) => <span key={i} className="inline-flex items-center gap-1.5">{i > 0 && <span className="text-faint" aria-hidden>→</span>}{step}</span>)}
       >
         <Wires width={draw.width} height={draw.height} wires={draw.wires} strong={strong} faded={!!lit} flow={(to) => (to.startsWith("p:") ? crowdFlow(map, draw.boxes.flatMap((b) => (b.id === to && b.type === "people" ? [b.pick] : []))[0] ?? "") : flowOf(map, to))} />

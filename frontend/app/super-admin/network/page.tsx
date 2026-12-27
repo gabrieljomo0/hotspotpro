@@ -10,7 +10,7 @@ import { ArrowLeft, Search } from "lucide-react";
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 import { DeviceList } from "@/components/dashboard/networkmap/DeviceList";
 import type { DeviceKind, NetworkMapData } from "@/components/dashboard/networkmap/layout";
-import { MapDetails } from "@/components/dashboard/networkmap/MapDetails";
+import { isThere, MapDetails } from "@/components/dashboard/networkmap/MapDetails";
 import { FormPicker } from "@/components/dashboard/networkmap/MapForm";
 import { NetworkMapView } from "@/components/dashboard/networkmap/NetworkMapView";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
@@ -46,9 +46,9 @@ function OneRouter({ tenant, ip }: { tenant: string; ip: string }) {
           {(problem || error) && <p className="mb-3 text-sm font-semibold text-ink">{problem || error}</p>}
           <div className="mb-4 rounded-2xl border border-line bg-surface p-3 sm:p-5">
             <FormPicker className="mb-3 w-fit" />
-            <NetworkMapView map={data.map} routerName={data.name.split(" (")[0]} picked={picked} onPick={(id) => setPicked((p) => (p === id ? null : id))} query="" />
+            <NetworkMapView map={data.map} routerName={data.name.split(" (")[0]} picked={picked} onPick={(id) => setPicked((p) => (p === id ? null : id))} query="" onClose={() => setPicked(null)}
+              card={picked && isThere(data.map, picked) ? <MapDetails key={picked} ip={ip} name={data.name.split(" (")[0]} map={data.map} picked={picked} onClose={() => setPicked(null)} save={() => undefined} busy={false} /> : null} />
           </div>
-          {picked && <div className="mb-4"><MapDetails ip={ip} name={data.name.split(" (")[0]} map={data.map} picked={picked} onClose={() => setPicked(null)} save={() => undefined} busy={false} /></div>}
           <DeviceList routers={[{ ip, name: data.name, map: data.map }]} />
         </>
       )}

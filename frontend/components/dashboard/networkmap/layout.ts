@@ -4,7 +4,7 @@
 export type DeviceKind = "ap" | "link" | "switch" | "router" | "other";
 /** Data on the move, in bits a second. down = towards the clients. */
 export type Flow = { down: number; up: number };
-export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** Worked out from the signal, in metres. */ distance?: { about: number; from: number; to: number }; /** Signed in, screen off. */ resting?: boolean; /** In IP Binding. */ bound?: { name: string; type: "bypassed" | "blocked" }; /** What they use right now. */ flow?: Flow };
+export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** Worked out from the signal, in metres. */ distance?: { about: number; from: number; to: number }; /** Signed in, screen off. */ resting?: boolean; /** How they got their voucher. */ pay?: "paid" | "free"; /** In IP Binding. */ bound?: { name: string; type: "bypassed" | "blocked" }; /** What they use right now. */ flow?: Flow };
 export type MapDevice = {
   mac: string; name: string; model: string; brand: string; ip: string; kind: DeviceKind; kindSet: boolean; port: string; parent: string | null;
   link: "known" | "set" | "guess"; state: "on" | "off" | "cut" | "unknown"; note: string; lastSeenAt: string | null; reports: boolean; canReport: boolean;

@@ -9,7 +9,7 @@ import { Plus, Search } from "lucide-react";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { ago } from "@/components/dashboard/accesspoints/apLive";
 import { KIND_LABEL, type NetworkMapData, everyone, personText, placeOf, realLines } from "./layout";
-import { CopyCommand, MapDetails } from "./MapDetails";
+import { CopyCommand, isThere, MapDetails } from "./MapDetails";
 import { flowOf, flowText, measured, runs } from "./flow";
 import { FormPicker } from "./MapForm";
 import { NetworkMapView } from "./NetworkMapView";
@@ -45,6 +45,8 @@ export function NetworkMapPanel({ ip, name, feed, query: given, addHref = `/dash
   const [data, setData] = useState<{ ip: string; map: NetworkMapData } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(asked ? `d:${asked}` : null);
+  /** The client that was looked for and whose card was closed again. */
+  const [shut, setShut] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [again, setAgain] = useState(0);
@@ -92,7 +94,8 @@ export function NetworkMapPanel({ ip, name, feed, query: given, addHref = `/dash
   const q = query.trim().toLowerCase();
   const hits = map && q ? everyone(map).filter((p) => personText(p).includes(q)) : [];
   const sought = hits.length === 1 ? hits[0].mac : null;
-  const open = picked ?? (map && sought ? placeOf(map, sought)?.pick ?? null : null);
+  const open = picked ?? (map && sought && sought !== shut ? placeOf(map, sought)?.pick ?? null : null);
+  const close = () => { setPicked(null); setShut(sought); };
   const bare = !!map && !map.ports.length && !map.devices.length && !map.online && !map.waiting;
   const h = map ? heard(everyone(map)) : null;
   const on = map?.devices.filter((d) => d.state === "on").length ?? 0;
@@ -167,7 +170,8 @@ export function NetworkMapPanel({ ip, name, feed, query: given, addHref = `/dash
           </div>
 
           {bare ? <p className="rounded-2xl border border-line bg-surface px-4 py-5 text-sm text-muted" data-testid="map-bare">{map.byLogins ? "Its access points and clients show here once someone signs in through it." : "Its ports and devices show here once this router is set up and online."}</p> : <div className="rounded-2xl border border-line bg-surface pb-3">
-            <NetworkMapView map={map} routerName={name.split(" (")[0]} picked={picked} onPick={(id) => setPicked((p) => (p === id ? null : id))} query={query} tallest={feed ? 420 : 640} />
+            <NetworkMapView map={map} routerName={name.split(" (")[0]} picked={open} onPick={(id) => (id === open ? close() : setPicked(id))} query={query} tallest={feed ? 420 : 640} onClose={close} still={!picked}
+              card={open && isThere(map, open) ? <MapDetails key={`${open}|${sought ?? ""}`} ip={ip} name={name.split(" (")[0]} map={map} picked={open} sought={sought} onClose={close} save={(mac, change) => void save(mac, change)} busy={busy} /> : null} />
             {!feed && <Legend className="mt-3 px-3" moving={measured(map)} byLogins={map.byLogins} guess={guess} />}
           </div>}
 
@@ -177,8 +181,6 @@ export function NetworkMapPanel({ ip, name, feed, query: given, addHref = `/dash
               {map.deviceScript && <CopyCommand script={map.deviceScript} label="Copy command for a MikroTik device" />}
             </div>
           )}
-
-          {open && <MapDetails key={`${open}|${sought ?? ""}`} ip={ip} name={name.split(" (")[0]} map={map} picked={open} sought={sought} still={!picked} onClose={() => setPicked(null)} save={(mac, change) => void save(mac, change)} busy={busy} />}
 
           {!feed && map.events.length > 0 && (
             <article className="mt-4 rounded-2xl border border-line bg-surface p-4 sm:p-5" data-testid="map-events">

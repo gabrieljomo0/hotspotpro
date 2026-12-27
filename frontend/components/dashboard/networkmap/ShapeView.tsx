@@ -3,7 +3,7 @@
 // The map as a tree (internet at the top, everything under what it hangs on) or as a circle (the router in the middle,
 // every device around it, and every client a dot around their device).
 
-import { useMemo, useState, type CSSProperties, type FocusEvent, type PointerEvent } from "react";
+import { useMemo, useState, type CSSProperties, type FocusEvent, type PointerEvent, type ReactNode } from "react";
 import { Cloud, Globe, Plug, Users } from "lucide-react";
 import { RouterPicture } from "@/components/dashboard/routers/RouterPicture";
 import { StatusLight } from "@/components/dashboard/routers/StatusLight";
@@ -32,7 +32,7 @@ function told(map: NetworkMapData, s: Spot): { tag: string; name: string; people
   return { tag: s.type === "plug" ? "Not known" : "", name: s.type === "plug" ? "A device is plugged in" : "Internet", people: [], n: 0, behind: false, off: "" };
 }
 
-export function ShapeView({ form, map, routerName, picked, onPick, query, tallest }: { form: "tree" | "circle"; map: NetworkMapData; routerName: string; picked: string | null; onPick: (id: string) => void; query: string; tallest: number }) {
+export function ShapeView({ form, map, routerName, picked, onPick, query, tallest, card: details, onClose, still }: { form: "tree" | "circle"; map: NetworkMapData; routerName: string; picked: string | null; onPick: (id: string) => void; query: string; tallest: number; card?: ReactNode; onClose?: () => void; still?: boolean }) {
   const [over, setOver] = useState<{ id: string; about: string; near: DOMRect } | null>(null);
   const draw = useMemo(() => (form === "tree" ? drawTree(map) : drawCircle(map)), [form, map]);
   const card = cardHeight(map);
@@ -94,7 +94,7 @@ export function ShapeView({ form, map, routerName, picked, onPick, query, talles
 
   return (
     <>
-      <MapCanvas key={form} width={draw.width} height={draw.height} tallest={tallest} startX={0} middle={draw.middle} label={`Network map of ${routerName}`} goTo={hit ? { key: `${q}|${hit.id}`, x: hit.x + (form === "tree" ? LEAF_W / 2 : 0), y: hit.y + (form === "tree" ? LEAF_H / 2 : 0) } : null}>
+      <MapCanvas key={form} width={draw.width} height={draw.height} tallest={tallest} startX={0} middle={draw.middle} label={`Network map of ${routerName}`} card={details} cardKey={picked} onClose={onClose} still={still} goTo={hit ? { key: `${q}|${hit.id}`, x: hit.x + (form === "tree" ? LEAF_W / 2 : 0), y: hit.y + (form === "tree" ? LEAF_H / 2 : 0) } : null}>
         <Wires width={draw.width} height={draw.height} wires={draw.wires} strong={strong} faded={!!lit} flow={flow} arrows={form === "tree"} />
 
         {draw.spots.map((s) => {
@@ -126,7 +126,7 @@ export function ShapeView({ form, map, routerName, picked, onPick, query, talles
           }
           const dots = s.type === "device" || s.type === "people" ? [...t.people].sort((a, b) => (Number(b.signal) || -999) - (Number(a.signal) || -999)).slice(0, MAX_DOTS) : [];
           return (
-            <div key={s.id} className={`absolute transition ${dim(s.id)}`} style={{ left: s.x - NODE_W / 2, top: s.y - NODE / 2, width: NODE_W }}>
+            <div key={s.id} data-with-name className={`absolute transition ${dim(s.id)}`} style={{ left: s.x - NODE_W / 2, top: s.y - NODE / 2, width: NODE_W }}>
               <svg width={NODE_W} height={NODE_W} className="pointer-events-none absolute left-0" style={{ top: NODE / 2 - NODE_W / 2 }} aria-hidden>
                 {dots.map((p, i) => { const d = dotAt(i, dots.length), k = strengthOfPerson(p); return <circle key={p.mac} data-testid="map-client-dot" cx={NODE_W / 2 + d.x} cy={NODE_W / 2 + d.y} r={4} fill={k ? STRENGTH[k].color : COLOR.idle} className="stroke-surface" strokeWidth={1} />; })}
               </svg>
