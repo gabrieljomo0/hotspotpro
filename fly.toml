@@ -18,6 +18,8 @@ kill_timeout = "30s"
   # Super admin → Releases (push the test copy live / revert). Needs HOTSPOTPRO_GITHUB_TOKEN as a secret.
   HOTSPOTPRO_RELEASES = "on"
   PORT = "4000"
+  # Open device page: every opened device gets https://<id>.<this>, which the website sends here (deviceDoor.ts).
+  HOTSPOTPRO_DOOR_DOMAIN = "devices.jomolin.com"
 
 [http_service]
   internal_port = 4000
