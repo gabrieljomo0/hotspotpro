@@ -2,7 +2,7 @@ import { platformGroups } from "@/server/community";
 import { region } from "@/server/region";
 import { NextResponse } from "next/server";
 import { portalConfigFor, portalDesign, voucherOnlyLogin } from "@/server/hotspotPages";
-import { deviceRule, type Pkg, list, oneDay, priceOf, routerAllowsPackage } from "@/server/packages";
+import { deviceRule, type Pkg, list, oneDay, priceOf, soldOnLoginPage } from "@/server/packages";
 import { payCountry, paymentMode } from "@/server/payments";
 import { currentTenantId, getProvision, getState, tenantOfToken } from "@/server/store";
 import { trialSettings } from "@/server/freeTrial";
@@ -43,9 +43,10 @@ export async function GET(request: Request) {
     if (match) routerIp = match.ip;
     else if (!getProvision(token)) routerIp = routerIp ?? null;
   }
-  const packages = list<Pkg & { displayOrder?: number }>("packages")
-    .filter((p) => routerAllowsPackage(p, routerIp) && priceOf(p) > 0)
-    .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
+  const packages = list<Pkg>("packages")
+    .filter((p) => soldOnLoginPage(p, routerIp))
+    // Featured first, then the order set on the Packages page, then the cheapest.
+    .sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || (a.displayOrder ?? 0) - (b.displayOrder ?? 0) || priceOf(a) - priceOf(b))
     .map((p) => ({
       id: p.id,
       name: p.name,
@@ -54,6 +55,7 @@ export async function GET(request: Request) {
       validityDays: p.durationUnit === "Days" ? p.durationValue : p.durationUnit === "Weeks" ? p.durationValue * 7 : p.durationUnit === "Months" ? p.durationValue * 30 : 0,
       validityHours: p.durationUnit === "Hours" ? p.durationValue : p.durationUnit === "Minutes" ? Math.max(1, Math.round(p.durationValue / 60)) : undefined,
       price: priceOf(p),
+      ...(p.featured ? { popular: true } : {}),
       devices: deviceRule(p).devices,
     }));
   let hotspotLogin = "http://10.10.0.1/login";

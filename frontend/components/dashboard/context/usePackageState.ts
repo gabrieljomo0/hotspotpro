@@ -34,6 +34,12 @@ const ACTION_VERB: Record<PackageAction, string> = {
   push: "push packages to agents",
 };
 
+/** A renamed package keeps its old names, so a voucher the server still has under one keeps working. */
+export function formerNamesOf(pkg: Package, name: string): { formerNames?: string[] } {
+  if (pkg.name === name) return {};
+  return { formerNames: [pkg.name, ...(pkg.formerNames ?? []).filter((n) => n !== name && n !== pkg.name)].slice(0, 5) };
+}
+
 export function usePackageState(
   showToast: (message: string) => void,
   logActivity: (category: "Package", message: string) => void,
@@ -44,6 +50,8 @@ export function usePackageState(
   setVoucherBatches: Dispatch<SetStateAction<VoucherBatch[]>>,
   actingAgentLabel: string | null = null,
   canAct: PackageGuard = () => true,
+  /** Names of deleted packages that can still be restored. */
+  trashNames: { name: string }[] = [],
 ) {
   // Shared refusal, so every entry point says the same thing.
   function refuse(action: PackageAction) {
@@ -81,7 +89,7 @@ export function usePackageState(
       agentId: currentAgentId,
       pushedToAgentIds: [],
       ...input,
-      name: freePackageName(input.name, packages),
+      name: freePackageName(input.name, [...packages, ...trashNames]),
       ...derivePackageDisplayFields(input),
       ...(byAgent ? { status: "Hidden" as const, pendingApproval: true } : {}),
     };
@@ -102,7 +110,7 @@ export function usePackageState(
     setPackages((current) =>
       current.map((pkg) =>
         pkg.id === id
-          ? { ...pkg, ...input, ...derivePackageDisplayFields(input) }
+          ? { ...pkg, ...input, ...derivePackageDisplayFields(input), ...formerNamesOf(pkg, input.name) }
           : pkg,
       ),
     );
@@ -173,7 +181,7 @@ export function usePackageState(
     const copy: Package = {
       ...source,
       id: `pkg-${Date.now()}`,
-      name: freePackageName(`${source.name} (Copy)`, packages),
+      name: freePackageName(`${source.name} (Copy)`, [...packages, ...trashNames]),
       customers: 0,
       status: "Hidden",
       ...(!canAct("push") ? { pendingApproval: true } : {}),

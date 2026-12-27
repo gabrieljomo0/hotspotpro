@@ -55,7 +55,7 @@ export default function SubscribersPage() {
           <option value="">All topics</option>
           {topicNames.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
-        <button type="button" className={quietButton} disabled={shown.length === 0} onClick={download}><Download size={14} /> Download ({shown.length})</button>
+        <button type="button" className={`${quietButton} inline-flex items-center gap-1.5 whitespace-nowrap`} disabled={shown.length === 0} onClick={download}><Download size={14} /> Download ({shown.length})</button>
       </div>
       {message && <p className={`mb-3 text-sm ${message.ok ? "text-ink" : "text-red-600"}`}>{message.text}</p>}
       {!data ? (

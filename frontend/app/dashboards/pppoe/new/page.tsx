@@ -11,6 +11,7 @@ import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { queueRouterAction } from "@/components/dashboard/context/queueRouterAction";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
+import { isLoginDevice } from "@/components/dashboard/routers/deviceBrands";
 import { PaymentFields } from "@/components/dashboard/pppoe/PppoeParts";
 import {
   addPeriods,
@@ -44,9 +45,10 @@ function Field({ label, children, hint }: { label: string; children: React.React
 }
 
 export default function NewPppoeCustomerPage() {
-  const { packages, routers, pppoeCustomers, vouchers, addPppoeCustomer, updateRouterDetails, showToast } = useDashboard();
+  const { packages, routers: allRouters, pppoeCustomers, vouchers, addPppoeCustomer, updateRouterDetails, showToast } = useDashboard();
   const navigate = useRouter();
 
+  const routers = allRouters.filter((r) => !isLoginDevice(r)); // PPPoE runs on a MikroTik
   const pppoePackages = packages.filter((p) => p.pppoeEnabled);
   const planChoices = pppoePackages.length > 0 ? pppoePackages : packages;
   const takenNames = new Set(pppoeCustomers.map((c) => c.username.toLowerCase()));

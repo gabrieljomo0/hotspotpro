@@ -8,7 +8,7 @@ import {
   type PaymentRecord, allPayments, currentTenantId, getPayment, getState, listAccounts, savePayment, withTenant,
 } from "./store";
 import {
-  type Pkg, addVoucher, findVoucher, list, normalizeMac, packageSeconds, priceOf, routerAllowsPackage, uniqueCode,
+  type Pkg, addVoucher, findVoucher, list, normalizeMac, packageSeconds, priceOf, routerAllowsPackage, soldOnLoginPage, uniqueCode,
 } from "./packages";
 import { accountFor, detectNetwork, hubtelCharge, hubtelStatus, paymentMode, payCountry, paystackCharge, validNationalPhone, paystackStatus, paystackSubmitOtp, webhookSecret } from "./payments";
 import { sendSms, smsReady } from "./sms";
@@ -50,6 +50,7 @@ export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; 
   if (!pkg || !routerAllowsPackage(pkg, input.routerIp ?? null)) return { ok: false, status: 404, message: "That package isn't available." };
   const target = input.topUpFor ? findVoucher(input.topUpFor) : null;
   if (input.topUpFor && (!target || !topUpPackages(target, input.routerIp ?? null).some((p) => p.id === pkg.id))) return { ok: false, status: 400, message: "This package cannot be added to that voucher. Buy it as a new one." };
+  if (!input.topUpFor && priceOf(pkg) > 0 && !soldOnLoginPage(pkg, input.routerIp ?? null)) return { ok: false, status: 404, message: "That package isn't available." };
   const amount = priceOf(pkg);
   if (amount <= 0) return { ok: false, status: 400, message: "That package has no price." };
   const place = payCountry(mode);

@@ -91,6 +91,8 @@ export type Package = {
   pushedToAgentIds: string[];
   // Made by an agent: hidden and not sellable until the owner approves it (and its price).
   pendingApproval?: boolean;
+  /** Names it had before it was renamed (newest first). */
+  formerNames?: string[];
 };
 
 export type PackageInput = {

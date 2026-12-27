@@ -50,7 +50,10 @@ export function usePackageTrash(deps: {
   useEffect(() => {
     if (!syncReady) return;
     const now = Date.now();
-    let nextDeleted = deletedPackages;
+    // Vouchers go by the package's name: those of a package on sale are never cleared for a deleted namesake.
+    const live = new Set(packages.map((p) => p.name));
+    // One made again under the name of a package deleted before the Trash existed takes its vouchers over.
+    let nextDeleted = deletedPackages.some((d) => d.orphan && live.has(d.pkg.name)) ? deletedPackages.filter((d) => !d.orphan || !live.has(d.pkg.name)) : deletedPackages;
     let nextVouchers = vouchers;
 
     // Vouchers whose package was deleted before the Trash existed: give them a Trash entry from today,
@@ -76,9 +79,9 @@ export function usePackageTrash(deps: {
     if (expired.length > 0) {
       const stillUsed = new Set<string>();
       for (const d of expired) for (const v of packageVoucherUsage(vouchers, [d.pkg.name], now).inUse) stillUsed.add(v.code);
-      const names = new Set(expired.map((d) => d.pkg.name));
+      const names = new Set(expired.map((d) => d.pkg.name).filter((name) => !live.has(name)));
       nextVouchers = vouchers.filter((v) => !names.has(v.packageName) || stillUsed.has(v.code));
-      nextDeleted = nextDeleted.filter((d) => !expired.includes(d) || nextVouchers.some((v) => v.packageName === d.pkg.name));
+      nextDeleted = nextDeleted.filter((d) => !expired.includes(d) || (names.has(d.pkg.name) && nextVouchers.some((v) => v.packageName === d.pkg.name)));
     }
 
     if (nextVouchers !== vouchers && nextVouchers.length !== vouchers.length) {
@@ -229,7 +232,7 @@ export function usePackageTrash(deps: {
         kept.push(entry.pkg.name);
         continue;
       }
-      nextVouchers = nextVouchers.filter((v) => v.packageName !== entry.pkg.name);
+      if (!packages.some((pkg) => pkg.name === entry.pkg.name)) nextVouchers = nextVouchers.filter((v) => v.packageName !== entry.pkg.name);
       nextDeleted = nextDeleted.filter((d) => d.pkg.id !== id);
       gone.push(entry.pkg.name);
     }

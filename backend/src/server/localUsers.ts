@@ -9,7 +9,7 @@ import { voucherOnlyLogin } from "./hotspotPages";
 import { LOGIN_TAKEOVER, logoutApplyLine } from "./hotspotLogout";
 import { autoLoginFetchLines, latestTicketForToken, openTicketsForToken } from "./portalLogin";
 import { getState, setState } from "./store";
-import { type Pkg, type Vch, deviceRule, rosRate, findPackageByName, findVoucher, list, normalizeMac, packageSeconds, voucherBytes, voucherSeconds, routerAllowsPackage, voucherAllowedOnRouter, voucherCountFrom, voucherLimitBy } from "./packages";
+import { type Pkg, type Vch, packageIsOff, deviceRule, rosRate, findPackageByName, findVoucher, list, normalizeMac, packageSeconds, voucherBytes, voucherSeconds, routerAllowsPackage, voucherAllowedOnRouter, voucherCountFrom, voucherLimitBy } from "./packages";
 
 /** How many voucher accounts one check-in may add/remove. Kept modest so weak links stay fast. */
 const BATCH = 80;
@@ -128,7 +128,8 @@ function wanted(routerIp: string, now: number) {
     const pkg = pkgForVoucher(packages.get(voucher.packageName) ?? findPackageByName(voucher.packageName), voucher);
     // A voucher whose package was deleted (and not kept for its customers) no longer works, so it is
     // not put on the router; users already there are removed on this check-in when idle.
-    if (!pkg) continue;
+    // The same for a package that is switched off (Disabled).
+    if (!pkg || packageIsOff(pkg)) continue;
     if (!voucherAllowedOnRouter(voucher.batchId, voucher.packageName, routerIp)) continue;
     const name = userName(voucher.code || "");
     if (!name || seen.has(name)) continue;
@@ -486,7 +487,7 @@ export function ensureOneLocalUser(
   if (!user) {
     // Portal already validated this voucher — still push even if batch/router scope filtering skipped it in wanted().
     const voucher = findVoucher(code) || findVoucher(name);
-    if (!voucher || voucher.status === "Expired" || voucher.hold) return [];
+    if (!voucher || voucher.status === "Expired" || voucher.hold || packageIsOff(findPackageByName(voucher.packageName))) return [];
     if (voucher.expiresAtMs && voucher.expiresAtMs <= now) return [];
     user = {
       name,

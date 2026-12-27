@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isDenied, requireSuper } from "@/server/superGuard";
 import { addAudit } from "@/server/store";
 import { billingCurrency } from "@/server/billing";
-import { SHOP_CATEGORIES, listOrders, listProducts, removeOrder, removeProduct, saveProduct, setOrderStatus, shopOpen } from "@/server/shop";
+import { SHOP_CATEGORIES, acceptStarterPrices, listOrders, listProducts, removeOrder, removeProduct, saveProduct, setOrderStatus, shopOpen } from "@/server/shop";
 
 // Super admin → Shop. GET: products, orders and categories.
 // POST { action: "save", product } | { action: "remove", id } | { action: "status", id, status } | { action: "removeOrder", id }.
@@ -21,6 +21,11 @@ export async function POST(request: Request) {
     if ("error" in result) return NextResponse.json({ message: result.error }, { status: 400 });
     addAudit({ type: "site", text: `Saved shop item "${result.product.name}"`, actor: guard.email });
     return NextResponse.json(result);
+  }
+  if (body.action === "acceptPrices") {
+    const count = acceptStarterPrices();
+    addAudit({ type: "site", text: `Accepted the suggested prices of ${count} shop items`, actor: guard.email });
+    return NextResponse.json({ ok: true, count });
   }
   if (body.action === "remove" && typeof body.id === "string") {
     if (!removeProduct(body.id)) return NextResponse.json({ message: "Not found." }, { status: 404 });

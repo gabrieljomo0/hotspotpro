@@ -49,7 +49,7 @@ export function planCatalog(p: PlanPrices, includeHidden = false): CatalogItem[]
     ...siteView().planSubs.map((sub) => ({ key: `sub:${sub.id}`, name: sub.name, unit: "month", price: sub.price, category: "Starlink subscription", base: true })),
   ].filter((i) => includeHidden || i.price > 0);
   const shop = listProducts()
-    .filter((s) => includeHidden || (s.show && (s.stock === null || s.stock > 0)))
+    .filter((s) => includeHidden || (s.show && !s.starter && (s.stock === null || s.stock > 0)))
     .map((s) => ({ key: `shop:${s.id}`, name: s.name, unit: "piece", price: s.price, category: s.category, photoUrl: s.photoUrl || undefined, base: false }));
   return [...base, ...shop];
 }
@@ -177,6 +177,13 @@ const summaryOf = (rows: Array<{ key: string; qty: number }>, aps: number, switc
   };
 };
 
+/** What a setup needs that has no price yet (the Starlink kit, link devices): named, so the total is not taken for everything. */
+export function unpricedNeeds(rows: Array<{ key: string; qty: number }>, p: PlanPrices): string[] {
+  const needs = new Set<string>(["base:starlinkStandard", "base:starlinkMini", ...Object.values(LINK_KEY)]);
+  const all = planCatalog(p, true);
+  return [...new Set(rows.filter((r) => r.qty > 0 && needs.has(r.key)).flatMap((r) => { const c = all.find((x) => x.key === r.key); return c && !(c.price > 0) ? [c.name] : []; }))];
+}
+
 /** A ready-made setup worked out for `aps` access points, with the customer's picks. */
 export function packageLines(pkg: PlanPackageRecord, apsWanted: number, p: PlanPrices, picks: Picks = {}) {
   const aps = pkg.chooseAps ? Math.max(pkg.aps, Math.min(500, Math.round(apsWanted) || pkg.aps)) : pkg.aps;
@@ -184,7 +191,7 @@ export function packageLines(pkg: PlanPackageRecord, apsWanted: number, p: PlanP
   const catalog = planCatalog(p);
   const rows = applyPicks(pkg.lines.map((l) => ({ key: l.key, qty: l.qty * (n[l.per] ?? 1) })), picks, catalog);
   const lines = toLines(rows, catalog);
-  return { aps, lines, total: round(lines.reduce((s, l) => s + l.total, 0)), summary: summaryOf(rows, aps, n.switch, p) };
+  return { aps, lines, total: round(lines.reduce((s, l) => s + l.total, 0)), summary: summaryOf(rows, aps, n.switch, p), notPriced: unpricedNeeds(rows, p) };
 }
 
 /** Items picked one by one. */

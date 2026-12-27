@@ -20,7 +20,7 @@ import { useMomoIntegrationState } from "./useMomoIntegrationState";
 import { useSubscriptionState } from "./useSubscriptionState";
 import { useRevenueSettingsState } from "./useRevenueSettingsState";
 import { useAgentState, type AgentPermissionDefaults, type AgentSettingsDefaults, initialAgents } from "./useAgentState";
-import { usePackageState, initialPackages } from "./usePackageState";
+import { usePackageState, formerNamesOf, initialPackages } from "./usePackageState";
 import { usePackageTrash } from "./usePackageTrash";
 import { useVoucherTrash } from "./useVoucherTrash";
 import { defaultPruneDays } from "../packages/prune";
@@ -1376,6 +1376,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   // allowed, so the rule holds no matter which screen the change came from.
   // Admin (the owner profile) can always do everything.
   const canActOnPackage = makePackageGuard(actingAgent);
+  const { deletedPackages, deletePackages, restoreDeletedPackage, purgeDeletedPackage } = usePackageTrash({
+    packages, setPackages, vouchers, setVouchers, routers, canAct: canActOnPackage, showToast, logActivity,
+  });
+  const trashNames = deletedPackages.filter((d) => !d.orphan).map((d) => d.pkg);
   const {
     findPackage,
     derivePackageDisplayFields,
@@ -1386,13 +1390,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     duplicatePackage,
     pushPackageToAgents,
     removePackagePush,
-  } = usePackageState(showToast, logActivity, currentAgentId, packages, setPackages, setVouchers, setVoucherBatches, actingAgentLabel, canActOnPackage);
+  } = usePackageState(showToast, logActivity, currentAgentId, packages, setPackages, setVouchers, setVoucherBatches, actingAgentLabel, canActOnPackage, trashNames);
 
   const { pppoeCustomers, addPppoeCustomer, updatePppoeCustomer, recordPppoePayment, removePppoePayment, deletePppoeCustomer } =
     usePppoeState(packages, showToast, logActivity);
-  const { deletedPackages, deletePackages, restoreDeletedPackage, purgeDeletedPackage } = usePackageTrash({
-    packages, setPackages, vouchers, setVouchers, routers, canAct: canActOnPackage, showToast, logActivity,
-  });
 
   function syncPackageProfilesToRouters(
     pkg: { routerIps?: string[]; applyToAllSites?: boolean; name?: string } | null | undefined,
@@ -1440,9 +1441,17 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
             ...pkg,
             ...input,
             ...derivePackageDisplayFields(input),
+            ...formerNamesOf(pkg, input.name),
           }
         : pkg,
     );
+    // What points at the package by its name follows a new name.
+    const oldName = packages.find((pkg) => pkg.id === id)?.name;
+    if (oldName && oldName !== input.name) {
+      const renamed = <T extends { rewardPackageName: string }>(s: T): T => (s.rewardPackageName === oldName ? { ...s, rewardPackageName: input.name } : s);
+      setVoucherPresets((current) => current.map((p) => (p.packageName === oldName ? { ...p, packageName: input.name } : p)));
+      setLoyalty((current) => ({ ...current, all: renamed(current.all), sites: Object.fromEntries(Object.entries(current.sites).map(([k, s]) => [k, renamed(s)])) }));
+    }
     syncPackageProfilesToRouters(
       { ...input, routerIps: input.routerIps, applyToAllSites: input.applyToAllSites, name: input.name },
       nextPackages,

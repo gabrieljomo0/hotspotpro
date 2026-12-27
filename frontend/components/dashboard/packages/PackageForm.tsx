@@ -9,7 +9,7 @@
 // this component doesn't talk to the shared dashboard state directly.
 
 import { useDashboard } from "../context/DashboardContext";
-import { localizeAmountString, sym } from "@/components/dashboard/shared/currency";
+import { sym } from "@/components/dashboard/shared/currency";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Lock, RefreshCw, Smartphone, Users } from "lucide-react";
 import Link from "next/link";
@@ -121,6 +121,11 @@ const DATA_GB = Array.from({ length: 20 }, (_, i) => i + 1);
 /** The standard a new package starts with: 10 Mbps both ways and, when it ends by data, 5 GB. */
 const STANDARD_MBPS = 10;
 const STANDARD_GB = 5;
+/** What is typed in the price box: digits and one dot. */
+const priceText = (raw: string) => {
+  const [whole, ...rest] = raw.replace(/[^0-9.]/g, "").split(".");
+  return rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole;
+};
 const smallSelect = "h-9 rounded-lg border border-line bg-surface px-2 text-sm font-semibold text-ink outline-none focus:border-focus";
 const smallNumber = "h-9 w-20 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus";
 
@@ -244,9 +249,8 @@ export function PackageForm({
       // A template carries no routers: tick the site's routers like a blank form does.
       routerIps: initialValues?.routerIps?.length ? initialValues.routerIps : siteRouters.length > 0 ? siteRouters : routers[0] ? [routers[0].ip] : [],
       ...(actingAgent ? { routerIps: agentRouterIp ? [agentRouterIp] : [] } : {}),
-      // Saved prices carry the symbol they were saved with — show them in
-      // the currency that is active now.
-      ...(initialValues?.price ? { price: localizeAmountString(initialValues.price) } : {}),
+      // Older prices were saved with their symbol; the box shows it already.
+      ...(initialValues?.price ? { price: priceText(initialValues.price) } : {}),
     };
     // "Days and data" with no data amount works exactly like time only: show it that way.
     if (merged.limitBy === undefined || (merged.limitBy === "both" && merged.fupValue === null)) merged.limitBy = "days";
@@ -301,8 +305,9 @@ export function PackageForm({
     if (devicesText !== "" && Number(devicesText) !== form.devices) setDevicesText(String(form.devices));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.devices]);
+  const editing = Boolean((initialValues as { id?: string } | undefined)?.id);
   const [selectedSiteId, setSelectedSiteId] = useState(
-    initialValues?.applySiteId ?? businessLocations[0]?.id ?? "",
+    initialValues?.applySiteId ?? (editing ? "" : businessLocations[0]?.id) ?? "",
   );
   // "router": hand-pick from one site. "all": every router, every site —
   // lets one package be sold anywhere, including sites created later.
@@ -315,7 +320,10 @@ export function PackageForm({
   );
   const [pushOpen, setPushOpen] = useState(() => (initialValues?.pushedToAgentIds?.length ?? 0) > 0);
 
-  const siteRouters = routers.filter((r) => r.siteId === selectedSiteId);
+  // "" = routers that are not on a site.
+  const onSite = (r: RouterInfo, siteId: string) => (r.siteId ?? "") === siteId;
+  const siteRouters = routers.filter((r) => onSite(r, selectedSiteId));
+  const looseRouters = routers.some((r) => onSite(r, ""));
   const siteRouterIps = siteRouters.map((r) => r.ip);
   const allRouterIps = routers.map((r) => r.ip);
   const pushableAgents = agents.filter((a) => !a.isDefault);
@@ -343,7 +351,7 @@ export function PackageForm({
     // Selecting a different site starts you off with every router under
     // it checked — the friendly default — and you can then deselect any
     // you don't want.
-    const newSiteRouterIps = routers.filter((r) => r.siteId === siteId).map((r) => r.ip);
+    const newSiteRouterIps = routers.filter((r) => onSite(r, siteId)).map((r) => r.ip);
     update("routerIps", newSiteRouterIps);
   }
 
@@ -392,16 +400,23 @@ export function PackageForm({
   }
 
   // Vouchers find their package by its name, so two packages never share one.
-  const { packages: allPackages } = useDashboard();
+  const { packages: allPackages, deletedPackages } = useDashboard();
   const ownId = (initialValues as { id?: string } | undefined)?.id;
   const nameTaken = allPackages.some((p) => p.id !== ownId && p.name.trim().toLowerCase() === form.name.trim().toLowerCase());
-  const hasValidTargets = form.routerIps.length > 0 && validityOk && dataOk && !nameTaken;
+  // A deleted one can still be restored, and its vouchers go by its name.
+  const nameInTrash = !nameTaken && deletedPackages.some((d) => !d.orphan && d.pkg.id !== ownId && d.pkg.name.trim().toLowerCase() === form.name.trim().toLowerCase());
+  const priceOk = form.freeTrial || Number(form.price) > 0;
+  // The login page gives one free trial on a router.
+  const otherTrial = form.freeTrial && form.status === "Active"
+    ? allPackages.find((p) => p.id !== ownId && p.freeTrial && p.status === "Active" && (p.applyToAllSites || applyScope === "all" || p.routerIps.some((ip) => form.routerIps.includes(ip))))
+    : undefined;
+  const hasValidTargets = form.name.trim() !== "" && priceOk && !otherTrial && form.routerIps.length > 0 && validityOk && dataOk && !nameTaken && !nameInTrash;
   const priceOverCap = isAgentPriceOverCap(form);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const finalInput = resolveScopedInput();
-    if (finalInput.routerIps.length === 0 || !validityOk || !dataOk || nameTaken) return;
+    if (finalInput.routerIps.length === 0 || !hasValidTargets) return;
     if (isAgentPriceOverCap(finalInput)) return;
     keepTemplate(finalInput);
     onSubmit(finalInput);
@@ -415,7 +430,7 @@ export function PackageForm({
   }
   function handleApply() {
     const finalInput = resolveScopedInput();
-    if (finalInput.routerIps.length === 0 || !validityOk || !dataOk || nameTaken) return;
+    if (finalInput.routerIps.length === 0 || !hasValidTargets) return;
     if (isAgentPriceOverCap(finalInput)) return;
     onApply?.(finalInput);
     setAppliedAt(Date.now());
@@ -424,7 +439,7 @@ export function PackageForm({
   function handleSubmitAndCreateAnother(event: FormEvent) {
     event.preventDefault();
     const finalInput = resolveScopedInput();
-    if (finalInput.routerIps.length === 0 || !validityOk || !dataOk || nameTaken) return;
+    if (finalInput.routerIps.length === 0 || !hasValidTargets) return;
     if (isAgentPriceOverCap(finalInput)) return;
     keepTemplate(finalInput);
     onSubmitAndCreateAnother?.(finalInput);
@@ -448,9 +463,16 @@ export function PackageForm({
 
   const routerName = (ip: string) => routers.find((r) => r.ip === ip)?.name.split(" (")[0] ?? ip;
   // The chosen site's routers (every router when there are no sites).
-  const routerList = businessLocations.length > 0 ? siteRouters : routers;
+  // Ticked routers of another site stay in view, so nothing is sold somewhere you cannot see.
+  const routerList = businessLocations.length > 0 ? routers.filter((r) => onSite(r, selectedSiteId) || form.routerIps.includes(r.ip)) : routers;
   const blockedReason = nameTaken
     ? "Another package has this name. Choose a different one."
+    : nameInTrash
+    ? "A deleted package in the Trash has this name. Restore it, delete it for good, or choose another name."
+    : form.name.trim() !== "" && !priceOk
+    ? "Enter a price above 0, or turn on Free trial."
+    : otherTrial
+    ? `"${otherTrial.name}" is already the free trial there. Turn that one off first.`
     : !validityOk
     ? "Set how long it lasts first."
     : !dataOk
@@ -486,14 +508,15 @@ export function PackageForm({
                 required
                 disabled={form.freeTrial}
                 value={form.price}
-                onChange={(event) => update("price", event.target.value)}
+                inputMode="decimal"
+                onChange={(event) => update("price", priceText(event.target.value))}
                 placeholder="e.g. 5"
                 className="h-10 w-full bg-surface px-3 text-sm outline-none disabled:text-faint"
               />
             </div>
           </label>
           <div className="block">
-            <FieldLabel info="Only one free trial can be active. Turning this on sets the price to 0, and the package can make 5 vouchers in total.">Free trial</FieldLabel>
+            <FieldLabel info="One free trial per router. Turning this on sets the price to 0, and the package can make 5 vouchers in total.">Free trial</FieldLabel>
             <div className="flex h-10 items-center">
               <Switch
                 label="Free trial"
@@ -501,7 +524,7 @@ export function PackageForm({
                 onChange={() => {
                   const next = !form.freeTrial;
                   update("freeTrial", next);
-                  if (next) update("price", `${sym()} 0.00`);
+                  update("price", next ? "0" : "");
                 }}
               />
             </div>
@@ -566,6 +589,7 @@ export function PackageForm({
                         {site.name}
                       </option>
                     ))}
+                    {(looseRouters || selectedSiteId === "") && <option value="">Routers not on a site</option>}
                   </select>
                 ) : (
                   <span className="text-sm text-muted">No sites yet; all routers are listed.</span>

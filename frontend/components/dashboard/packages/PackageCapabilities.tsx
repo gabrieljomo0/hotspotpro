@@ -6,7 +6,7 @@
 // when switched on. Every feature writes to the same PackageInput keys as before.
 
 import type { ReactNode } from "react";
-import { Zap, CalendarClock, Cable, Wifi, Users, Gauge, Trash2 } from "lucide-react";
+import { Cable, Wifi, Users, Trash2, type LucideIcon } from "lucide-react";
 
 import { sym } from "@/components/dashboard/shared/currency";
 import { InfoTip } from "../shared/InfoTip";
@@ -27,7 +27,7 @@ function Tile({
   testId,
   children,
 }: {
-  icon: typeof Zap;
+  icon: LucideIcon;
   name: string;
   info: ReactNode;
   on: boolean;
@@ -89,13 +89,12 @@ export function PackageCapabilities({
   const enteredPrice = Number(form.agentPrice);
   const overCap = capAmount !== null && form.agentPrice.trim() !== "" && !Number.isNaN(enteredPrice) && enteredPrice > capAmount;
 
+  const agentPriceOn = form.agentResellingEnabled || form.agentPrice.trim() !== "";
+
   const onCount = [
-    form.burstEnabled,
-    form.scheduleEnabled,
     form.pppoeEnabled,
     form.hotspotEnabled,
-    form.agentResellingEnabled,
-    form.throttleEnabled,
+    agentPriceOn,
     form.pruneEnabled === true,
   ].filter(Boolean).length;
 
@@ -114,7 +113,7 @@ export function PackageCapabilities({
           icon={Wifi}
           name="Hotspot"
           testId="feature-hotspot"
-          info="Sell this package on the WiFi login page (captive portal)."
+          info="Sell this package on the WiFi login page. Off: it is not offered there; vouchers you make from it still work."
           on={form.hotspotEnabled}
           onToggle={() => update("hotspotEnabled", !form.hotspotEnabled)}
         />
@@ -126,68 +125,6 @@ export function PackageCapabilities({
           on={form.pppoeEnabled}
           onToggle={() => update("pppoeEnabled", !form.pppoeEnabled)}
         />
-        <Tile
-          icon={Zap}
-          name="Burst"
-          testId="feature-burst"
-          info="Let the speed go above the limit for a short time (router burst), so pages open faster."
-          on={form.burstEnabled}
-          onToggle={() => update("burstEnabled", !form.burstEnabled)}
-        />
-        <Tile
-          icon={CalendarClock}
-          name="Schedule"
-          testId="feature-schedule"
-          info="Make this package available only during set times."
-          on={form.scheduleEnabled}
-          onToggle={() => update("scheduleEnabled", !form.scheduleEnabled)}
-        />
-
-        <Tile
-          icon={Gauge}
-          name="Slow down"
-          testId="feature-throttle"
-          info='Once a user reaches the data amount you set, slow them down instead of stopping their internet. E.g. "at 5 GB, 1 Mbps". Applies to every voucher from this package. Off: the data limit cuts them off.'
-          on={form.throttleEnabled}
-          onToggle={() => update("throttleEnabled", !form.throttleEnabled)}
-        >
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block">
-              <span className="mb-1 block text-xs font-semibold text-ink-2">Slow down at</span>
-              <input
-                type="number"
-                min={0}
-                value={form.throttleAtValue ?? ""}
-                onChange={(event) => update("throttleAtValue", event.target.value === "" ? null : Number(event.target.value))}
-                placeholder="e.g. 5"
-                className={inputClass}
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-xs font-semibold text-ink-2">Unit</span>
-              <select
-                value={form.throttleAtUnit}
-                onChange={(event) => update("throttleAtUnit", event.target.value as "MB" | "GB")}
-                className={inputClass}
-              >
-                <option value="MB">MB</option>
-                <option value="GB">GB</option>
-              </select>
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-xs font-semibold text-ink-2">Slow speed (Mbps)</span>
-              <input
-                type="number"
-                min={0.5}
-                step={0.5}
-                value={form.throttleSpeedMbps}
-                onChange={(event) => update("throttleSpeedMbps", Number(event.target.value))}
-                className={inputClass}
-              />
-            </label>
-          </div>
-        </Tile>
-
         <Tile
           icon={Trash2}
           name="Prune vouchers"
@@ -216,11 +153,14 @@ export function PackageCapabilities({
 
         <Tile
           icon={Users}
-          name="Agent reselling"
+          name="Agent price"
           testId="feature-agent-reselling"
-          info="Let agents pre-buy vouchers for this package from the agent portal."
-          on={form.agentResellingEnabled}
-          onToggle={() => update("agentResellingEnabled", !form.agentResellingEnabled)}
+          info="A price of its own that agents pay for this package. Off: agents pay what the hotspot settings say."
+          on={agentPriceOn}
+          onToggle={() => {
+            update("agentResellingEnabled", !agentPriceOn);
+            if (agentPriceOn) update("agentPrice", "");
+          }}
         >
           {isAgentContext && !canSetOwnPrice ? (
             <p className="text-xs text-muted">

@@ -568,6 +568,7 @@ function BuyForm({
                   </span>
                 )}
                 <span className="block break-words pr-5 text-sm font-bold text-link">{plan.name}</span>
+                {plan.popular && <span data-testid="plan-popular" className="mt-1 inline-block rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-on-primary">Popular</span>}
                 <span className="mt-1 block text-xl font-black text-link">{formatMoney(plan.price)}</span>
                 <span className="mt-1 block text-xs text-muted">{plan.validity} · {plan.speed}</span>
               </button>

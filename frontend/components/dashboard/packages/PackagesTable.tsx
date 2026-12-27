@@ -90,6 +90,8 @@ export function PackagesTable({
 
   const visiblePackages = packages.filter((pkg) => !query || pkg.name.toLowerCase().includes(query.toLowerCase()));
 
+  // Ticked packages that are still in this list (a filter may have taken some out of it).
+  const chosenIds = selectedIds.filter((id) => packages.some((pkg) => pkg.id === id));
   const allVisibleSelected = visiblePackages.length > 0 && visiblePackages.every((pkg) => selectedIds.includes(pkg.id));
   const someVisibleSelected = visiblePackages.some((pkg) => selectedIds.includes(pkg.id));
 
@@ -120,8 +122,8 @@ export function PackagesTable({
   }
 
   function handleBulkStatus(status: PackageStatus) {
-    selectedIds.forEach((id) => onSetStatus(id, status));
-    showToast(`${selectedIds.length} package(s) marked as ${status}.`);
+    chosenIds.forEach((id) => onSetStatus(id, status));
+    if (chosenIds.length > 1) showToast(`${chosenIds.length} packages marked as ${status}.`);
     setSelectedIds([]);
   }
 
@@ -223,9 +225,9 @@ export function PackagesTable({
       </div>
 
       {/* Bulk actions, while something is ticked */}
-      {selectedIds.length > 0 && (
+      {chosenIds.length > 0 && (
         <div data-testid="package-bulk" className="flex flex-wrap items-center gap-2 border-b border-line-soft bg-soft/40 px-5 py-2.5">
-          <strong className="mr-1 text-sm text-ink">{selectedIds.length} selected</strong>
+          <strong className="mr-1 text-sm text-ink">{chosenIds.length} selected</strong>
           <button type="button" onClick={() => handleBulkStatus("Active")} className={bulkButton} style={{ borderColor: "#bbf7d0", color: "#15803d" }}>
             <CheckCircle2 size={13} />
             Activate
@@ -234,7 +236,7 @@ export function PackagesTable({
             <EyeOff size={13} />
             Hide
           </button>
-          <button type="button" onClick={() => confirmThen(`Disable the ${selectedIds.length} ticked ${selectedIds.length === 1 ? "package" : "packages"}? Nobody can buy or use them until you enable them again.`, "Disable", () => handleBulkStatus("Disabled"))} className={bulkButton} style={{ borderColor: "#fecaca", color: "#dc2626" }}>
+          <button type="button" onClick={() => confirmThen(`Disable the ${chosenIds.length} ticked ${chosenIds.length === 1 ? "package" : "packages"}? Nobody can buy or use them until you enable them again.`, "Disable", () => handleBulkStatus("Disabled"))} className={bulkButton} style={{ borderColor: "#fecaca", color: "#dc2626" }}>
             <Ban size={13} />
             Disable
           </button>

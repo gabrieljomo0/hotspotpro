@@ -47,7 +47,7 @@ const PRICE_FIELDS: [string, string][] = [
 type Faq = { id?: string; q: string; a: string };
 type Site = {
   faq: Faq[];
-  planPrices: PlanPrices;
+  planPrices: PlanPrices; examplePrices?: boolean;
   planTypes: PlanType[];
   planSubs?: { id?: string; name: string; price: number }[];
   pricing: { freeMonths: number; percent: number | null; monthlyFee: number | null };
@@ -211,6 +211,7 @@ export default function WebsitePage() {
 
       <Card title="Hotspot Plan" subtitle="The public cost estimator at /hotspot-plan. Visitors pick a kind of hotspot and how many people use it at once; it works out the equipment and the expected total from these prices, then gives a numbered invoice. Switch it on under Landing menu once these prices are yours. Invoices people make are under Hotspot plans.">
         <p className="text-sm font-semibold text-ink">Prices</p>
+        {data.examplePrices && <p className="mt-1 rounded-lg bg-tint px-3 py-2 text-sm" data-testid="plan-example">These are example prices, and the page tells visitors so. Put in your own and save.</p>}
         <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {PRICE_FIELDS.map(([key, rawLabel]) => [key, rawLabel.replace("{c}", currencyLabel())]).map(([key, label]) => (
             <label key={key} className="block text-sm text-ink">
@@ -234,7 +235,7 @@ export default function WebsitePage() {
             </div>
           ))}
           {planTypes.length < 20 && (
-            <button type="button" className={quietButton} onClick={() => setPlanTypes((l) => [...l, { name: "", description: "", usersPerAp: 20, defaultUsers: 50 }])}>
+            <button type="button" className={`${quietButton} inline-flex items-center gap-1.5`} onClick={() => setPlanTypes((l) => [...l, { name: "", description: "", usersPerAp: 20, defaultUsers: 50 }])}>
               <Plus size={14} /> Add a kind of hotspot
             </button>
           )}
@@ -250,7 +251,7 @@ export default function WebsitePage() {
             </div>
           ))}
           {planSubs.length < 10 && (
-            <button type="button" className={quietButton} onClick={() => setPlanSubs((l) => [...l, { name: "Starlink monthly subscription", price: "" }])}>
+            <button type="button" className={`${quietButton} inline-flex items-center gap-1.5`} onClick={() => setPlanSubs((l) => [...l, { name: "Starlink monthly subscription", price: "" }])}>
               <Plus size={14} /> Add a subscription
             </button>
           )}
@@ -270,7 +271,7 @@ export default function WebsitePage() {
             </div>
           ))}
           {faq.length < 40 && (
-            <button type="button" className={quietButton} onClick={() => setFaq((l) => [...l, { q: "", a: "" }])} data-testid="add-faq">
+            <button type="button" className={`${quietButton} inline-flex items-center gap-1.5`} onClick={() => setFaq((l) => [...l, { q: "", a: "" }])} data-testid="add-faq">
               <Plus size={14} /> Add a question
             </button>
           )}

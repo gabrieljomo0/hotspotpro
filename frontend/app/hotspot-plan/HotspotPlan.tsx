@@ -52,14 +52,14 @@ type PlanType = { id: string; name: string; description: string; usersPerAp: num
 type Line = { item: string; qty: number; unit: string; price: number; total: number };
 type Estimate = {
   number: string; createdAt: string; validUntil: string; name: string; phone: string; email?: string; location?: string; region?: string;
-  choices?: Choices; typeName: string; users: number; mode?: Mode; distance?: number; summary?: Summary; lines: Line[]; total: number;
+  choices?: Choices; typeName: string; users: number; mode?: Mode; distance?: number; summary?: Summary; lines: Line[]; total: number; notPriced?: string[];
 };
 type CatalogItem = { key: string; name: string; unit: string; price: number; category: string; photoUrl?: string; base: boolean };
 type PlanPackage = {
   id: string; name: string; description: string; aps: number; chooseAps?: boolean; lines: { key: string; qty: number; per: Per }[];
-  tier?: string; placeTypeId?: string; users?: number; details?: string; photos?: string[]; videoUrl?: string; from?: number;
+  tier?: string; placeTypeId?: string; users?: number; details?: string; photos?: string[]; videoUrl?: string; from?: number; notPriced?: string[];
 };
-type Plan = { prices: Prices; types: PlanType[]; packages: PlanPackage[]; catalog: CatalogItem[]; subscriptions?: Sub[]; videoUpload?: boolean };
+type Plan = { prices: Prices; types: PlanType[]; packages: PlanPackage[]; catalog: CatalogItem[]; subscriptions?: Sub[]; videoUpload?: boolean; examplePrices?: boolean };
 type Mode = "package" | "custom" | "calculator";
 
 const cedis = (n: number) => platformMoney(n);
@@ -171,7 +171,11 @@ function linesFor(type: PlanType, users: number, p: Prices, distance = 0, choice
     { item: "Transport to the site", qty: 1, unit: "job", price: p.transport ?? 0 },
   ].filter((r) => r.qty > 0 && r.price > 0);
   const lines = rows.map((r) => ({ ...r, total: Math.round(r.qty * r.price * 100) / 100 }));
-  return { aps, summary: { aps, switches: n.switch, cableMeters: runs * run, links } as Summary, lines, total: lines.reduce((s, l) => s + l.total, 0), linkUnpriced: links > 0 && !(linkPrices[linkType] > 0) };
+  const notPriced = [
+    ...(starlink && !(starlink.price > 0) ? [starlink.item] : []),
+    ...(links > 0 && !(linkPrices[linkType] > 0) ? [LINKS.find((l) => l.id === linkType)?.title ?? "Link devices"] : []),
+  ];
+  return { aps, notPriced, summary: { aps, switches: n.switch, cableMeters: runs * run, links } as Summary, lines, total: lines.reduce((s, l) => s + l.total, 0), linkUnpriced: links > 0 && !(linkPrices[linkType] > 0) };
 }
 
 /** What the setup needs, in a row of small figures. */
@@ -193,6 +197,12 @@ function NeedsRow({ s, distance }: { s: Summary; distance?: number }) {
       ))}
     </div>
   );
+}
+
+/** What the total leaves out because it has no price yet. */
+function NotPriced({ items }: { items?: string[] }) {
+  if (!items?.length) return null;
+  return <p className="mt-3 rounded-lg bg-tint px-3 py-2 text-sm" data-testid="plan-not-priced"><strong>Not in this total:</strong> {items.join(", ")}. We give you the price after the site survey.</p>;
 }
 
 function LinesTable({ lines, total }: { lines: Line[]; total: number }) {
@@ -218,8 +228,8 @@ function LinesTable({ lines, total }: { lines: Line[]; total: number }) {
       </tbody>
       <tfoot>
         <tr>
-          <td colSpan={3} className="pt-4 text-right font-bold">Expected total</td>
-          <td className="whitespace-nowrap pt-4 text-right text-xl font-black" data-testid="plan-total">{cedis(total)}</td>
+          <td colSpan={2} className="pr-3 pt-4 text-right font-bold">Expected total</td>
+          <td colSpan={2} className="whitespace-nowrap pt-4 text-right text-xl font-black" data-testid="plan-total">{cedis(total)}</td>
         </tr>
       </tfoot>
     </table>
@@ -576,6 +586,7 @@ export function HotspotPlan() {
             )}
             <div className="py-6">
               <LinesTable lines={invoice.lines} total={invoice.total} />
+              <NotPriced items={invoice.notPriced} />
             </div>
             <p className="border-t border-line pt-4 text-xs leading-5 text-muted">
               This is an estimate. Final prices can change with the site survey, distances and equipment prices on the day.
@@ -606,7 +617,7 @@ export function HotspotPlan() {
       ) : plan === null || !current ? (
         <p className="py-16 text-center text-muted">Hotspot Plan is not available right now.</p>
       ) : (
-        <div className="mx-auto grid max-w-[1300px] gap-10 px-5 py-12 lg:grid-cols-[3fr_2fr] lg:px-8">
+        <div className="mx-auto grid max-w-[1300px] gap-10 px-5 py-12 [&>*]:min-w-0 lg:grid-cols-[3fr_2fr] lg:px-8">
           <div>
             <div className="mb-8 grid gap-2 sm:grid-cols-3" role="tablist" aria-label="How to make your invoice">
               {([
@@ -962,7 +973,7 @@ export function HotspotPlan() {
             </form>
           </div>
 
-          <aside className="h-fit rounded-lg border border-line p-6 lg:sticky lg:top-6">
+          <aside className="h-fit rounded-lg border border-line p-4 sm:p-6 lg:sticky lg:top-6">
             <p className="text-xs font-bold uppercase tracking-widest text-muted">Your estimate</p>
             <p className="mt-1 text-lg font-black">
               {mode === "package"
@@ -972,11 +983,11 @@ export function HotspotPlan() {
                   : `${type?.name ?? ""} · ${users.toLocaleString(undefined)} users${distance > 0 ? ` · ${distance.toLocaleString(undefined)} m` : ""}`}
             </p>
             {current.lines.length ? (
-              <div className="mt-4"><LinesTable lines={current.lines} total={current.total} /></div>
+              <div className="mt-4"><LinesTable lines={current.lines} total={current.total} /><NotPriced items={mode === "package" ? pkg?.notPriced : mode === "calculator" ? estimate?.notPriced : undefined} /></div>
             ) : (
               <p className="mt-4 text-sm text-muted" data-testid="plan-nothing">Tick the items you want and they show here with their prices.</p>
             )}
-            <p className="mt-4 text-xs leading-5 text-muted">An estimate. Final prices depend on the site survey and distances.</p>
+            <p className="mt-4 text-xs leading-5 text-muted">{plan.examplePrices ? "These are example prices, to give you an idea. We confirm the real ones with you before any work." : "An estimate. Final prices depend on the site survey and distances."}</p>
           </aside>
         </div>
       )}

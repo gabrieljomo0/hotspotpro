@@ -93,9 +93,8 @@ const OPTIONAL: Step[] = [
     title: "Advanced features",
     body: (
       <>
-        <b>Hotspot</b> and <b>PPPoE</b> are on by default. Switch on the rest only when needed: <b>Burst</b> (short speed boost),{" "}
-        <b>Schedule</b> (only at set times), <b>Slow down</b> (lower speed after an amount instead of cutting off), <b>Prune
-        vouchers</b> (clear finished vouchers) and <b>Agent reselling</b> (an agent price).
+        <b>Hotspot</b> and <b>PPPoE</b> are on by default. Switch on the rest only when needed: <b>Prune vouchers</b> (clear finished
+        vouchers) and <b>Agent price</b> (what agents pay for it).
       </>
     ),
   },
@@ -107,7 +106,7 @@ const OPTIONAL: Step[] = [
       <>
         <b>Active</b>: on the login page and ready to sell. <b>Hidden</b>: not on the login page, but its vouchers still work.{" "}
         <b>Disabled</b>: off, nobody can buy or use it. <b>Feature it</b> lists it first with a &quot;Popular&quot; badge;{" "}
-        <b>Order</b> breaks ties between packages of the same price.
+        <b>Order</b>: a lower number shows first.
       </>
     ),
   },

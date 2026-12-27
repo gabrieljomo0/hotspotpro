@@ -23,6 +23,7 @@ function Photo({ p, className = "" }: { p: ShopProduct; className?: string }) {
 }
 
 function Price({ p }: { p: ShopProduct }) {
+  if (p.soon) return <p className="text-base font-bold text-muted" data-testid="shop-soon">Price coming soon</p>;
   return (
     <div>
       <p className="text-xl font-black text-ink">{money(p.price)}</p>
@@ -31,7 +32,7 @@ function Price({ p }: { p: ShopProduct }) {
   );
 }
 
-const StockTag = ({ inStock }: { inStock: boolean }) => (
+const StockTag = ({ p: { inStock, soon } }: { p: ShopProduct }) => soon ? null : (
   <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${inStock ? "bg-emerald-50 text-emerald-700" : "bg-soft text-muted"}`}>
     {inStock ? "In stock" : "Out of stock"}
   </span>
@@ -74,8 +75,8 @@ export function ShopPage() {
           <p className="font-bold uppercase tracking-widest text-muted">Shop</p>
           <h1 className="mt-3 max-w-3xl text-4xl font-black leading-tight md:text-5xl">Networking gear for your hotspot</h1>
           <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
-            Routers, access points, switches and cables. Add what you need to your cart, pay online with card or Mobile Money
-            or on delivery, and we ship it to you.
+            Routers, access points, switches and cables.{" "}
+            {shop?.products.some((p) => !p.soon) && `Add what you need to your cart, pay ${shop.payOnline ? "online with card or Mobile Money or " : ""}on delivery, and we ship it to you.`}
           </p>
           {shop?.planOpen && (
             <Link href="/hotspot-plan" className="mt-5 inline-block text-sm font-bold underline">
@@ -136,7 +137,7 @@ export function ShopPage() {
                     {p.brand && <span className="mb-1.5 w-fit rounded-full bg-tint px-2.5 py-1 text-xs font-semibold text-ink">{p.brand}</span>}
                     <button type="button" onClick={() => setOpen(p)} className="text-left text-lg font-bold leading-snug hover:underline">{p.name}</button>
                     <div className="mt-2"><Price p={p} /></div>
-                    <div className="mt-2"><StockTag inStock={p.inStock} /></div>
+                    <div className="mt-2"><StockTag p={p} /></div>
                     {inCart(p.id) > 0 && <p className="mt-2 text-xs font-semibold text-muted">{inCart(p.id)} in your cart</p>}
                     <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
                       <button
@@ -172,7 +173,7 @@ export function ShopPage() {
                 <p className="text-xs font-semibold text-muted">{[open.brand, open.category].filter(Boolean).join(" · ")}</p>
                 <h2 className="mt-1 pr-8 text-2xl font-black">{open.name}</h2>
                 <div className="mt-2"><Price p={open} /></div>
-                <div className="mt-2"><StockTag inStock={open.inStock} /></div>
+                <div className="mt-2"><StockTag p={open} /></div>
                 {open.description && <p className="mt-3 whitespace-pre-line text-sm leading-6 text-ink-2">{open.description}</p>}
                 <div className="mt-auto pt-5">
                   {open.inStock ? (
@@ -180,7 +181,7 @@ export function ShopPage() {
                       {added === open.id ? <><Check size={16} /> Added</> : <><ShoppingCart size={16} /> Add to cart</>}
                     </button>
                   ) : (
-                    <p className="flex h-11 items-center justify-center rounded-lg bg-soft text-sm font-semibold text-muted">Out of stock</p>
+                    <p className="flex h-11 items-center justify-center rounded-lg bg-soft text-sm font-semibold text-muted">{open.soon ? "Not on sale yet" : "Out of stock"}</p>
                   )}
                   {open.inStock && (
                     <button type="button" onClick={() => buyNow(open)} className="mt-2 h-11 w-full rounded-lg border border-line-strong text-sm font-bold hover:bg-soft">Buy now</button>

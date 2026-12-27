@@ -131,8 +131,10 @@ If you have saved data in `frontend/data`, the launcher copies it to `backend/da
 - **Virtual Gateway was tried with a pretend Cudy only**, not a real one. Try it on one device first
   (`docs/router-field-test-checklist.md`, section 6).
 - Mambo SMS and JulySMS are listed in Settings but not connected (SMS to them is logged as failed).
-- Speed throttling after a data threshold, bursts and schedules in packages are not applied by RADIUS yet
-  (time limit, data cap, speed and device count are).
+- Packages have no speed throttling after a data threshold, bursts or set hours: RADIUS applies the time limit, data
+  cap, speed and device count. (The old switches for them were taken off the form because they did nothing.)
+- The Shop starts with suggested items. Visitors see them without a price until the super admin saves each one or
+  accepts all prices (Super admin → Shop). The Hotspot Plan says its prices are examples until they are changed.
 - Agent cash sales/commission payouts to agents still follow the dashboard's own figures; the server
   ledger covers online customer payments.
 - Finer per-permission rules (e.g. "this agent only touches their own vouchers") are still enforced

@@ -106,7 +106,7 @@ export default function LandingMenuPage() {
               </div>
             ))}
             {custom.length < 12 && (
-              <button type="button" className={quietButton} onClick={() => setCustom((l) => [...l, { label: "", url: "", show: true, comingSoon: true }])} data-testid="add-custom-nav">
+              <button type="button" className={`${quietButton} inline-flex items-center gap-1.5`} onClick={() => setCustom((l) => [...l, { label: "", url: "", show: true, comingSoon: true }])} data-testid="add-custom-nav">
                 <Plus size={14} /> Add a menu item
               </button>
             )}

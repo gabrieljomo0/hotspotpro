@@ -153,7 +153,7 @@ export default function SupportTeamPage() {
                   </div>
                 ))}
                 {t.members.length < 40 && (
-                  <button type="button" className={quietButton} onClick={() => setMembers((l) => [...l, { name: "", role: "" }])} data-testid="add-team-member">
+                  <button type="button" className={`${quietButton} inline-flex items-center gap-1.5`} onClick={() => setMembers((l) => [...l, { name: "", role: "" }])} data-testid="add-team-member">
                     <Plus size={14} /> Add a person
                   </button>
                 )}
@@ -165,7 +165,7 @@ export default function SupportTeamPage() {
 
       <div className="flex flex-wrap items-center gap-3">
         {teams.length < 20 && (
-          <button type="button" className={quietButton} onClick={() => setTeams((l) => [...l, { name: "", members: [], onSite: true, onDashboards: true }])} data-testid="add-team">
+          <button type="button" className={`${quietButton} inline-flex items-center gap-1.5`} onClick={() => setTeams((l) => [...l, { name: "", members: [], onSite: true, onDashboards: true }])} data-testid="add-team">
             <Plus size={14} /> Add a team
           </button>
         )}

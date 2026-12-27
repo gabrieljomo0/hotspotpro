@@ -4,7 +4,7 @@
 
 import crypto from "node:crypto";
 import { platformSettings, setPlatformSettings, type EstimateRecord, type PlanChoices, type PlanPrices, type PlanType } from "./store";
-import { siteView } from "./siteSettings";
+import { examplePlanPrices, siteView } from "./siteSettings";
 import { LINK_KEY, LINK_TYPES, counts, customLines, packageLines, planCatalog, planPackages, publishedPackages, type Picks } from "./planPackages";
 import { PLAN_VIDEO_PATH, supabaseEnabled } from "./supabaseRemote";
 import { listProducts } from "./shop";
@@ -18,7 +18,9 @@ export function publicPlan() {
     prices: site.planPrices,
     types: site.planTypes,
     // Each with its starting price (at its own number of access points) for the cards.
-    packages: publishedPackages(site.planPrices).map((k) => ({ ...k, from: packageLines(k, k.aps, site.planPrices).total })),
+    packages: publishedPackages(site.planPrices).map((k) => { const r = packageLines(k, k.aps, site.planPrices); return { ...k, from: r.total, notPriced: r.notPriced }; }),
+    // Nobody has set the prices yet: the pages say they are examples.
+    examplePrices: examplePlanPrices(),
     catalog: planCatalog(site.planPrices),
     subscriptions: site.planSubs,
     // Phones can send short videos of the place (needs the file store).
@@ -49,7 +51,7 @@ export function readChoices(v: unknown): PlanChoices {
     const n = Math.round(Number(x));
     return n >= 1 && n <= max ? n : undefined;
   };
-  const shopId = (x: unknown) => (typeof x === "string" && /^sp_[a-z0-9]{1,20}$/.test(x) ? x : undefined);
+  const shopId = (x: unknown) => (typeof x === "string" && /^sp_[a-z0-9_-]{1,40}$/.test(x) ? x : undefined);
   const when = pick(r.when, ["now", "month", "later", "checking", ""] as const, "");
   return {
     place: pick(r.place, ["indoor", "outdoor", "both"] as const, DEFAULT_CHOICES.place),
@@ -101,7 +103,7 @@ export function estimateLines(type: PlanType, users: number, p: PlanPrices, dist
       ? { item: "Starlink Mini kit with mount", price: p.starlinkMini }
       : { item: "Starlink Standard kit with mount", price: p.starlinkStandard };
   const sub = starlink && choices.subscriptionId ? siteView().planSubs.find((x) => x.id === choices.subscriptionId) : undefined;
-  const shown = (id?: string) => (id ? listProducts().find((x) => x.id === id && x.show && (x.stock === null || x.stock > 0)) : undefined);
+  const shown = (id?: string) => (id ? listProducts().find((x) => x.id === id && x.show && !x.starter && (x.stock === null || x.stock > 0)) : undefined);
   const apPick = shown(choices.apProductId);
   const routerPick = shown(choices.routerProductId);
   const catalog = planCatalog(p, true);
@@ -128,9 +130,11 @@ export function estimateLines(type: PlanType, users: number, p: PlanPrices, dist
     { item: "Transport to the site", qty: 1, unit: "job", price: p.transport },
   ].filter((r) => r.qty > 0 && r.price > 0);
   const lines = rows.map((r) => ({ ...r, total: Math.round(r.qty * r.price * 100) / 100 }));
+  const notPriced = [...(starlink && !(starlink.price > 0) ? [starlink.item] : []), ...(links > 0 && !(linkItem.price > 0) ? [linkItem.name] : [])];
   return {
     aps,
     summary: { aps, switches: n.switch, cableMeters: runs * run, links },
+    notPriced,
     lines,
     total: Math.round(lines.reduce((sum, l) => sum + l.total, 0) * 100) / 100,
   };
@@ -141,7 +145,7 @@ export function createEstimate(input: Record<string, unknown>) {
   if (!site.nav.plan) return { error: "Hotspot Plan is closed right now." };
   const mode = input.mode === "package" || input.mode === "custom" ? input.mode : "calculator";
   // What goes on the invoice, worked out here from the server's own prices.
-  let made: Pick<EstimateRecord, "typeId" | "typeName" | "users" | "distance" | "choices" | "summary" | "lines" | "total">;
+  let made: Pick<EstimateRecord, "typeId" | "typeName" | "users" | "distance" | "choices" | "summary" | "lines" | "total" | "notPriced">;
   if (mode === "package") {
     const pkg = planPackages(site.planPrices).packages.find((p) => p.id === input.packageId && p.show !== false);
     if (!pkg) return { error: "Choose one of the ready-made setups." };
@@ -150,7 +154,7 @@ export function createEstimate(input: Record<string, unknown>) {
     const r = packageLines(pkg, Number(input.aps), site.planPrices, picks);
     if (!r.lines.length) return { error: "That setup has no priced items yet." };
     const kept = { ...picks, landmark: c.landmark, notes: c.notes, indoorInfo: c.indoorInfo, videos: c.videos, videoLink: c.videoLink };
-    made = { typeId: `package:${pkg.id}`, typeName: pkg.name, users: 0, summary: r.summary, lines: r.lines, total: r.total, choices: { ...DEFAULT_CHOICES, ...kept } };
+    made = { typeId: `package:${pkg.id}`, typeName: pkg.name, users: 0, summary: r.summary, lines: r.lines, total: r.total, notPriced: r.notPriced, choices: { ...DEFAULT_CHOICES, ...kept } };
   } else if (mode === "custom") {
     const r = customLines(input.items, site.planPrices);
     if ("error" in r) return r;
@@ -164,7 +168,7 @@ export function createEstimate(input: Record<string, unknown>) {
     if (!(distance >= 0 && distance <= 50000)) return { error: "Enter the distance in metres (0 to 50,000)." };
     const choices = readChoices(input.choices);
     const r = estimateLines(type, users, site.planPrices, distance, choices);
-    made = { typeId: type.id, typeName: type.name, users, distance, choices, summary: r.summary, lines: r.lines, total: r.total };
+    made = { typeId: type.id, typeName: type.name, users, distance, choices, summary: r.summary, lines: r.lines, total: r.total, notPriced: r.notPriced };
   }
   const name = text(input.name, 80);
   const phone = text(input.phone, 30).replace(/[^0-9+]/g, "");

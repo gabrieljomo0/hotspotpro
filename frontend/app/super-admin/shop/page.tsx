@@ -15,7 +15,7 @@ import { Badge, Card, Loading, PageInfo, Table, Td, ago, api, dangerButton, inpu
 
 type Product = {
   id: string; name: string; category: string; brand?: string; price: number; oldPrice?: number; description: string;
-  photoUrl: string; stock: number | null; show: boolean; createdAt: string; hasUpload?: boolean;
+  photoUrl: string; stock: number | null; starter?: boolean; show: boolean; createdAt: string; hasUpload?: boolean;
 };
 type OrderItem = { productId: string; name: string; price: number; qty: number; total: number };
 type Order = {
@@ -195,7 +195,7 @@ export default function SuperShopPage() {
       <PageInfo>
         The items for sale on the public Shop and the orders people place there. Buyers pay online (card or Mobile Money, through
         the platform&apos;s Paystack key) or on delivery; the Payment column shows which. Confirm, ship, then move the order along.
-        The starter items and prices are a beginning: edit, hide or remove them, and add your own. Switch the Shop on or off under Landing menu.
+        The starter items are suggestions: visitors see them without a price, and can order one only after you have saved it with your own price (or accepted all prices). Switch the Shop on or off under Landing menu.
       </PageInfo>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {(["orders", "products"] as const).map((t) => (
@@ -217,6 +217,13 @@ export default function SuperShopPage() {
         )}
       </div>
       {message && <p className={`mb-3 rounded-lg px-3 py-2 text-sm ${message.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>{message.text}</p>}
+
+      {data.products.some((p) => p.starter) && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-tint px-4 py-3 text-sm" data-testid="shop-starter">
+          <p><strong>{data.products.filter((p) => p.starter).length} items have a suggested price.</strong> They are not on sale until you save each one with your price, or accept them all.</p>
+          <button type="button" className={primaryButton} onClick={() => confirmThen("Sell all these items at the suggested prices? People can order them straight away.", "Sell them", () => act({ action: "acceptPrices" }, "The items are on sale."))}>Accept all prices</button>
+        </div>
+      )}
 
       {tab === "orders" ? (
         <Card flush>
@@ -279,10 +286,10 @@ export default function SuperShopPage() {
                   </span>
                 </Td>
                 <Td>{p.category}</Td>
-                <Td className="font-bold text-ink">{cedis(p.price)}{p.oldPrice ? <span className="ml-1 text-xs font-normal text-muted line-through">{cedis(p.oldPrice)}</span> : null}</Td>
+                <Td className="font-bold text-ink">{cedis(p.price)}{p.starter && <span className="ml-1.5"><Badge tone="amber">Suggested</Badge></span>}{p.oldPrice ? <span className="ml-1 text-xs font-normal text-muted line-through">{cedis(p.oldPrice)}</span> : null}</Td>
                 <Td>{p.stock === null ? "Not counted" : p.stock === 0 ? <Badge tone="red">Out of stock</Badge> : p.stock}</Td>
                 <Td>
-                  <button type="button" onClick={() => act({ action: "save", product: { ...p, photoUrl: undefined, show: !p.show } }, p.show ? `${p.name} hidden.` : `${p.name} is in the shop.`)} className="inline-flex items-center gap-1 text-xs font-semibold" aria-label={p.show ? "Hide" : "Show"}>
+                  <button type="button" onClick={() => act({ action: "save", product: { ...p, photoUrl: undefined, keepStarter: true, show: !p.show } }, p.show ? `${p.name} hidden.` : `${p.name} is in the shop.`)} className="inline-flex items-center gap-1 text-xs font-semibold" aria-label={p.show ? "Hide" : "Show"}>
                     {p.show ? <><Eye size={14} /> Shown</> : <><EyeOff size={14} /> Hidden</>}
                   </button>
                 </Td>

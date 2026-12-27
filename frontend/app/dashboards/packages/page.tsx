@@ -8,7 +8,8 @@ import { PackagesTable } from "@/components/dashboard/packages/PackagesTable";
 import { RecentlyDeletedPackages } from "@/components/dashboard/packages/RecentlyDeletedPackages";
 
 export default function PackagesPage() {
-  const { packages, setPackageStatus, routers, businessLocations } = useDashboard();
+  const { packages, setPackageStatus, routers: ownRouters, cloudGateways, businessLocations } = useDashboard();
+  const routers = [...ownRouters, ...cloudGateways];
   const [filter, setFilter] = useState("All");
   const [routerFilter, setRouterFilter] = useState("All");
   const [siteFilter, setSiteFilter] = useState("All");
@@ -17,7 +18,7 @@ export default function PackagesPage() {
     siteFilter !== "All" ? routers.filter((r) => r.siteId === siteFilter).map((r) => r.ip) : null;
 
   const filteredPackages = packages.filter((pkg) => {
-    if (routerFilter !== "All" && !pkg.routerIps.includes(routerFilter)) return false;
+    if (routerFilter !== "All" && !pkg.applyToAllSites && !pkg.routerIps.includes(routerFilter)) return false;
     if (siteRouterIps && !pkg.applyToAllSites && !siteRouterIps.some((ip) => pkg.routerIps.includes(ip))) return false;
     if (filter === "All") return true;
     if (filter === "Free Trial") return pkg.freeTrial;

@@ -337,10 +337,12 @@ function AddRouterForm() {
   const [detectedModel, setDetectedModel] = useState<string | null>(null);
   // Never treat setup as complete until the router reports /done when the API is available.
   const connected = started && doneCount >= provisionSteps.length && serverDone;
+  // The form starts with a name of its own: only opening the page is not an unfinished setup.
+  const [touched, setTouched] = useState(false);
   // Save the setup as soon as the admin starts filling in the form, so an add that is never finished
   // still shows as Pending (Routers page) and on the super admin's Unfinished routers page.
   useEffect(() => {
-    if (step !== 0 || !name.trim() || !resumeDone.current) return;
+    if (step !== 0 || !touched || !name.trim() || !resumeDone.current) return;
     const timer = window.setTimeout(() => {
       saveSetup({
         token: provisioningToken.current,
@@ -354,7 +356,7 @@ function AddRouterForm() {
     }, 1500);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, name, routerType, dnsName, siteChoice, newSiteName, hotspotEnabled, loginMode, pppoeEnabled, pruneOn, pruneDays, hasWireless, wanInterface, lastPortFree, wifiSsid, peak, lanIpMode, lanIp]);
+  }, [step, touched, name, routerType, dnsName, siteChoice, newSiteName, hotspotEnabled, loginMode, pppoeEnabled, pruneOn, pruneDays, hasWireless, wanInterface, lastPortFree, wifiSsid, peak, lanIpMode, lanIp]);
 
   useEffect(() => {
     if (step !== 1) return;
@@ -584,7 +586,7 @@ function AddRouterForm() {
     !(hasWireless && wifiPasswordError);
 
   return (
-    <section className="mx-auto w-full max-w-3xl">
+    <section className="mx-auto w-full max-w-3xl" onChangeCapture={() => setTouched(true)}>
       <div className="mb-5 flex items-center gap-4">
         <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-line bg-white">
           {/* eslint-disable-next-line @next/next/no-img-element */}

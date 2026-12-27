@@ -11,6 +11,7 @@ import { Banknote, Copy, Eye, EyeOff, Pause, Pencil, Play, RefreshCw, Trash2 } f
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { sym } from "@/components/dashboard/shared/currency";
+import { isLoginDevice } from "@/components/dashboard/routers/deviceBrands";
 import { RecordPaymentModal, StatePill } from "@/components/dashboard/pppoe/PppoeParts";
 import {
   cleanCredential,
@@ -163,7 +164,7 @@ export default function PppoeCustomerPage({ params }: { params: Promise<{ custom
             }}
             className={select}
           >
-            {routers.map((r) => (
+            {routers.filter((r) => !isLoginDevice(r) || r.ip === c.routerIp).map((r) => (
               <option key={r.ip} value={r.ip}>
                 {r.name.split(" (")[0]}
               </option>

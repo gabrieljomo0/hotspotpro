@@ -29,6 +29,8 @@ export type PackagePlan = {
   validityDays: number;
   validityHours?: number;
   price: number;
+  /** Marked "Feature it" on the Packages page. */
+  popular?: boolean;
   /** Phones or laptops one voucher may use. */
   devices?: number;
 };

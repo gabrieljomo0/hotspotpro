@@ -13,6 +13,8 @@ import {
   voucherBytes,
   voucherSeconds,
   voucherAllowedOnRouter,
+  packageIsOff,
+  PACKAGE_OFF_MESSAGE,
   voucherLimitBy,
   voucherUsesCalendar,
 } from "@/server/packages";
@@ -87,6 +89,7 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   }
+  if (packageIsOff(pkg)) return NextResponse.json({ valid: false, code: "package_off", message: PACKAGE_OFF_MESSAGE }, { status: 403 });
   const now = Date.now();
   const limitBy = voucherLimitBy(v);
   const calendar = voucherUsesCalendar(v);

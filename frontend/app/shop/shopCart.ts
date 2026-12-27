@@ -8,6 +8,8 @@ import { useCallback, useEffect, useState } from "react";
 export type ShopProduct = {
   id: string; name: string; category: string; brand?: string; price: number; oldPrice?: number;
   description: string; photoUrl: string; inStock: boolean;
+  /** Its price is not set yet: shown, but not for sale. */
+  soon?: boolean;
 };
 export type CartLine = { productId: string; qty: number };
 

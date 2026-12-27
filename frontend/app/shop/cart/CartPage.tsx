@@ -45,7 +45,7 @@ export function CartPage() {
     return () => { stop = true; };
   }, [clear]);
 
-  const products = shop?.products ?? [];
+  const products = (shop?.products ?? []).filter((p) => !p.soon);
   const rows = lines
     .map((l) => ({ line: l, product: products.find((p) => p.id === l.productId) }))
     .filter((r) => r.product);

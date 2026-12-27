@@ -30,7 +30,8 @@ export function shopOpen(): boolean {
 
 /**
  * Starter items shown until the super admin saves or removes any item (then the saved list is used).
- * Prices are starting prices (in GH₵, the default payment currency) for the super admin to check and change under Super admin → Shop.
+ * Prices are only suggestions (in GH₵, the default payment currency). Until the super admin saves an item, or accepts them
+ * all, visitors see it without a price and cannot order it.
  */
 const STARTER: Array<[string, string, string, number, string, string]> = [
   // [id, name, category, price, photo, description]
@@ -58,7 +59,7 @@ const STARTER: Array<[string, string, string, number, string, string]> = [
 ];
 const STARTER_PRODUCTS: ShopProductRecord[] = STARTER.map(([id, name, category, price, photo, description]) => ({
   id: `sp_start_${id}`, name, category, price, description, brand: name.startsWith("MikroTik") ? "MikroTik" : undefined,
-  photoUrl: photo ? `/routers/${photo}.webp` : undefined, stock: null, show: true, createdAt: "2026-12-22T00:00:00.000Z",
+  photoUrl: photo ? `/routers/${photo}.webp` : undefined, stock: null, starter: true, show: true, createdAt: "2026-12-22T00:00:00.000Z",
 }));
 
 const products = () => platformSettings().shopProducts ?? STARTER_PRODUCTS;
@@ -75,8 +76,8 @@ export function publicShop() {
   const list = products()
     .filter((p) => p.show)
     .map((p) => ({
-      id: p.id, name: p.name, category: p.category, brand: p.brand, price: p.price, oldPrice: p.oldPrice,
-      description: p.description, photoUrl: photoOf(p), inStock: p.stock === null || p.stock > 0,
+      id: p.id, name: p.name, category: p.category, brand: p.brand, price: p.starter ? 0 : p.price, oldPrice: p.oldPrice,
+      description: p.description, photoUrl: photoOf(p), inStock: !p.starter && (p.stock === null || p.stock > 0), soon: p.starter,
     }));
   return {
     open: true,
@@ -137,6 +138,8 @@ export function saveProduct(input: Record<string, unknown>): { product: ShopProd
     brand: text(input.brand, 40) || undefined,
     description: text(input.description, 2000),
     photoUrl, stock,
+    // Hiding or showing a suggestion does not accept its price; saving the form does.
+    starter: (input.keepStarter === true && existing?.starter) || undefined,
     show: input.show === undefined ? existing?.show ?? true : !!input.show,
     createdAt: existing?.createdAt ?? now,
     updatedAt: existing ? now : undefined,
@@ -144,6 +147,14 @@ export function saveProduct(input: Record<string, unknown>): { product: ShopProd
   if (!existing && list.length >= MAX_PRODUCTS) return { error: "The shop is full." };
   setPlatformSettings({ shopProducts: existing ? list.map((p) => (p.id === product.id ? product : p)) : [...list, product] });
   return { product };
+}
+
+/** Super admin: the suggested prices are right, sell them all. */
+export function acceptStarterPrices(): number {
+  const list = products();
+  const n = list.filter((p) => p.starter).length;
+  if (n) setPlatformSettings({ shopProducts: list.map((p) => (p.starter ? { ...p, starter: undefined, updatedAt: new Date().toISOString() } : p)) });
+  return n;
 }
 
 export function removeProduct(id: string) {
@@ -172,7 +183,7 @@ export function placeOrder(input: Record<string, unknown>): { order: ShopOrderRe
   const items: ShopOrderRecord["items"] = [];
   for (const raw of rawItems) {
     const row = (raw ?? {}) as { productId?: unknown; qty?: unknown };
-    const product = list.find((p) => p.id === row.productId && p.show);
+    const product = list.find((p) => p.id === row.productId && p.show && !p.starter);
     if (!product) return { error: "Something in your cart is no longer sold. Remove it and try again." };
     const qty = Math.round(Number(row.qty));
     if (!(qty >= 1 && qty <= MAX_QTY)) return { error: `Choose 1 to ${MAX_QTY} of ${product.name}.` };

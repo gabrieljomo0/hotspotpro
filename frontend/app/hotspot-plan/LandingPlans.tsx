@@ -10,8 +10,8 @@ import { ArrowRight, Calculator } from "lucide-react";
 import { SetupCover } from "./SetupMedia";
 import { platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
-type Setup = { id: string; name: string; description: string; tier?: string; placeTypeId?: string; users?: number; photos?: string[]; chooseAps?: boolean; from?: number };
-type Plan = { open: boolean; packages?: Setup[]; types?: { id: string; name: string }[] };
+type Setup = { id: string; name: string; description: string; tier?: string; placeTypeId?: string; users?: number; photos?: string[]; chooseAps?: boolean; from?: number; notPriced?: string[] };
+type Plan = { open: boolean; examplePrices?: boolean; packages?: Setup[]; types?: { id: string; name: string }[] };
 
 const cedis = (n: number) => platformMoney(n, 0);
 
@@ -35,7 +35,7 @@ export function LandingPlans() {
           <div>
             <p className="font-bold uppercase tracking-widest text-muted">Hotspot plans</p>
             <h2 className="mt-2 text-3xl font-black tracking-tight md:text-4xl">Ready-made hotspot setups</h2>
-            <p className="mt-2 max-w-2xl text-muted">See what each setup includes and what it costs, then print your invoice. Or design your own.</p>
+            <p className="mt-2 max-w-2xl text-muted">See what each setup includes, get an estimate and print it. Or design your own.</p>
           </div>
           <Link href="/hotspot-plan?design=1" className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover" data-testid="landing-plans-design">
             <Calculator size={16} /> Design my own
@@ -56,7 +56,7 @@ export function LandingPlans() {
                     <span className="mt-2 block font-bold">{s.name}</span>
                     {s.users && <span className="block text-sm text-muted">About {s.users.toLocaleString(undefined)} users</span>}
                     <span className="mt-auto flex items-center justify-between pt-3">
-                      {typeof s.from === "number" && <span className="text-lg font-black">{s.chooseAps ? "From " : ""}{cedis(s.from)}</span>}
+                      {typeof s.from === "number" && !plan.examplePrices && !s.notPriced?.length && <span className="text-lg font-black">{s.chooseAps ? "From " : ""}{cedis(s.from)}</span>}
                       <ArrowRight size={18} />
                     </span>
                   </span>

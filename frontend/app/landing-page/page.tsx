@@ -52,7 +52,7 @@ const PHOTOS = {
 
 // What a campus gets from one hotspot (short points, no figures).
 const CAMPUS_POINTS = [
-  { title: "Lecture halls, library and hostels", text: "One network across the whole campus." },
+  { title: "Lecture halls, library and hostels", text: "Every router and access point in one dashboard." },
   { title: "Vouchers paid online", text: "Students buy with Mobile Money or card and connect in seconds, day or night." },
   { title: "Fair speed for everyone", text: "Each package has its own speed and data, so no one hogs the line." },
 ];
@@ -361,23 +361,15 @@ export default function LandingPage() {
           <div className="grid grid-cols-3 grid-rows-2 gap-3">
             <div className="relative col-span-2 row-span-2">
               <Photo id={PHOTOS.campus[0].id} alt={PHOTOS.campus[0].alt} className="h-full min-h-[320px] w-full rounded-3xl object-cover" />
-              <div className="absolute left-4 top-4 flex items-center gap-2 rounded-full bg-surface/95 px-3 py-1.5 text-xs font-bold shadow">
-                <span className="h-2 w-2 rounded-full bg-[#16a34a]" /> Campus WiFi · connected
-              </div>
-              <div className="absolute bottom-4 right-4 rounded-2xl bg-surface/95 px-4 py-2.5 shadow">
-                <p className="text-xs text-muted">Downloading</p>
-                <p className="text-sm font-bold">Lecture notes.pdf</p>
-                <span className="mt-1.5 block h-1.5 w-32 overflow-hidden rounded-full bg-soft sm:w-40"><span className="block h-full w-2/3 rounded-full bg-primary" /></span>
-              </div>
             </div>
             <Photo id={PHOTOS.campus[1].id} alt={PHOTOS.campus[1].alt} className="aspect-square h-full w-full rounded-3xl object-cover" />
             <Photo id={PHOTOS.campus[2].id} alt={PHOTOS.campus[2].alt} className="aspect-square h-full w-full rounded-3xl object-cover" />
           </div>
           <div className="text-center lg:text-left">
             <p className="inline-block rounded-full bg-tint px-4 py-1.5 text-sm font-bold">Universities and colleges</p>
-            <h2 className="mt-4 text-3xl font-black tracking-tight md:text-4xl">A whole campus, learning online</h2>
+            <h2 className="mt-4 text-3xl font-black tracking-tight md:text-4xl">Bring a whole campus online</h2>
             <p className="mt-3 text-lg text-muted">
-              Students research, join online classes and stay in touch on one hotspot run with HotspotPro.
+              Run one hotspot for research, online classes and staying in touch, and manage it from your phone.
             </p>
             <ul className="mt-6 space-y-3 text-left">
               {CAMPUS_POINTS.map((p) => (

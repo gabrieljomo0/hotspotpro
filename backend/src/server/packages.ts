@@ -19,6 +19,12 @@ export type Pkg = {
   download?: string; upload?: string;
   /** Clear vouchers on this package once their days/data or the prune period are used up. */
   pruneEnabled?: boolean; pruneAfterDays?: number;
+  /** Off: not offered on the customers' login page (for PPPoE customers only). */
+  hotspotEnabled?: boolean;
+  /** Listed first on the login page, with a "Popular" badge. */
+  featured?: boolean; displayOrder?: number;
+  /** Names it had before a rename: a voucher saved under the old name still finds it. */
+  formerNames?: string[];
 };
 
 /**
@@ -166,8 +172,14 @@ export function findPackageByName(name: string) {
   const live = list<Pkg>("packages").find((p) => p.name === name);
   if (live) return live;
   const kept = list<DeletedPackage>("deletedPackages").find((d) => d?.keepCustomers && d.pkg?.name === name);
-  return kept?.pkg ?? null;
+  return kept?.pkg ?? list<Pkg>("packages").find((p) => p?.formerNames?.includes(name)) ?? null;
 }
+
+/** "Disabled" on the Packages page: nobody can buy it, and its vouchers do not work until it is enabled again. */
+export const packageIsOff = (pkg: Pkg | null | undefined) => pkg?.status === "Disabled";
+export const PACKAGE_OFF_MESSAGE = "This package is switched off for now. Please ask the WiFi owner.";
+/** What the customers' login page may sell on this router. */
+export const soldOnLoginPage = (pkg: Pkg, routerIp: string | null) => pkg.hotspotEnabled !== false && priceOf(pkg) > 0 && routerAllowsPackage(pkg, routerIp);
 
 type RouterIdRow = {
   ip?: string;
@@ -227,8 +239,14 @@ export function routerIpListAllows(allowed: string[] | null | undefined, liveIp:
   return false;
 }
 
+/** May new vouchers of this package be sold on this router? */
 export function routerAllowsPackage(pkg: Pkg, routerIp: string | null) {
   if (pkg.status && pkg.status !== "Active") return false;
+  return packageCoversRouter(pkg, routerIp);
+}
+
+/** Is this router one the package is for? (Hidden packages too: their vouchers still work.) */
+function packageCoversRouter(pkg: Pkg, routerIp: string | null) {
   if (!routerIp || pkg.applyToAllSites || !pkg.routerIps || pkg.routerIps.length === 0) return true;
   return routerIpListAllows(pkg.routerIps, routerIp);
 }
@@ -250,7 +268,7 @@ export function voucherAllowedOnRouter(
     }
   }
   const pkg = findPackageByName(packageName);
-  if (pkg && !routerAllowsPackage(pkg, routerIp)) return false;
+  if (pkg && !packageCoversRouter(pkg, routerIp)) return false;
   return true;
 }
 

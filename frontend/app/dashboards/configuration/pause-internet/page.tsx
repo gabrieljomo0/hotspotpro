@@ -11,10 +11,12 @@ import { useState } from "react";
 import { Router as RouterIcon } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { isLoginDevice } from "@/components/dashboard/routers/deviceBrands";
 import { PauseInternetPanel, pausedList } from "@/components/dashboard/routers/PauseInternetPanel";
 
 export default function PauseInternetPage() {
-  const { routers } = useDashboard();
+  // Only a MikroTik can be told to pause; other brands run their login by themselves.
+  const routers = useDashboard().routers.filter((r) => !isLoginDevice(r));
   const [selectedIp, setSelectedIp] = useState<string | null>(null);
   const router = routers.find((r) => r.ip === (selectedIp ?? routers[0]?.ip)) ?? null;
 
@@ -29,7 +31,7 @@ export default function PauseInternetPage() {
 
       <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
         <div className="overflow-hidden rounded-2xl border border-line bg-surface">
-          {routers.length === 0 && <p className="p-5 text-sm text-faint">No routers yet.</p>}
+          {routers.length === 0 && <p className="p-5 text-sm text-faint">No MikroTik router yet. Only a MikroTik can be paused from here.</p>}
           {routers.map((r) => {
             const active = r.ip === router?.ip;
             const p = pausedList(r);

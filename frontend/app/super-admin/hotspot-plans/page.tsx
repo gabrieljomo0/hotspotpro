@@ -92,7 +92,7 @@ export default function HotspotPlansPage() {
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input className={`${inputClass} pl-9`} placeholder="Search number, name, phone or area" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
-        <button type="button" className={quietButton} disabled={shown.length === 0} onClick={download}><Download size={14} /> Download ({shown.length})</button>
+        <button type="button" className={`${quietButton} inline-flex items-center gap-1.5`} disabled={shown.length === 0} onClick={download}><Download size={14} /> Download ({shown.length})</button>
       </div>
       {message && <p className={`mb-3 text-sm ${message.ok ? "text-ink" : "text-red-600"}`}>{message.text}</p>}
       {!data ? (

@@ -156,7 +156,7 @@ export default function ClearAccountsPage() {
       )}
 
       <Card>
-        <Table head={["Choose", "Business", "Owner", "Holds", "Sales", "Last used"]} empty={rows.length ? undefined : "No accounts here."}>
+        <Table head={["Choose", "Business", "Owner", "Holds", "Online sales", "Last used"]} empty={rows.length ? undefined : "No accounts here."}>
           {rows.map((t) => (
             <tr key={t.id} data-testid="clear-row" className="align-top">
               <Td>

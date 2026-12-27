@@ -452,6 +452,8 @@ export type EstimateRecord = {
   summary?: { aps: number; switches: number; cableMeters: number; links: number };
   lines: Array<{ item: string; qty: number; unit: string; price: number; total: number }>;
   total: number;
+  /** What the setup also needs but has no price yet, so it is not in the total. */
+  notPriced?: string[];
 };
 
 /** A ready-made hotspot setup on the Hotspot Plan page (Super admin → Hotspot plans), e.g.
@@ -538,6 +540,8 @@ export type ShopProductRecord = {
   photoUrl?: string;
   /** How many are left; null = not counted. */
   stock: number | null;
+  /** One of the first suggestions, with a price the super admin has not checked yet: shown without a price, and not sold. */
+  starter?: boolean;
   show: boolean; createdAt: string; updatedAt?: string;
 };
 /** An order someone placed in the public Shop. Paid on delivery or by arrangement: no money moves here. */

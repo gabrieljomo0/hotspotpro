@@ -30,7 +30,7 @@ export function PackageStorefront({ form, update, step }: { form: PackageInput; 
             <br />
             <b>Featured:</b> listed first with a &quot;Popular&quot; badge.
             <br />
-            <b>Order:</b> tie-breaker when packages cost the same; the cheapest usually shows first.
+            <b>Order:</b> a lower number shows first. With the same number, the cheapest shows first.
           </>
         }
       />

@@ -84,6 +84,12 @@ function current(): SiteSettings {
   return settings.site ?? {};
 }
 
+/** True until the super admin has put in prices of their own for the Hotspot Plan. */
+export function examplePlanPrices(): boolean {
+  const saved = platformSettings().site?.planPrices;
+  return !saved || (Object.keys(DEFAULT_PLAN_PRICES) as (keyof PlanPrices)[]).every((k) => (saved[k] ?? DEFAULT_PLAN_PRICES[k]) === DEFAULT_PLAN_PRICES[k]);
+}
+
 export function siteView() {
   const site = current();
   const charging = platformSettings().charging;
@@ -98,7 +104,9 @@ export function siteView() {
     teams: teamsOf(site),
     support: site.support ?? {},
     topics: site.subscribeTopics ?? DEFAULT_TOPICS,
-    faq: site.faq ?? DEFAULT_FAQ,
+    examplePrices: examplePlanPrices(),
+    // The first answers point at pages: an answer about a page that is switched off is left out.
+    faq: site.faq ?? DEFAULT_FAQ.filter((f) => f.id !== "fq_setup" || (site.nav?.installers ?? !OFF_BY_DEFAULT.has("installers"))),
     pricing: {
       freeMonths: site.pricing?.freeMonths ?? DEFAULT_PRICING.freeMonths,
       // The ways to pay that are switched on (Super admin → Receive payments). Null = not shown to anybody.

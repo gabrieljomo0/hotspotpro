@@ -10,7 +10,7 @@ import { randomSecret } from "@/components/dashboard/virtualgateway/virtualGatew
 
 export default function CreateVirtualGatewayPage() {
   const navigate = useRouter();
-  const { cloudGateways, businessLocations, addRouter, showToast } = useDashboard();
+  const { cloudGateways, routers, businessLocations, addRouter, showToast } = useDashboard();
   const token = useRef(`cg${randomSecret(22)}`);
   const [name, setName] = useState("");
   // Sites load after the page opens: until one is picked, use the first site (or a new one if there are none).
@@ -23,7 +23,8 @@ export default function CreateVirtualGatewayPage() {
     event.preventDefault();
     const clean = name.trim();
     if (!clean) return setError("Give the virtual gateway a name, for example the place it serves.");
-    if (cloudGateways.some((r) => r.name.trim().toLowerCase() === clean.toLowerCase())) return setError("You already have a virtual gateway with this name. Pick another.");
+    // The name tells the login server where a customer is, so nothing else may have it.
+    if ([...cloudGateways, ...routers].some((r) => r.name.trim().toLowerCase() === clean.toLowerCase())) return setError("You already have a router or virtual gateway with this name. Pick another.");
     if (siteChoice === "__new__" && !newSiteName.trim()) return setError("Enter a name for the new site.");
     const added = addRouter({
       name: clean,

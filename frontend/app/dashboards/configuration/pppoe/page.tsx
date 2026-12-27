@@ -10,6 +10,7 @@ import { useState } from "react";
 import { Check, Package as PackageIcon, RadioTower, Router as RouterIcon } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { isLoginDevice } from "@/components/dashboard/routers/deviceBrands";
 import { PppoeTabs } from "@/components/dashboard/pppoe/PppoeParts";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 
@@ -40,7 +41,8 @@ function Switch({ on, onClick, label }: { on: boolean; onClick: () => void; labe
 }
 
 export default function PppoeConfigurationPage() {
-  const { routers, packages, updateRouterDetails } = useDashboard();
+  const { routers: allRouters, packages, updateRouterDetails } = useDashboard();
+  const routers = allRouters.filter((r) => !isLoginDevice(r)); // PPPoE runs on a MikroTik
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
   const pppoeRouters = routers.filter((router) => router.pppoeEnabled);
@@ -91,7 +93,7 @@ export default function PppoeConfigurationPage() {
 
         {routers.length === 0 ? (
           <p className="px-5 py-8 text-sm text-muted">
-            No routers yet.{" "}
+            No MikroTik router yet.{" "}
             <Link href="/dashboards/configuration/routers/create" className="font-semibold text-ink">
               Add a router
             </Link>{" "}
@@ -111,7 +113,7 @@ export default function PppoeConfigurationPage() {
               <tbody>
                 {routers.map((router) => {
                   const draft = networkOf(router.ip, router.pppoeNetwork);
-                  const dirty = draft !== router.pppoeNetwork;
+                  const dirty = draft !== (router.pppoeNetwork ?? "");
                   const valid = validNetwork(draft);
                   return (
                     <tr key={router.ip} className="border-t border-line-soft">
@@ -119,7 +121,7 @@ export default function PppoeConfigurationPage() {
                         <Link href={`/dashboards/configuration/routers/${router.ip}`} className="font-semibold text-ink hover:text-ink">
                           {router.name}
                         </Link>
-                        <p className="font-mono text-xs text-faint">{router.ip}</p>
+                        <p className="font-mono text-xs text-faint">{/^\d/.test(router.ip) ? router.ip : ""}</p>
                       </td>
                       <td className="px-5 py-3">
                         <span

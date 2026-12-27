@@ -24,7 +24,7 @@ import {
   addUsage, allSessions, getSession, nasKeyOf, noteNas, saveSession, secretFor, sessionsFor,
 } from "./store";
 import {
-  type Pkg, type Vch, deviceRule, normalizeMac, rosRate, findPackageByName, findVoucher, list, packageSeconds, voucherBytes, voucherSeconds, HOLD_MESSAGE, updateVoucher, voucherLimitBy, voucherUsesCalendar,
+  type Pkg, type Vch, deviceRule, normalizeMac, rosRate, findPackageByName, findVoucher, list, packageSeconds, voucherBytes, voucherSeconds, HOLD_MESSAGE, updateVoucher, voucherLimitBy, voucherUsesCalendar, packageIsOff, PACKAGE_OFF_MESSAGE,
   businessPhone,
 } from "./packages";
 import { forEachTenant, getState, getTenant, listTenants, setState, tenantsForVoucher, withTenant } from "./store";
@@ -262,6 +262,7 @@ export function decide(
   const pkg: Pkg | null = findPackageByName(voucher.packageName);
   // Package deleted on the site (customers not kept): the voucher no longer works.
   if (!pkg) return { ok: false, reason: "This voucher is no longer valid: its package was removed." };
+  if (packageIsOff(pkg)) return { ok: false, reason: PACKAGE_OFF_MESSAGE };
   const total = voucherSeconds(voucher, pkg);
   const expires = calendar ? voucher.expiresAtMs ?? now + total * 1000 : now + (limitBy === "data" ? 30 * 86400 : total) * 1000;
   // "While online": each sign-in gets what is left, not the whole time again.
