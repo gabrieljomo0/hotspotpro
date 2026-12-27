@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1", ...LAN],
   // Do not announce the framework.
   poweredByHeader: false,
+  // An opened device page (proxy.ts) needs its addresses exactly as the device wrote them.
+  skipTrailingSlashRedirect: true,
   // Security headers on every page. The CSP stops other sites framing the app and blocks plugins and
   // foreign <base> tags; scripts and styles stay as Next.js needs them.
   async headers() {

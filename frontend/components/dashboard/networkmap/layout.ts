@@ -23,6 +23,7 @@ export type NetworkMapData = {
   /** Make and model of the router. */ model?: string; mode?: string; lines?: MapLine[]; /** The router's address towards the customers. */ lanIp?: string;
   ports: MapPort[]; devices: MapDevice[]; shared: MapShared[]; unplaced: MapPerson[]; online: number; waiting: number;
   events: { at: string; name: string; kind: DeviceKind; port: string; off: boolean }[];
+  /** Its devices' own settings pages can be opened from here. */ pages?: boolean;
   reportAt: string | null; routerOnline: boolean; /** A gateway that does not report by itself: known only from its sign-ins. */ byLogins: boolean; canAllow: boolean; edit: boolean; collecting: boolean; deviceScript: string | null;
 };
 

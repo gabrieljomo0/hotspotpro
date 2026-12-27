@@ -80,6 +80,7 @@ type entry struct {
 	opening sync.Mutex // one opens, the others wait for it
 	tun     *tunnel
 	conns   int
+	pages   int // connections to devices behind it (device.go)
 	lastUse time.Time
 	gone    bool // removed or changed: its tunnel is not used again
 }
@@ -138,7 +139,13 @@ func (r *relay) control() http.Handler {
 		r.sync(body.Routes)
 		r.writeStatus(w, http.StatusOK)
 	})
-	return mux
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Method == http.MethodConnect {
+			r.device(w, req)
+			return
+		}
+		mux.ServeHTTP(w, req)
+	})
 }
 
 func (r *relay) writeStatus(w http.ResponseWriter, code int) {
@@ -347,7 +354,7 @@ func (r *relay) makeRoom() {
 			continue
 		}
 		open++
-		if e.conns == 0 && (oldest == nil || e.lastUse.Before(oldest.lastUse)) {
+		if e.conns+e.pages == 0 && (oldest == nil || e.lastUse.Before(oldest.lastUse)) {
 			oldest = e
 		}
 	}
@@ -366,7 +373,7 @@ func (r *relay) closeIdle() {
 	var closing []*tunnel
 	r.mu.Lock()
 	for _, e := range r.byPort {
-		if e.tun != nil && e.conns == 0 && time.Since(e.lastUse) > idleClose {
+		if e.tun != nil && e.conns+e.pages == 0 && time.Since(e.lastUse) > idleClose {
 			closing = append(closing, e.tun)
 			e.tun = nil
 		}
@@ -397,7 +404,7 @@ func open(address, priv string, p peer) (*tunnel, error) {
 		fmt.Fprintf(&ipc, "preshared_key=%s\n", p.psk)
 	}
 	fmt.Fprintf(&ipc, "endpoint=%s\npersistent_keepalive_interval=%d\n", endpoint, p.keepalive)
-	// This tunnel only ever goes to the router itself.
+	// To the router itself, and to the devices behind it.
 	for _, a := range p.allowed {
 		fmt.Fprintf(&ipc, "allowed_ip=%s\n", a)
 	}

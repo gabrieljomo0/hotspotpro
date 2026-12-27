@@ -2,6 +2,8 @@ import { routerLocked, ROUTER_UNPAID } from "@/server/accessGate";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { featuresFor } from "@/server/features";
+import { isLoginGateway } from "@/server/cloudGateway";
+import { doorReady } from "@/server/deviceDoor";
 import { deviceKey, mapFeatureOn, mapOf, mappable, routerList, setPlace } from "@/server/networkMap";
 import { deviceScript } from "@/server/networkMapScripts";
 import { publicOrigin } from "@/server/provision";
@@ -41,7 +43,7 @@ export async function GET(request: Request) {
   if (o instanceof Response) return o;
   const token = o.router.provisioningToken;
   return NextResponse.json(
-    { ...mapOf(o.router), edit: o.edit, collecting: mapFeatureOn(), deviceScript: o.edit && token ? deviceScript(publicOrigin(request), deviceKey(token)) : null },
+    { ...mapOf(o.router), edit: o.edit, pages: o.edit && doorReady() && !isLoginGateway(o.router), collecting: mapFeatureOn(), deviceScript: o.edit && token ? deviceScript(publicOrigin(request), deviceKey(token)) : null },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

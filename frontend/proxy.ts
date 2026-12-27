@@ -9,6 +9,10 @@ import type { NextRequest } from "next/server";
 // Anyone else is sent to /login (remembering where they were headed).
 const BACKEND = (process.env.HOTSPOTPRO_BACKEND_URL || "http://127.0.0.1:4000").replace(/\/+$/, "");
 
+/** An opened device (backend/src/server/deviceDoor.ts) has an address of its own: https://<id>.devices.<our domain>. */
+const DEVICE_HOST = /^([a-z0-9]{1,40})\.devices\.[a-z0-9.-]+$/;
+const deviceId = (host: string | null | undefined) => (host ?? "").toLowerCase().replace(/:\d+$/, "").match(DEVICE_HOST)?.[1];
+
 type Me = { authenticated?: boolean; role?: "admin" | "agent"; id?: string; super?: boolean; suspended?: boolean };
 
 type Check = { me: Me | null; reason: "no-cookie" | "backend-down" | "rejected" | "idle" | null };
@@ -34,6 +38,10 @@ async function whoAmI(request: NextRequest): Promise<Check> {
  * rate limits count real people; anything a visitor sends in those headers is thrown away first.
  */
 function signApiRequest(request: NextRequest) {
+  // A device's own page is somebody else's software on an address next to ours: it may not act as the person signed in here.
+  const origin = request.headers.get("origin");
+  if (origin && origin !== "null" && deviceId(URL.canParse(origin) ? new URL(origin).hostname : "")) return NextResponse.json({ message: "Not allowed from here." }, { status: 403 });
+  if (origin === "null" && request.method !== "GET" && request.headers.get("cookie")?.includes("hotspotpro_session")) return NextResponse.json({ message: "Not allowed from here." }, { status: 403 });
   const headers = new Headers(request.headers);
   headers.delete("x-hp-proxy");
   headers.delete("x-hp-client-ip");
@@ -47,6 +55,11 @@ function signApiRequest(request: NextRequest) {
 }
 
 export async function proxy(request: NextRequest) {
+  const device = deviceId(request.headers.get("host"));
+  if (device) {
+    const at = request.url.indexOf("/", request.url.indexOf("//") + 2);
+    return NextResponse.rewrite(new URL(`${BACKEND}/door/${device}${at < 0 ? "/" : request.url.slice(at)}`));
+  }
   if (request.nextUrl.pathname.startsWith("/api/") || request.nextUrl.pathname.startsWith("/webhooks/")) return signApiRequest(request);
   const { me, reason } = await whoAmI(request);
   const path = request.nextUrl.pathname;
@@ -97,5 +110,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboards/:path*", "/agent-portal/:path*", "/super-admin/:path*", "/api/:path*", "/webhooks/:path*"],
+  matcher: ["/dashboards/:path*", "/agent-portal/:path*", "/super-admin/:path*", "/api/:path*", "/webhooks/:path*", { source: "/:path*", has: [{ type: "host", value: "[a-z0-9]+\\.devices\\..+" }] }],
 };

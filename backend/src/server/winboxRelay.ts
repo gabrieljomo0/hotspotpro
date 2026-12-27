@@ -11,6 +11,9 @@ import { getState, listTenants, setState, winboxPortOf, withTenant } from "./sto
 const CONTROL = (process.env.HOTSPOTPRO_WINBOX_RELAY_URL || "http://127.0.0.1:4091").replace(/\/+$/, "");
 const CHECK_MS = Number(process.env.HOTSPOTPRO_WINBOX_RECHECK_MS || 60_000) || 60_000;
 
+/** Where the relay takes orders (this server only). Also the way to devices behind a router: deviceDoor.ts. */
+export const relayControl = () => CONTROL;
+
 export function winboxRelayEnabled() {
   const flag = (process.env.HOTSPOTPRO_WINBOX_RELAY || "on").trim().toLowerCase();
   return flag !== "0" && flag !== "off" && flag !== "false" && flag !== "no";

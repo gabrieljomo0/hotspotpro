@@ -3,6 +3,7 @@ import http from "node:http";
 import path from "node:path";
 import os from "node:os";
 import { handleHttp } from "./http/adapter";
+import { handleDoor } from "@/server/deviceDoor";
 import { adoptDatabase, currentDatabase, DATA_DIR, flush, startSplitSaving } from "@/server/store";
 import { backupDatabase, supabaseEnabled } from "@/server/supabaseRemote";
 import { loadWhenReady } from "@/server/splitStore";
@@ -31,6 +32,7 @@ backupData();
 setInterval(backupData, 6 * 3600 * 1000).unref();
 
 const server = http.createServer((req, res) => {
+  if ((req.url ?? "").startsWith("/door/") && handleDoor(req, res)) return;
   const started = Date.now();
   handleHttp(req, res)
     .then((status) => {

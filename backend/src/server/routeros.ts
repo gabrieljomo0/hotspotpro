@@ -418,6 +418,8 @@ export function remoteWinboxLines(enabled: boolean, origin: string, token: strin
       `:do { /ip firewall filter remove [find where comment="HotspotPro remote WinBox"] } on-error={ }`,
       `:do { /ip firewall filter remove [find where comment="HotspotPro remote WebFig"] } on-error={ }`,
       `:do { /ip firewall filter remove [find where comment="HotspotPro remote API"] } on-error={ }`,
+      `:do { /ip firewall nat remove [find where comment="HotspotPro device page"] } on-error={ }`,
+      `:do { /ip hotspot walled-garden ip remove [find where comment="HotspotPro device page"] } on-error={ }`,
       `:do { /ip service set api available-from=192.168.88.0/24 disabled=no } on-error={ }`,
       `:do { /ip service set www available-from=192.168.88.0/24 disabled=no } on-error={ }`,
       `:do { :if ([/ip cloud get back-to-home-vpn] = "enabled") do={ :execute script={/ip cloud set back-to-home-vpn=revoked-and-disabled} } } on-error={ }`,

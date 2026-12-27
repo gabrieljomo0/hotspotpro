@@ -4,6 +4,7 @@ package main
 // When any of this fails the new version is not published.
 
 import (
+	"bufio"
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/base64"
@@ -11,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"net/netip"
 	"testing"
 	"time"
@@ -31,7 +33,7 @@ func key(t *testing.T) (priv, pub []byte) {
 func fakeRouter(t *testing.T, name string) string {
 	priv, pub := key(t)
 	cpriv, cpub := key(t)
-	tun, tnet, err := netstack.CreateNetTUN([]netip.Addr{netip.MustParseAddr("192.168.216.1")}, nil, 1420)
+	tun, tnet, err := netstack.CreateNetTUN([]netip.Addr{netip.MustParseAddr("192.168.216.1"), netip.MustParseAddr("10.5.50.7")}, nil, 1420)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,6 +65,25 @@ func fakeRouter(t *testing.T, name string) string {
 				buf := make([]byte, 5)
 				_, _ = io.ReadFull(c, buf)
 				_, _ = c.Write([]byte(name + ":" + string(buf)))
+				c.Close()
+			}()
+		}
+	}()
+	// An access point behind it, with a web page on port 80.
+	page, err := tnet.ListenTCPAddrPort(netip.MustParseAddrPort("10.5.50.7:80"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		for {
+			c, err := page.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				buf := make([]byte, 5)
+				_, _ = io.ReadFull(c, buf)
+				_, _ = c.Write([]byte("page of " + name + ":" + string(buf)))
 				c.Close()
 			}()
 		}
@@ -136,5 +157,58 @@ func TestEveryRouterHasItsOwnPort(t *testing.T) {
 	}
 	if r.allow(1, "x") || !r.allow(1, "y") {
 		t.Fatal("too many tries from one address must stop, others go on")
+	}
+}
+
+// connect asks the relay for a device's page, the way the server does.
+func connect(t *testing.T, control, route, target string) (status, failed, body string) {
+	c, err := net.Dial("tcp", control)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	_ = c.SetDeadline(time.Now().Add(20 * time.Second))
+	fmt.Fprintf(c, "CONNECT %s HTTP/1.1\r\nHost: %s\r\nX-Route: %s\r\n\r\n", target, target, route)
+	br := bufio.NewReader(c)
+	res, err := http.ReadResponse(br, &http.Request{Method: http.MethodConnect})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusOK {
+		return res.Status, res.Header.Get("X-Failed"), ""
+	}
+	_, _ = c.Write([]byte("hello"))
+	out, _ := io.ReadAll(br)
+	return res.Status, "", string(out)
+}
+
+func TestPageOfADeviceBehindTheRouter(t *testing.T) {
+	dialWait, pageWait = 2*time.Second, 2*time.Second
+	r := newRelay()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _ = http.Serve(ln, r.control()) }()
+	r.sync([]route{{Port: 20001, Token: "a", Config: fakeRouter(t, "one")}, {Port: 20002, Token: "b", Config: fakeRouter(t, "two")}})
+	at := ln.Addr().String()
+	for i := 0; i < 2; i++ { // the tunnel is opened for it, then used again
+		if _, failed, got := connect(t, at, "20001", "10.5.50.7:80"); got != "page of one:hello" {
+			t.Fatalf("page %d: %q %q", i, failed, got)
+		}
+	}
+	if _, _, got := connect(t, at, "20002", "10.5.50.7:80"); got != "page of two:hello" {
+		t.Fatalf("the same address behind another router: %q", got)
+	}
+	if _, failed, _ := connect(t, at, "20001", "10.5.50.7:443"); failed != "device" {
+		t.Fatalf("a device that does not answer: %q", failed)
+	}
+	if _, failed, _ := connect(t, at, "20009", "10.5.50.7:80"); failed != "router" {
+		t.Fatalf("a router without remote access: %q", failed)
+	}
+	for _, target := range []string{"8.8.8.8:80", "127.0.0.1:80", "10.5.50.7:22", "example.com:80"} {
+		if _, failed, _ := connect(t, at, "20001", target); failed != "request" {
+			t.Fatalf("%s must be refused: %q", target, failed)
+		}
 	}
 }

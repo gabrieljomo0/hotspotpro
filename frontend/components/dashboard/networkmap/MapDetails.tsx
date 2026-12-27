@@ -14,6 +14,7 @@ import { useMe } from "@/components/dashboard/shared/useMe";
 import { DistanceMap } from "@/components/dashboard/signal/DistanceMap";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { HealthTag } from "@/components/dashboard/routers/StatusLight";
+import { DevicePageButton } from "./DevicePageButton";
 import { factsOf } from "./facts";
 import { FactRows } from "./HoverCard";
 import { type DeviceKind, KIND_LABEL, type MapDevice, type MapPerson, type NetworkMapData, everyone, onPort, placeOf, realLines, spareLine } from "./layout";
@@ -159,7 +160,8 @@ function DeviceSettings({ device: d, map, save, busy }: { device: MapDevice; map
 }
 
 export function MapDetails({ ip, name, map, picked, onClose, save, busy, sought, still }: { /** The client that was searched for. */ sought?: string | null; /** Opened by a search: do not move the page. */ still?: boolean; ip: string; name: string; map: NetworkMapData; picked: string; onClose: () => void; save: (mac: string, change: Change) => void; busy: boolean }) {
-  const extras = canUse(useMe(), "found-aps"); // photos and tips
+  const me = useMe();
+  const extras = canUse(me, "found-aps"); // photos and tips
   const box = useRef<HTMLElement>(null);
   const [client, setClient] = useState<string | null>(sought ?? null);
   // Bring it into view when something is tapped (on a phone it opens below the screen).
@@ -204,7 +206,7 @@ export function MapDetails({ ip, name, map, picked, onClose, save, busy, sought,
           {device && device.state !== "on" && <p className="mt-1 text-sm font-semibold text-ink" data-testid="map-note">{device.note}</p>}
           {device && map.edit && extras && <div className="mt-2"><DevicePhotoButtons key={device.mac} mac={device.mac} /></div>}
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {device && device.state !== "on" && map.edit && (
             <button type="button" data-testid="map-hide" disabled={busy} onClick={() => save(device.mac, { hidden: true })} className="h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-soft" title="It shows again by itself if it is plugged back in">
               Removed? Hide it
@@ -215,6 +217,7 @@ export function MapDetails({ ip, name, map, picked, onClose, save, busy, sought,
               Not mine
             </button>
           )}
+          {device && map.edit && map.pages && canUse(me, "device-page") && <DevicePageButton key={device.mac} routerIp={ip} mac={device.mac} />}
           {device?.addedId && <Link href={`/dashboards/configuration/access-points/${device.addedId}/edit`} className="inline-flex h-9 items-center rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-soft">Open</Link>}
           <button type="button" aria-label="Close" onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-soft"><X size={17} /></button>
         </div>

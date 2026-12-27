@@ -7,7 +7,7 @@ import type { Me } from "./useMe";
 /** One thing to try yourself on the live site before releasing. */
 export type TestStep = { id: string; text: string; href?: string };
 
-export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps" | "ip-binding" | "rewards" | "voucher-move" | "running-out";
+export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps" | "ip-binding" | "rewards" | "voucher-move" | "running-out" | "device-page";
 
 export type Feature = {
   key: FeatureKey;
@@ -251,6 +251,24 @@ export const FEATURES: Feature[] = [
     checkedOnTestCopy: [
       "Nobody is told twice about the same end, and nothing is added before it is paid",
       "Two payment requests not approved: auto renew goes off by itself",
+    ],
+  },
+  {
+    key: "device-page",
+    name: "Open device page",
+    about: "On the network map, tap an access point, switch or gateway behind a MikroTik and open its own settings page from anywhere, any make, without its maker's cloud. It goes through the router's secure connection and closes by itself.",
+    tryHref: "/dashboards/configuration/network-map",
+    paths: [],
+    steps: [
+      { id: "remote", text: "Use a MikroTik that is online with remote access on." },
+      { id: "open", text: "On your phone's own data (not the site's Wi-Fi), tap an access point on the map and press Open device page. Its login page should open in a new tab.", href: "/dashboards/configuration/network-map" },
+      { id: "sign-in", text: "Sign in with the device's own password and look through its pages. Change something small, save it, and check that it stayed." },
+      { id: "makes", text: "Try one device of each make you use (Ruijie, TP-Link, Cudy, MikroTik)." },
+      { id: "off", text: "Switch remote access off on the router. The open page should stop working at once." },
+    ],
+    checkedOnTestCopy: [
+      "Only the browser that opened it can see the page, and a copied link does not work twice",
+      "It closes after half an hour without use, or two hours at most",
     ],
   },
 ];
