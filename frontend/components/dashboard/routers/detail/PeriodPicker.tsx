@@ -57,22 +57,23 @@ export function selLabel(sel: PeriodSel, nowMs: number): string {
   const b = selBounds(sel, nowMs);
   const cur = selBounds({ ...sel, day: isoDay(nowMs) }, nowMs);
   const prev = selBounds({ ...sel, day: isoDay(cur.start - 1) }, nowMs);
+  const next = selBounds({ ...sel, day: isoDay(cur.end) }, nowMs);
   const full: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
   if (sel.id === "custom") return `${fmt(b.start, full)} – ${fmt(b.end - DAY, full)}`;
-  const tag = b.start === cur.start ? "this" : b.start === prev.start ? "last" : "";
-  if (sel.id === "day") return tag === "this" ? "Today" : tag === "last" ? "Yesterday" : fmt(b.start, { weekday: "short", ...full });
+  const tag = b.start === cur.start ? "this" : b.start === prev.start ? "last" : b.start === next.start ? "next" : "";
+  if (sel.id === "day") return tag === "this" ? "Today" : tag === "last" ? "Yesterday" : tag === "next" ? "Tomorrow" : fmt(b.start, { weekday: "short", ...full });
   if (sel.id === "week") {
     // "2nd week of December 2026 · 7 – 13 Dec" (always 7 full days; see weekOfMonth).
     const w = weekOfMonth(b.start).label;
     const span = `${fmt(b.start, { day: "numeric", month: "short" })} – ${fmt(b.end - DAY, { day: "numeric", month: "short" })}`;
-    return `${tag === "this" ? "This week · " : tag === "last" ? "Last week · " : ""}${w} · ${span}`;
+    return `${tag === "this" ? "This week · " : tag === "last" ? "Last week · " : tag === "next" ? "Next week · " : ""}${w} · ${span}`;
   }
   if (sel.id === "month") {
     const name = fmt(b.start, { month: "long", year: "numeric" });
-    return tag === "this" ? `This month · ${name}` : tag === "last" ? `Last month · ${name}` : name;
+    return tag === "this" ? `This month · ${name}` : tag === "last" ? `Last month · ${name}` : tag === "next" ? `Next month · ${name}` : name;
   }
   const y = String(new Date(b.start).getFullYear());
-  return tag === "this" ? `This year · ${y}` : tag === "last" ? `Last year · ${y}` : y;
+  return tag === "this" ? `This year · ${y}` : tag === "last" ? `Last year · ${y}` : tag === "next" ? `Next year · ${y}` : y;
 }
 
 /** Move the anchor date one day / week / month / year back (-1) or forward (+1). */
@@ -104,6 +105,7 @@ export function PeriodPicker({
   align = "end",
   inline = true,
   compact = false,
+  allowFuture = false,
 }: {
   value: PeriodSel;
   onChange: (next: PeriodSel) => void;
@@ -117,13 +119,15 @@ export function PeriodPicker({
   inline?: boolean;
   /** Tighter buttons and "All" instead of "All time", for narrow cards. */
   compact?: boolean;
+  /** Days after today can be picked too (for things that are planned, such as subscriptions ending). */
+  allowFuture?: boolean;
 }) {
   const dateRef = useRef<HTMLInputElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const stepping = value.id !== "custom" && value.id !== "all";
   // Latest value for the scroll/swipe listeners below (they are attached once).
-  const live = useRef({ value, onChange, nowMs });
-  useEffect(() => { live.current = { value, onChange, nowMs }; });
+  const live = useRef({ value, onChange, nowMs, allowFuture });
+  useEffect(() => { live.current = { value, onChange, nowMs, allowFuture }; });
 
   // Two-finger scroll on a trackpad (or the mouse wheel) over the arrows row steps the period:
   // up / left = earlier, down / right = later. On a phone, swipe the row: right = earlier, left = later.
@@ -134,8 +138,8 @@ export function PeriodPicker({
     let sum = 0;
     let lastStep = 0;
     const go = (dir: -1 | 1) => {
-      const { value: v, onChange: change, nowMs: now } = live.current;
-      if (dir === 1 && selBounds(v, now).end > now) return; // nothing later than now
+      const { value: v, onChange: change, nowMs: now, allowFuture: future } = live.current;
+      if (dir === 1 && !future && selBounds(v, now).end > now) return; // nothing later than now
       change({ ...v, day: step(v, dir) });
     };
     const onWheel = (e: WheelEvent) => {
@@ -169,7 +173,8 @@ export function PeriodPicker({
   const set = (patch: Partial<PeriodSel>) => onChange({ ...value, ...patch });
   const b = selBounds(value, nowMs);
   const tooOld = keptDays !== undefined && b.start < nowMs - keptDays * DAY;
-  const atNow = b.end > nowMs;
+  const atNow = !allowFuture && b.end > nowMs;
+  const lastDay = allowFuture ? undefined : isoDay(nowMs);
   const sizes = allowAll ? [...SIZES, { id: "all" as const, label: compact ? "All" : "All time" }] : SIZES;
   const arrow = `grid ${compact ? "h-8 w-8" : "h-9 w-9"} place-items-center rounded-lg border border-line-strong bg-surface text-ink hover:bg-soft disabled:opacity-30`;
 
@@ -215,7 +220,7 @@ export function PeriodPicker({
                 ref={dateRef}
                 type="date"
                 value={value.day}
-                max={isoDay(nowMs)}
+                max={lastDay}
                 onChange={(e) => e.target.value && set({ day: e.target.value })}
                 tabIndex={-1}
                 aria-label="Pick a date"
@@ -248,7 +253,7 @@ export function PeriodPicker({
         <div className="flex items-center gap-1.5">
           <input type="date" value={value.from} max={value.to} onChange={(e) => e.target.value && set({ from: e.target.value })} aria-label="From" className={field} />
           <span className="text-xs text-muted">to</span>
-          <input type="date" value={value.to} min={value.from} max={isoDay(nowMs)} onChange={(e) => e.target.value && set({ to: e.target.value })} aria-label="To" className={field} />
+          <input type="date" value={value.to} min={value.from} max={lastDay} onChange={(e) => e.target.value && set({ to: e.target.value })} aria-label="To" className={field} />
         </div>
       )}
 

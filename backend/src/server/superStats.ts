@@ -143,6 +143,22 @@ export function voucherSalesDaysOf(tenantId: string): VoucherSalesDays {
   return out;
 }
 
+let dataDaysCache: { at: number; days: Record<string, number> } | null = null;
+/** Data that passed through every business's routers, per day (kept 400 days). Worked out at most once a minute. */
+export function dataDaysAll(now = Date.now()): Record<string, number> {
+  if (dataDaysCache && now - dataDaysCache.at < 60_000) return dataDaysCache.days;
+  const days: Record<string, number> = {};
+  for (const t of listTenants()) {
+    const data = tenantData(t.id);
+    for (const [key, hours] of Object.entries(data?.usage ?? {})) {
+      if (data?.nas?.[key]?.simulatedFor) continue; // sample data
+      for (const [h, b] of Object.entries(hours)) days[h.slice(0, 10)] = (days[h.slice(0, 10)] ?? 0) + b.down + b.up;
+    }
+  }
+  dataDaysCache = { at: now, days };
+  return days;
+}
+
 export function mergeMoney(into: Record<string, number>, from: Record<string, number>) {
   for (const [cur, amount] of Object.entries(from)) add(into, cur, amount);
 }
@@ -351,6 +367,8 @@ export function platformEarnings(monthlyFee: number, currency: string, now = Dat
   const totals = { today: {} as Record<string, number>, month: {} as Record<string, number>, last30: {} as Record<string, number>, all: {} as Record<string, number> };
   const payments: (SubPayment & { tenantId: string; business: string })[] = [];
   const dueSoon: { tenantId: string; business: string; mode: string; daysLeft: number; untilMs: number; autoRenew: boolean; owner: ReturnType<typeof ownerOf> }[] = [];
+  /** Every subscription's end date (free and nothing-to-pay ones left out), for any period. */
+  const endings: { tenantId: string; business: string; untilMs: number; autoRenew: boolean }[] = [];
   const failed: { tenantId: string; business: string; at: string | null; result: string | null; owner: ReturnType<typeof ownerOf> }[] = [];
   let worth = 0;
   let paying = 0, trial = 0, grace = 0, locked = 0, autoRenew = 0;
@@ -376,6 +394,10 @@ export function platformEarnings(monthlyFee: number, currency: string, now = Dat
     if (sub.locked) locked++;
     if (bill.autoRenew) autoRenew++;
     const nothingOwed = sub.mode === "paid" && planOf(tenant) === "percent" && billFor(tenant, "percent", now).once < MIN_BILL;
+    if (!sub.noRouters && !nothingOwed && !sub.given && sub.mode !== "free") {
+      // On the flat fee each router has its own end date.
+      for (const untilMs of sub.routers?.length ? sub.routers.map((r) => r.untilMs) : [sub.untilMs]) endings.push({ tenantId: tenant.id, business: tenant.name, untilMs, autoRenew: bill.autoRenew });
+    }
     if (!sub.locked && !sub.noRouters && !nothingOwed && (sub.mode === "grace" || sub.daysLeft <= 7)) {
       dueSoon.push({ tenantId: tenant.id, business: tenant.name, mode: sub.mode, daysLeft: sub.mode === "grace" ? -sub.graceDaysLeft : sub.daysLeft, untilMs: sub.untilMs, autoRenew: bill.autoRenew, owner: ownerOf(tenant) });
     }
@@ -389,8 +411,9 @@ export function platformEarnings(monthlyFee: number, currency: string, now = Dat
     // What the paying businesses bring in each month: their flat fees, or the share of their last 30 days' sales.
     monthlyRecurring: { [currency]: Math.round(worth * 100) / 100 },
     counts: { paying, trial, grace, locked, autoRenew },
-    payments: payments.slice(0, 500),
+    payments: payments.slice(0, 5000),
     dueSoon,
+    endings,
     failed,
   };
 }

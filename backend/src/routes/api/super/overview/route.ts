@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { liveSessionCount } from "@/server/radius";
 import { isDenied, requireSuper } from "@/server/superGuard";
-import { allTenantSummaries, mergeMoney, signupsPerDay, voucherSalesDaysOf } from "@/server/superStats";
+import { allTenantSummaries, dataDaysAll, mergeMoney, salesDaysOf, signupsPerDay, voucherSalesDaysOf } from "@/server/superStats";
 import { listAccounts, listAllEvents, listAudit, platformSettings } from "@/server/store";
 
 // Super admin: the whole platform at a glance.
@@ -46,7 +46,8 @@ export async function GET(request: Request) {
     topBusinesses: top,
     // Voucher sales per day for every business (cash and online, the rule the business dashboards and
     // the Businesses list use), so the overview can total and rank any period.
-    salesByBusiness: tenants.map((t) => ({ id: t.id, name: t.name, routers: t.stats.routers, days: voucherSalesDaysOf(t.id) })),
+    salesByBusiness: tenants.map((t) => ({ id: t.id, name: t.name, routers: t.stats.routers, days: voucherSalesDaysOf(t.id), online: salesDaysOf(t.id) })),
+    dataDays: dataDaysAll(),
     recentActivity: listAudit(12),
     webhookEvents: listAllEvents(1).length,
     settings: platformSettings(),

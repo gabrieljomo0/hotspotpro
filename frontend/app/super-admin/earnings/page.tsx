@@ -15,6 +15,7 @@ export type Earnings = {
   counts: { paying: number; trial: number; grace: number; locked: number; autoRenew: number };
   payments: { reference: string; at: string; amount: number; currency: string; months: number; channel: string; auto: boolean; tenantId: string; business: string }[];
   dueSoon: { tenantId: string; business: string; mode: string; daysLeft: number; untilMs: number; autoRenew: boolean; owner: Owner }[];
+  endings?: { tenantId: string; business: string; untilMs: number; autoRenew: boolean }[];
   failed: { tenantId: string; business: string; at: string | null; result: string | null; owner: Owner }[];
 };
 
