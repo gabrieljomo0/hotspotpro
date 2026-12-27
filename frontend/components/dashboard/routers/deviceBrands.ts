@@ -59,12 +59,12 @@ export const DEVICE_BRANDS: Record<DeviceBrand, { page: string; logo?: string; i
     firmware: "Open General Settings, then Firmware, and update before you start. Older firmware has no Captive Portal page.",
     kinds: {
       router: {
-        label: "Router or gateway", short: "Cudy router", series: "Cudy routers with a Captive Portal page (Cudy names WR1300 and WR3000)", setup: "cudy", where: "on the router", example: "e.g. Shop Cudy WR3000",
-        note: "The login covers the Cudy router's own WiFi. Some people report that access points wired behind it are not sent to the login page, so test each one with your phone.",
+        label: "Router or gateway", short: "Cudy router", series: "Cudy routers with a Captive Portal page (e.g. WR1300, WR1500, WR3000, WR3600)", setup: "cudy", where: "on the router", example: "e.g. Shop Cudy WR3000",
+        note: "The login covers the Cudy router's own Wi-Fi only. People on an access point wired behind it are not sent to the login page: use a MikroTik in front for that.",
       },
       ap: {
-        label: "Access point", short: "Cudy access point", series: "Cudy access points with a Captive Portal page (e.g. AP1300, AP3000)", setup: "cudy", where: "on the access point", example: "e.g. Hall Cudy AP3000",
-        note: "Open the access point's own web page first and look for Captive Portal. If it is not there after updating, this access point cannot run the login itself: plug it in behind a MikroTik and it uses the MikroTik's login page.",
+        label: "Access point", short: "Cudy access point", series: "Cudy access points with a Captive Portal page (e.g. AP1200, AP3600, AP11000)", setup: "cudy", where: "on the access point", example: "e.g. Hall Cudy AP3600",
+        note: "It must be in Wireless Router mode with a Captive Portal page under General Settings. Cudy shows none for AP1300 and AP3000. If it is not there after updating, plug it in behind a MikroTik and it uses the MikroTik's login page.",
       },
     },
   },

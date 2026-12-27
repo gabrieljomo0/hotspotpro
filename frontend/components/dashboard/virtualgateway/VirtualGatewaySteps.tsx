@@ -12,7 +12,7 @@ import { AlertTriangle } from "lucide-react";
 import { CopyValue, RuijieSetupSteps, type RuijieSetup } from "@/components/dashboard/routers/ruijie/RuijieSetupSteps";
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { DEVICE_BRANDS } from "@/components/dashboard/routers/deviceBrands";
-import { VG_BRANDS, type VgBrand } from "./virtualGateway";
+import { VG_BRANDS, nasIdOf, type VgBrand, type VgDevice } from "./virtualGateway";
 
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
@@ -51,7 +51,7 @@ function Script({ text, testId }: { text: string; testId?: string }) {
   );
 }
 
-export function VirtualGatewaySteps({ gateway, brand, onLoginUrl }: { gateway: RouterInfo; brand: VgBrand; onLoginUrl: (url: string) => void }) {
+export function VirtualGatewaySteps({ gateway, brand, device, onLoginUrl }: { gateway: RouterInfo; brand: VgBrand; /** The device being set up: it may have a NAS ID of its own. */ device?: VgDevice | null; onLoginUrl: (url: string) => void }) {
   const token = gateway.provisioningToken ?? "";
   const [setup, setSetup] = useState<RuijieSetup | null>(null);
   const [error, setError] = useState("");
@@ -72,6 +72,7 @@ export function VirtualGatewaySteps({ gateway, brand, onLoginUrl }: { gateway: R
   const entry = `${portalOrigin}/portal/g/${brand}/${token}`;
   const r = setup.radius;
   const allow = setup.allowList;
+  const nasId = nasIdOf(gateway, device);
 
   const test = (
     <Step n={4} title="Test it">
@@ -130,7 +131,7 @@ export function VirtualGatewaySteps({ gateway, brand, onLoginUrl }: { gateway: R
             <Row label="Authentication Type">External RADIUS Server</Row>
             {radiusRows}
             <Row label="Authentication Mode (if asked)">PAP</Row>
-            <Row label="NAS ID (if asked)"><CopyValue value={gateway.name} /></Row>
+            <Row label="NAS ID (if asked)"><CopyValue value={nasId} /></Row>
             <Row label="Portal Customization">External Web Portal</Row>
             <Row label="External Web Portal URL"><CopyValue value={entry} testId="cg-entry" /></Row>
             <p className="text-muted">Turn on RADIUS accounting if it is offered, so HotspotPro sees data used and who is online.</p>
@@ -146,21 +147,23 @@ export function VirtualGatewaySteps({ gateway, brand, onLoginUrl }: { gateway: R
 
       {brand === "cudy" && (
         <ol className="space-y-4">
-          <Step n={1} title="Update it">
+          <Step n={1} title="Make it the router of its own Wi-Fi">
+            <p>Plug the internet cable into its WAN port and set it to <b>Wireless Router</b> mode, not Access Point mode. Cudy&apos;s login page works only in router mode.</p>
             <p>{DEVICE_BRANDS.Cudy.firmware}</p>
+            <p className="text-muted">You do these steps on the Cudy&apos;s own web page. No Cudy app or Cudy account is needed.</p>
           </Step>
           <Step n={2} title="Turn on the captive portal">
-            <p>Open <b>General Settings › Captive Portal</b>. If there is no such page, this model cannot run the login itself.</p>
+            <p>Open <b>General Settings › Captive Portal</b>. If there is no such page, this model cannot run the login itself: plug it in behind a MikroTik instead.</p>
             <Row label="Enable">On</Row>
-            <Row label="Interface">The WiFi (and cable ports) your customers use</Row>
+            <Row label="Interface">Tick every Wi-Fi your customers use (2.4G and 5G)</Row>
+            <Row label="Captive Portal URL">Leave empty</Row>
             <Row label="Profile">Manual</Row>
             <Row label="UAM Server"><CopyValue value={entry} testId="cg-entry" /></Row>
             <Row label="UAM Secret">{gateway.chilliSecret ? <CopyValue value={gateway.chilliSecret} testId="cudy-uam-secret" /> : "Leave empty"}</Row>
             <Row label="RADIUS server 1"><CopyValue value={r.host} testId="cg-radius-host" /></Row>
-            <Row label="RADIUS server 2">The same address as server 1</Row>
-            <Row label="RADIUS secret"><CopyValue value={r.secret} /></Row>
-            <Row label="RADIUS NAS ID"><CopyValue value={gateway.name} /></Row>
-            <Row label="Ports (if asked)">Authentication {r.authPort}, accounting {r.acctPort}</Row>
+            <Row label="RADIUS server 2">The same as server 1</Row>
+            <Row label="RADIUS Secret"><CopyValue value={r.secret} /></Row>
+            <Row label="RADIUS NAS ID"><CopyValue value={nasId} testId="cg-nas" /></Row>
             <Row label="Preferred DNS"><CopyValue value="8.8.8.8" /></Row>
           </Step>
           <Step n={3} title="Let customers reach the login before paying">
@@ -168,7 +171,10 @@ export function VirtualGatewaySteps({ gateway, brand, onLoginUrl }: { gateway: R
             {allow.map((h) => <Row key={h} label="Allow"><CopyValue value={h} /></Row>)}
             <p className="text-muted">Also add your payment company&apos;s page if customers pay on the login page.</p>
           </Step>
-          {test}
+          <Step n={4} title="Test it">
+            <p>Join its Wi-Fi with a phone. Your login page should open. Type a voucher and tap Connect: the phone should go online, and show under the device here.</p>
+            <p>The login covers this Cudy&apos;s own Wi-Fi only. People on another access point plugged in behind it go online without paying, so set up each Cudy with these steps, or use a MikroTik in front of them all.</p>
+          </Step>
         </ol>
       )}
 
@@ -185,7 +191,7 @@ export function VirtualGatewaySteps({ gateway, brand, onLoginUrl }: { gateway: R
             <Row label="radiusauthport"><CopyValue value={String(r.authPort)} /></Row>
             <Row label="radiusacctport"><CopyValue value={String(r.acctPort)} /></Row>
             <Row label="radiussecret"><CopyValue value={r.secret} /></Row>
-            <Row label="radiusnasid"><CopyValue value={gateway.name} /></Row>
+            <Row label="radiusnasid"><CopyValue value={nasId} testId="cg-nas" /></Row>
             <Row label="uamallowed"><CopyValue value={allow.join(",")} /></Row>
             <p className="text-muted">Restart chilli after saving. Speed and data limits come from each package.</p>
           </Step>

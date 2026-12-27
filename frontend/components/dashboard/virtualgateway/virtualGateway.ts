@@ -10,7 +10,7 @@ export const VG_BRANDS: Record<VgBrand, { label: string; hint: string }> = {
   omada: { label: "TP-Link Omada", hint: "EAP access points with an Omada controller" },
   eap: { label: "TP-Link EAP alone", hint: "One EAP access point with no controller" },
   ruijie: { label: "Ruijie / Reyee", hint: "Access points and routers managed in Ruijie Cloud" },
-  cudy: { label: "Cudy", hint: "Cudy access points and routers with a captive portal" },
+  cudy: { label: "Cudy", hint: "Cudy routers and access points with a Captive Portal page" },
   mikrotik: { label: "MikroTik AP", hint: "A cAP, wAP or hAP used as an access point, with its hotspot asking HotspotPro" },
   unifi: { label: "Ubiquiti UniFi", hint: "UniFi access points with the UniFi hotspot set to RADIUS" },
   grandstream: { label: "Grandstream", hint: "GWN access points with a captive portal" },
@@ -18,6 +18,12 @@ export const VG_BRANDS: Record<VgBrand, { label: string; hint: string }> = {
   other: { label: "Other brand", hint: "Any device whose captive portal takes an external page and RADIUS" },
 };
 export const VG_BRAND_ORDER = Object.keys(VG_BRANDS) as VgBrand[];
+
+/** Set up on the device itself, one by one, so each can send an ID of its own. The others share one setting in a controller. */
+const ONE_BY_ONE = new Set<VgBrand>(["cudy", "openwrt", "eap"]);
+/** The NAS ID to type in: a device's own where it has its own settings (the server knows it by that), else the gateway's name. */
+export const nasIdOf = (gateway: RouterInfo, device?: (VgDevice & { legacy?: boolean }) | null) =>
+  device && !device.legacy && ONE_BY_ONE.has(device.brand) ? device.id : gateway.name;
 
 export const isVirtualGateway = (r: RouterInfo) => r.vendor === "Cloud";
 

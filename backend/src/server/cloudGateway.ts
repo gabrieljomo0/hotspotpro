@@ -75,6 +75,28 @@ export function noteGatewayLogin(code: string, ip: string, now = Date.now()) {
   for (const [k, v] of logins) { if (logins.size <= 20_000 && now - v.at < LOGIN_KEEP_MS) break; logins.delete(k); }
 }
 
+const devicesOf = (row: Row) => (Array.isArray(row.vgDevices) ? (row.vgDevices as Row[]) : []).filter((d) => d && typeof d === "object");
+/** The device of a virtual gateway that uses this NAS ID. Devices set up one by one are given their own (see VirtualGatewaySteps). */
+const deviceNamed = (row: Row, nasId: string | undefined) => {
+  const id = String(nasId ?? "").trim().toLowerCase();
+  return id ? devicesOf(row).find((d) => String(d.id ?? "").toLowerCase() === id) : undefined;
+};
+
+/**
+ * The MAC address an access point is known by here. A device can report another of its addresses than the one on its
+ * label (each of its radios has its own), so its NAS ID decides first; then the row itself, when it is one device alone.
+ */
+export function accessPointMac(gatewayIp: string | null | undefined, nasId: string | undefined, called: string | undefined): string {
+  const seen = macOf(called);
+  const rows = getState("routers")?.value;
+  const row = gatewayIp && Array.isArray(rows) ? (rows as Row[]).find((r) => r?.ip === gatewayIp) : undefined;
+  if (!row) return seen;
+  const named = deviceNamed(row, nasId);
+  if (named) return macOf(String(named.macAddress ?? "")) || seen;
+  const alone = row.vendor === "Cudy" || (row.vendor === "TP-Link" && row.deviceKind === "standalone");
+  return (alone && macOf(String(row.deviceMac ?? ""))) || seen;
+}
+
 /** Which gateway (its row's ip) a RADIUS request came through; null when it is a MikroTik of ours or cannot be told. */
 export function gatewayOf(q: { source: string; identifier?: string; called?: string; username?: string }, now = Date.now()): string | null {
   const value = getState("routers")?.value;
@@ -84,7 +106,7 @@ export function gatewayOf(q: { source: string; identifier?: string; called?: str
   const same = (v: unknown, id: string) => String(v ?? "").trim().toLowerCase() === id;
   const id = String(q.identifier ?? "").trim().toLowerCase();
   if (id) {
-    const named = gateways.find((r) => same(r.name, id) || same(r.cloudCode, id) || same(r.serialNumber, id));
+    const named = gateways.find((r) => same(r.name, id) || same(r.cloudCode, id) || same(r.serialNumber, id) || !!deviceNamed(r, id));
     if (named) return String(named.ip);
     if (rows.some((r) => !isLoginGateway(r) && (same(r.name, id) || same(r.routerIdentity, id)))) return null;
   }

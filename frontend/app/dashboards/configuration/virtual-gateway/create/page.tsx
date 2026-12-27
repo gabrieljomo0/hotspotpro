@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Cloud } from "lucide-react";
+import { ChevronRight, Cloud, Router } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { randomSecret } from "@/components/dashboard/virtualgateway/virtualGateway";
@@ -52,7 +52,17 @@ export default function CreateVirtualGatewayPage() {
         <Cloud className="text-ink" size={28} />
         Add Virtual Gateway
       </h1>
-      <p className="mb-6 text-sm text-muted">One virtual gateway per place. Plug in access points and routers of any brand on its page: they show your login page and HotspotPro checks every voucher.</p>
+      <p className="mb-4 text-sm text-muted">Is there a MikroTik at this place?</p>
+      <div className="mb-6 grid gap-3 sm:grid-cols-2" data-testid="cg-which">
+        <Link href="/dashboards/configuration/access-points" className="rounded-xl border-2 border-line bg-surface p-4 hover:bg-soft" data-testid="cg-has-mikrotik">
+          <p className="flex items-center gap-2 font-bold text-ink"><Router size={16} /> Yes: use Access Points</p>
+          <p className="mt-1 text-sm text-muted">Any make works, even with no login page of its own. Set it to Access Point mode and plug it into the MikroTik. Customers get the login page you have now.</p>
+        </Link>
+        <div className="rounded-xl border-2 border-primary bg-tint p-4">
+          <p className="flex items-center gap-2 font-bold text-ink"><Cloud size={16} /> No: add a virtual gateway</p>
+          <p className="mt-1 text-sm text-muted">The device runs the login itself and asks HotspotPro. It must have a Captive Portal page with RADIUS. Typing its MAC address alone is not enough.</p>
+        </div>
+      </div>
 
       <form onSubmit={submit} className="space-y-5 rounded-2xl bg-soft/60 p-6 md:p-8">
         <div className="grid gap-5 rounded-xl bg-surface p-5 sm:grid-cols-2">

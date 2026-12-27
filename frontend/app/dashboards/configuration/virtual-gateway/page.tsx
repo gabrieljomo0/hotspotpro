@@ -19,10 +19,10 @@ export default function VirtualGatewayPage() {
         <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
           Virtual Gateway
           <InfoTip label="About Virtual Gateway">
-            Run a hotspot with no MikroTik in charge. Plug access points and routers of any brand into one virtual gateway: TP-Link Omada, Ruijie, Cudy, MikroTik
-            access points, Ubiquiti UniFi, Grandstream, OpenWrt and others. They show your HotspotPro login page (UniFi uses its own), HotspotPro checks every voucher
-            and sets its time, data and speed, and sales, vouchers and Active Users work as usual. A device needs a captive portal with RADIUS; very basic ones without
-            it still need a MikroTik in front. This is separate from Routers and from the Access Points list.
+            For a place with no MikroTik. The access point or router itself holds customers back, opens your login page and asks HotspotPro about every voucher, so
+            its maker&apos;s cloud is not needed for that (Omada, UniFi and Ruijie still need their own controller for these settings). It works only on devices with a
+            captive portal that takes an outside login page and RADIUS. If the place has a MikroTik, you do not need this: any access point plugged into it uses the
+            MikroTik&apos;s login page.
           </InfoTip>
         </h1>
         <Link

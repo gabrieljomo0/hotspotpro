@@ -38,7 +38,7 @@ import { swapRefusal, swapTakeOver } from "./swap";
 import { queueJob } from "./store";
 import { apNamer } from "./connectedTo";
 import { type Band, noteSignals } from "./wifiSignal";
-import { gatewayOf, macOf, noteCloudRadius } from "./cloudGateway";
+import { accessPointMac, gatewayOf, macOf, noteCloudRadius } from "./cloudGateway";
 
 export const ACCESS_REQUEST = 1, ACCESS_ACCEPT = 2, ACCESS_REJECT = 3, ACCT_REQUEST = 4, ACCT_RESPONSE = 5;
 const A = {
@@ -144,6 +144,7 @@ const vsa = (vendorId: number, vtype: number, value: Buffer | string | number) =
 const mikrotik = (vtype: number, value: Buffer | string | number) => vsa(MIKROTIK, vtype, value);
 /** WISPr (vendor 14122) and ChilliSpot (14559): speed and data limits that Omada, Ruijie, Grandstream and CoovaChilli read. */
 const WISPR = 14122, CHILLI = 14559;
+const isChilliRequest = (p: Packet) => p.attrs.some((a) => a.type === A.VendorSpecific && a.value.length >= 4 && a.value.readUInt32BE(0) === CHILLI);
 const isMikrotikRequest = (p: Packet) => p.attrs.some((a) => a.type === A.VendorSpecific && a.value.length >= 4 && a.value.readUInt32BE(0) === MIKROTIK);
 /** "5000k" → bits per second. */
 const rateBits = (part: string | undefined) => {
@@ -497,9 +498,14 @@ function serveAccess(
     const [up, down] = decision.rate.split("/").map(rateBits);
     if (down > 0) attrs.push(vsa(WISPR, 8, down), vsa(CHILLI, 5, Math.max(1, Math.round(down / 1000))));
     if (up > 0) attrs.push(vsa(WISPR, 7, up), vsa(CHILLI, 4, Math.max(1, Math.round(up / 1000))));
-    if (decision.bytesLeft !== null) attrs.push(vsa(CHILLI, 3, Math.min(2 ** 32 - 1, Math.max(1, decision.bytesLeft))));
+    if (decision.bytesLeft !== null) {
+      const bytes = Math.max(1, decision.bytesLeft);
+      // More than 4 GB does not fit in one number: CoovaChilli (Cudy, OpenWrt) takes the rest in a second one. Others get the most that fits.
+      if (isChilliRequest(request)) attrs.push(vsa(CHILLI, 3, bytes % 2 ** 32), vsa(CHILLI, 23, Math.floor(bytes / 2 ** 32)));
+      else attrs.push(vsa(CHILLI, 3, Math.min(2 ** 32 - 1, bytes)));
+    }
   }
-  noteCloudRadius(called, nasId, gatewayIp, source);
+  noteCloudRadius(accessPointMac(gatewayIp, nasId, called), nasId, gatewayIp, source);
   attrs.push(attr(A.ReplyMessage, "Welcome"));
   void source;
   return buildResponse(ACCESS_ACCEPT, request, attrs, secret);
@@ -548,9 +554,10 @@ function recordAccounting(request: Packet, source: string): void {
   const nasIp = nasIpAttr?.length === 4 ? [...nasIpAttr].join(".") : undefined;
   const called = text(get(request, A.CalledStation)) || undefined;
   const gatewayIp = gatewayOf({ source, identifier: nasIdentifier, called, username }) ?? previous?.gatewayIp;
+  const apMac = accessPointMac(gatewayIp, nasIdentifier, called);
   const session: RadiusSession = {
     id: key,
-    ...(gatewayIp ? { gatewayIp, apMac: macOf(called) || previous?.apMac } : {}),
+    ...(gatewayIp ? { gatewayIp, apMac: apMac || previous?.apMac } : {}),
     username,
     routerIp: source,
     nasIdentifier,
@@ -575,7 +582,7 @@ function recordAccounting(request: Packet, source: string): void {
   const dIn = session.bytesIn >= prevIn ? session.bytesIn - prevIn : session.bytesIn;
   const dOut = session.bytesOut >= prevOut ? session.bytesOut - prevOut : session.bytesOut;
   const nasKey = nasKeyOf(source, nasIdentifier);
-  noteCloudRadius(called, nasIdentifier, gatewayIp ?? null, source);
+  noteCloudRadius(apMac, nasIdentifier, gatewayIp ?? null, source);
   noteNas(nasKey, { source, identifier: nasIdentifier, ip: nasIp, lastSeen: now });
   rememberRouterAddress(source, nasIdentifier);
   addUsage(nasKey, nowMs, dOut, dIn, previous ? 0 : 1);

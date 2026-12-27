@@ -18,6 +18,7 @@ import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { ago } from "@/components/dashboard/accesspoints/apLive";
 import { normalizeMac } from "@/components/dashboard/context/useAccessPointState";
 import { GatewayDiagram } from "@/components/dashboard/virtualgateway/GatewayDiagram";
+import { CUDY_ANSWER, cudyRunsLogin } from "@/components/dashboard/virtualgateway/cudyModels";
 import { VirtualGatewaySteps } from "@/components/dashboard/virtualgateway/VirtualGatewaySteps";
 import {
   VG_BRANDS,
@@ -44,7 +45,7 @@ export default function VirtualGatewayDetail({ params }: { params: Promise<{ gat
 
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [setupBrand, setSetupBrand] = useState<VgBrand | null>(null);
+  const [setupId, setSetupId] = useState<string | null>(null);
   const [form, setForm] = useState({ brand: "omada" as VgBrand, kind: "ap" as "ap" | "router", name: "", mac: "", model: "" });
   const [error, setError] = useState("");
   const [radiusOn, setRadiusOn] = useState<boolean | null>(null);
@@ -75,8 +76,9 @@ export default function VirtualGatewayDetail({ params }: { params: Promise<{ gat
   const online = users.filter((u) => u.routerIp === g.ip && u.status === "Active").length;
   const serving = devices.filter((d) => deviceState(g, d.macAddress).state === "serving").length;
   const site = businessLocations.find((s) => s.id === g.siteId);
-  const brandsInUse = [...new Set(devices.map((d) => d.brand))];
-  const shownBrand = setupBrand ?? (openId ? devices.find((d) => d.id === openId)?.brand : null) ?? brandsInUse[0] ?? null;
+  const setupDevice = devices.find((d) => d.id === (setupId ?? openId)) ?? devices[0] ?? null;
+  const shownBrand = setupDevice?.brand ?? null;
+  const cudyFit = form.brand === "cudy" ? cudyRunsLogin(form.model) : null;
   const open = devices.find((d) => d.id === openId) ?? null;
 
   function removeGateway() {
@@ -114,7 +116,7 @@ export default function VirtualGatewayDetail({ params }: { params: Promise<{ gat
     setError("");
     setAdding(false);
     setOpenId(device.id);
-    setSetupBrand(device.brand);
+    setSetupId(device.id);
   }
 
   function unplug(d: VgDevice & { legacy?: boolean }) {
@@ -186,7 +188,7 @@ export default function VirtualGatewayDetail({ params }: { params: Promise<{ gat
           onOpen={(id) => {
             setOpenId(id);
             setAdding(false);
-            setSetupBrand(null);
+            setSetupId(null);
           }}
         />
 
@@ -245,6 +247,9 @@ export default function VirtualGatewayDetail({ params }: { params: Promise<{ gat
                 Plug in
               </button>
             </div>
+            {form.brand === "cudy" && (
+              <p className={`text-sm ${cudyFit === "yes" ? "text-emerald-700" : cudyFit === "no" ? "font-semibold text-red-700" : "text-ink-2"}`} data-testid="vg-cudy-fit">{CUDY_ANSWER[cudyFit ?? "unknown"]}</p>
+            )}
             {error && <p className="text-sm font-semibold text-red-700" data-testid="vg-error">{error}</p>}
           </form>
         )}
@@ -266,22 +271,24 @@ export default function VirtualGatewayDetail({ params }: { params: Promise<{ gat
         <>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <p className="text-base font-bold text-ink">Set up</p>
-            {brandsInUse.length > 1 &&
-              brandsInUse.map((b) => (
+            {devices.length > 1 &&
+              devices.map((d) => (
                 <button
-                  key={b}
+                  key={d.id}
                   type="button"
-                  onClick={() => setSetupBrand(b)}
-                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${shownBrand === b ? "border-primary bg-primary text-on-primary" : "border-line bg-surface text-ink-2 hover:bg-soft"}`}
+                  onClick={() => setSetupId(d.id)}
+                  data-testid="vg-setup-pick"
+                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${setupDevice?.id === d.id ? "border-primary bg-primary text-on-primary" : "border-line bg-surface text-ink-2 hover:bg-soft"}`}
                 >
-                  {VG_BRANDS[b].label}
+                  {d.name}
                 </button>
               ))}
-            {brandsInUse.length <= 1 && <span className="text-sm text-muted">{VG_BRANDS[shownBrand].label}</span>}
+            <span className="text-sm text-muted">{VG_BRANDS[shownBrand].label}</span>
           </div>
           <VirtualGatewaySteps
-            key={shownBrand}
+            key={`${setupDevice?.id}`}
             gateway={g}
+            device={setupDevice}
             brand={shownBrand}
             onLoginUrl={(url) => {
               if (url && !/^https?:\/\//.test(url)) return showToast("The login address starts with http:// or https://");

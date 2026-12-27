@@ -206,6 +206,41 @@ const hashPw = (pw) => { const salt = crypto.randomBytes(16); return `scrypt$${s
       check("a Cudy that was disconnected lets nobody in", (await cudyLogin("CUD-1", uam)) === 3);
     }
 
+    // Virtual Gateway: two Cudys on one gateway, no MikroTik and no maker's cloud. Each is told apart by its own NAS ID,
+    // because a Cudy reports the address of its WiFi, not the one on its label.
+    {
+      const L = (n) => `80:AF:CA:00:00:0${n}`, uam = "vgsecret12345678", GB = 1e9;
+      const before = (await (await fetch(base + "/api/state", { headers: { cookie: ama } })).json()).docs;
+      await put(ama, "routers", [...before.routers.value, { ip: "vg1", name: "Hostel gateway", vendor: "Cloud", chilliSecret: uam, status: "Offline", provisioningToken: "cg-hostel-token-1", loginMode: "cloud",
+        vgDevices: [{ id: "vg-hall1", name: "Hall Cudy", brand: "cudy", kind: "router", macAddress: L(1), addedAt: "" }, { id: "vg-roof2", name: "Roof Cudy", brand: "cudy", kind: "router", macAddress: L(5), addedAt: "" }] }]);
+      const pk = before.packages.value;
+      await put(ama, "packages", [...pk, { ...pk[0], id: "big", name: "Big data", fupValue: 10, fupUnit: "GB" }]);
+      await put(ama, "vouchers", ["VGA-1", "VGB-1"].map((code) => ({ code, password: null, packageName: "Ama Daily", status: "Unused" })).concat({ code: "VGBIG", password: null, packageName: "Big data", status: "Unused" }));
+      const chilli = (type, v) => { const val = Buffer.isBuffer(v) ? v : Buffer.from(v), h = Buffer.alloc(4); h.writeUInt32BE(14559); return attr(26, Buffer.concat([h, Buffer.from([type, val.length + 2]), val])); };
+      const ask = (code, nas, wifi, phone, asChilli = true) => new Promise((resolve) => {
+        const auth = crypto.randomBytes(16), body = Buffer.concat([attr(1, code), attr(2, papEncrypt(code, auth)), attr(30, wifi), attr(31, phone), attr(32, nas), ...(asChilli ? [chilli(8, "1.6")] : [])]), head = Buffer.alloc(20);
+        head[0] = 1; head[1] = 9; head.writeUInt16BE(20 + body.length, 2); auth.copy(head, 4);
+        const s = dgram.createSocket("udp4"), t = setTimeout(() => { s.close(); resolve(null); }, 3000);
+        s.on("message", (m) => { clearTimeout(t); s.close(); const got = {}; for (let i = 20; i + 2 <= m.length; i += m[i + 1]) { const v = m.subarray(i + 2, i + m[i + 1]); if (m[i] === 26 && v.readUInt32BE(0) === 14559) got[v[4]] = v.subarray(6).readUInt32BE(0); } resolve({ code: m[0], got }); });
+        s.send(Buffer.concat([head, body]), port0, "127.0.0.1");
+      });
+      const port0 = authPort, W1 = "82-AF-CA-10-00-01", W2 = "82-AF-CA-10-00-05";
+      const one = await ask("VGA-1", "vg-hall1", W1, "CC-00-00-00-01-01"), two = await ask("VGB-1", "vg-roof2", W2, "CC-00-00-00-01-02");
+      check("Virtual Gateway: vouchers are accepted on both Cudys", one?.code === 2 && two?.code === 2, JSON.stringify([one, two]));
+      const start = (user, id, called, nas, phone) => request(acctPort, 4, [attr(1, user), attr(40, u32(1)), attr(44, id), attr(42, u32(0)), attr(43, u32(0)), attr(46, u32(1)), attr(30, called), attr(31, phone), attr(32, nas)], true);
+      await start("VGA-1", "v1", W1, "vg-hall1", "CC-00-00-00-01-01");
+      await start("VGB-1", "v2", W2, "vg-roof2", "CC-00-00-00-01-02");
+      await sleep(300);
+      const vg = (await (await fetch(base + "/api/state", { headers: { cookie: ama } })).json()).docs;
+      const seen = vg.routers.value.find((r) => r.ip === "vg1").apSeen ?? {};
+      check("Virtual Gateway: each Cudy's light is its own, under the address on its label", Object.keys(seen).sort().join() === [L(1), L(5)].join(), JSON.stringify(seen));
+      const m = await (await fetch(base + "/api/routers/map?ip=vg1", { headers: { cookie: ama } })).json();
+      check("Virtual Gateway: the map has the two Cudys once each, with their own customer", m.devices?.length === 2 && ["Hall Cudy:VGA-1", "Roof Cudy:VGB-1"].every((x) => m.devices.some((d) => `${d.name}:${d.people.map((p) => p.user)}` === x)), JSON.stringify(m.devices?.map((d) => [d.name, d.people.map((p) => p.user)])));
+      const big = await ask("VGBIG", "vg-hall1", W1, "CC-00-00-00-01-03"), other = await ask("VGBIG", "vg-hall1", W1, "CC-00-00-00-01-03", false);
+      check("Cudy: a voucher with 10 GB is not cut at 4 GB", big?.code === 2 && big.got[23] * 2 ** 32 + big.got[3] === 10 * GB, JSON.stringify(big));
+      check("a make that knows one number only gets the most that fits", other?.got[3] === 2 ** 32 - 1 && other.got[23] === undefined, JSON.stringify(other));
+    }
+
     // suspended business: RADIUS refuses
     const list = await (await fetch(base + "/api/super/tenants", { headers: { cookie: await (async () => { const r = await fetch(base + "/api/auth/login", { method: "POST", headers: J, body: JSON.stringify({ email: "super@example.com", password: "long-enough-pw" }) }); return (r.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; "); })() } })).json();
     check("super admin can read the tenants list", list.tenants?.length === 3);
