@@ -21,6 +21,30 @@ export function SuperAdminBar() {
       .catch(() => undefined);
   }, []);
 
+  // Which business is open is one setting for the whole browser. When another tab changed it, this tab would
+  // act on the wrong business: start again with the right one as soon as it is looked at.
+  const shown = me?.super ? me.viewing?.id ?? "own" : null;
+  useEffect(() => {
+    if (!shown) return;
+    const check = () => {
+      if (document.visibilityState !== "visible") return;
+      fetch("/api/auth/me", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((now: Me | null) => {
+          if (!now?.super || (now.viewing?.id ?? "own") === shown) return;
+          purgeLocalCache();
+          window.location.reload();
+        })
+        .catch(() => undefined);
+    };
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    return () => {
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
+    };
+  }, [shown]);
+
   async function exit() {
     try {
       await fetch("/api/super/view", { method: "DELETE" });
@@ -28,6 +52,8 @@ export function SuperAdminBar() {
       // go back regardless
     }
     purgeLocalCache();
+    // Opened from super admin in its own tab: close it, super admin is still open behind it.
+    if (window.opener) window.close();
     window.location.assign("/super-admin");
   }
 

@@ -5,11 +5,12 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Eraser, RotateCcw, Search, Trash2 } from "lucide-react";
+import { Eraser, RotateCcw, Trash2 } from "lucide-react";
 
 import { ModalFrame } from "@/components/dashboard/agents/detail/ModalFrame";
 import { dayText } from "@/lib/dates";
 import type { TenantRow } from "../businesses/page";
+import { ListBar } from "../ListBar";
 import { Badge, Card, Loading, PageInfo, Table, Td, ago, api, dangerButton, inputClass, money, quietButton, useApi } from "../ui";
 
 type Row = TenantRow & { examples: number; own: boolean; stats: TenantRow["stats"] & { packages: number; revenue: Record<string, number> } };
@@ -117,45 +118,35 @@ export default function ClearAccountsPage() {
     <>
       <PageInfo>Tick the accounts, then clear their history, empty them completely, or delete them. Your own business cannot be cleared here.</PageInfo>
 
-      <div className="mb-3 flex flex-wrap gap-2">
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            data-testid={`clear-filter-${f.id}`}
-            onClick={() => setFilter(f.id)}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${filter === f.id ? "bg-primary text-on-primary" : "border border-line-strong bg-surface text-ink-2 hover:bg-soft"}`}
-          >
-            {f.label} <span className={filter === f.id ? "opacity-70" : "text-faint"}>{data.tenants.filter((t) => matches(t, f.id, now)).length}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[220px] flex-1">
-          <Search size={16} className="absolute left-3 top-3 text-faint" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by business, owner, email or phone" className={`${inputClass} pl-9`} />
-        </div>
-        {(["history", "all", "delete"] as const).map((what) => {
-          const { label, icon: Icon } = ACTIONS[what];
-          return (
-            <button key={what} type="button" data-testid={`clear-${what}`} disabled={!chosen.length} onClick={() => ask(what, chosen)} className={what === "delete" ? dangerButton : quietButton}>
-              <span className="inline-flex items-center gap-2"><Icon size={15} /> {label}{chosen.length ? ` (${chosen.length})` : ""}</span>
-            </button>
-          );
-        })}
-      </div>
+      <ListBar
+        query={query} onQuery={setQuery} placeholder="Search by business, owner, email or phone" testId="clear-filter" value={filter} onPick={setFilter}
+        pills={FILTERS.map((f) => ({ ...f, count: data.tenants.filter((t) => matches(t, f.id, now)).length }))}
+      />
 
       {note && <p role="status" className="mb-4 rounded-lg bg-soft-2 px-4 py-2.5 text-sm font-semibold text-ink">{note}</p>}
 
-      {canTick.length > 1 && (
-        <label className="mb-3 ml-1 inline-flex items-center gap-2 text-sm text-ink-2">
-          <input type="checkbox" data-testid="tick-all" checked={chosen.length === canTick.length} onChange={(e) => setTicked(e.target.checked ? canTick.map((t) => t.id) : [])} className="h-4 w-4" />
-          Choose all shown
-        </label>
-      )}
-
-      <Card>
+      <Card
+        flush
+        title={chosen.length ? `${chosen.length} chosen` : `${rows.length} account${rows.length === 1 ? "" : "s"}`}
+        action={(
+          <div className="flex flex-wrap items-center gap-2">
+            {canTick.length > 1 && (
+              <label className="mr-2 inline-flex items-center gap-2 text-sm text-ink-2">
+                <input type="checkbox" data-testid="tick-all" checked={chosen.length === canTick.length} onChange={(e) => setTicked(e.target.checked ? canTick.map((t) => t.id) : [])} className="h-4 w-4" />
+                Choose all shown
+              </label>
+            )}
+            {(["history", "all", "delete"] as const).map((what) => {
+              const { label, icon: Icon } = ACTIONS[what];
+              return (
+                <button key={what} type="button" data-testid={`clear-${what}`} disabled={!chosen.length} title={chosen.length ? undefined : "Tick an account first"} onClick={() => ask(what, chosen)} className={`${what === "delete" ? dangerButton : quietButton} py-2!`}>
+                  <span className="inline-flex items-center gap-2"><Icon size={15} /> {label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      >
         <Table head={["Choose", "Business", "Owner", "Holds", "Online sales", "Last used"]} empty={rows.length ? undefined : "No accounts here."}>
           {rows.map((t) => (
             <tr key={t.id} data-testid="clear-row" className="align-top">

@@ -2,16 +2,18 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Search } from "lucide-react";
 
-import { Badge, Card, Loading, Table, Td, ago, inputClass, useApi, PageInfo } from "../ui";
+import { Badge, Card, Loading, Table, Td, ago, useApi, PageInfo } from "../ui";
+import { ListBar } from "../ListBar";
 
 type Person = { tenantId: string; business: string; kind: "owner" | "super admin" | "staff" | "agent" | "installer"; name: string; email: string; status: string; lastLoginAt?: string | null };
+
+const KINDS: [Person["kind"] | "all", string][] = [["all", "Everyone"], ["owner", "Owners"], ["staff", "Staff"], ["agent", "Agents"], ["installer", "Installers"], ["super admin", "Super admin"]];
 
 export default function PeoplePage() {
   const { data, error } = useApi<{ people: Person[] }>("/api/super/people");
   const [query, setQuery] = useState("");
-  const [kind, setKind] = useState("all");
+  const [kind, setKind] = useState<Person["kind"] | "all">("all");
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (data?.people ?? []).filter((p) => (kind === "all" || p.kind === kind) && (!q || `${p.name} ${p.email} ${p.business}`.toLowerCase().includes(q)));
@@ -20,20 +22,18 @@ export default function PeoplePage() {
   return (
     <>
       <PageInfo>Everyone with a login on the platform: business owners, their staff, their agents and their installers.</PageInfo>
-      <div className="mb-4 flex flex-wrap gap-3">
-        <div className="relative min-w-[240px] flex-1">
-          <Search size={16} className="absolute left-3 top-3 text-faint" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, email or business" className={`${inputClass} pl-9`} />
-        </div>
-        <select value={kind} onChange={(e) => setKind(e.target.value)} className={`${inputClass} w-auto`}>
-          <option value="all">Everyone</option><option value="owner">Owners</option><option value="staff">Staff</option><option value="agent">Agents</option><option value="installer">Installers</option><option value="super admin">Super admin</option>
-        </select>
-      </div>
-      <Card>
-        <Table head={["Name", "Email", "Role", "Business", "Status", "Last signed in"]} empty={rows.length ? undefined : "No one matches."}>
+      <ListBar
+        query={query} onQuery={setQuery} placeholder="Search by name, email or business" testId="role" value={kind} onPick={setKind}
+        pills={KINDS.map(([id, label]) => ({ id, label, count: id === "all" ? data.people.length : data.people.filter((p) => p.kind === id).length }))}
+      />
+      <Card flush>
+        <Table head={["Person", "Role", "Business", "Status", "Last signed in"]} empty={rows.length ? undefined : "No one matches."}>
           {rows.map((p, i) => (
             <tr key={`${p.email}-${p.kind}-${i}`}>
-              <Td className="font-semibold text-ink">{p.name || "—"}</Td><Td>{p.email || "—"}</Td>
+              <Td>
+                <span className="block font-semibold text-ink">{p.name || "—"}</span>
+                {p.email && <span className="block text-xs text-muted [overflow-wrap:anywhere]">{p.email}</span>}
+              </Td>
               <Td><Badge tone={p.kind === "super admin" ? "blue" : p.kind === "owner" ? "green" : "grey"}>{p.kind}</Badge></Td>
               <Td><Link href={`/super-admin/businesses/${p.tenantId}`} className="hover:text-ink">{p.business}</Link></Td>
               <Td><Badge tone={/^active$/i.test(p.status) ? "green" : /suspend/i.test(p.status) ? "red" : "amber"}>{p.status || "—"}</Badge></Td>

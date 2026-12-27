@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
-import { ExternalLink, LifeBuoy, Search } from "lucide-react";
+import { ExternalLink, LifeBuoy } from "lucide-react";
 
-import { purgeLocalCache } from "@/components/dashboard/context/localCache";
+import { PeriodPicker, newPeriod, selBounds, selLabel, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import {
-  Badge, Card, ContactLinks, Loading, SubscriptionBadge, Table, Td, ago, api, inputClass, money, useApi,
+  Badge, Card, ContactLinks, Loading, SubscriptionBadge, Table, Td, ago, money, useApi,
   type HelpReason, type Owner, type Subscription, PageInfo } from "../ui";
 import { dayText } from "@/lib/dates";
+import { ListBar } from "../ListBar";
+import { openDashboard } from "../openDashboard";
+import { dayMs, sumDays } from "../period";
 
 export type TenantRow = {
   id: string; tag: string; name: string; status: "active" | "suspended"; createdAt: string;
@@ -27,31 +30,10 @@ export type TenantRow = {
   help: HelpReason[];
 };
 
-type SalesWindow = "today" | "7d" | "30d" | "all";
-const WINDOWS: { id: SalesWindow; label: string }[] = [
-  { id: "today", label: "Today" },
-  { id: "7d", label: "7 days" },
-  { id: "30d", label: "30 days" },
-  { id: "all", label: "All time" },
-];
-
-/** Sales in the chosen window (days are "YYYY-MM-DD"; today counts as one of the 7 / 30). */
-function salesIn(days: TenantRow["voucherSales"], w: SalesWindow) {
-  const out = { n: 0, on: 0, m: {} as Record<string, number> };
-  if (!days) return out;
-  const from = new Date();
-  from.setHours(0, 0, 0, 0);
-  if (w === "7d") from.setDate(from.getDate() - 6);
-  if (w === "30d") from.setDate(from.getDate() - 29);
-  const pad = (x: number) => String(x).padStart(2, "0");
-  const fromKey = w === "all" ? "" : `${from.getFullYear()}-${pad(from.getMonth() + 1)}-${pad(from.getDate())}`;
-  for (const [d, row] of Object.entries(days)) {
-    if (d < fromKey) continue;
-    out.n += row.n;
-    out.on += row.on;
-    for (const [cur, v] of Object.entries(row.m)) out.m[cur] = Math.round(((out.m[cur] ?? 0) + v) * 100) / 100;
-  }
-  return out;
+/** Vouchers sold in the chosen dates: how many, how many of them online, and their worth. */
+function salesIn(days: TenantRow["voucherSales"], start: number, end: number) {
+  const on = Object.entries(days ?? {}).reduce((n, [d, row]) => (dayMs(d) >= start && dayMs(d) < end ? n + row.on : n), 0);
+  return { ...sumDays(days, start, end), on };
 }
 
 type Filter = "all" | "help" | "norouter" | "trial" | "paid" | "grace" | "locked" | "free" | "testing" | "suspended";
@@ -75,19 +57,18 @@ function BusinessesList() {
   const [filter, setFilter] = useState<Filter>(initial);
   const router = useRouter();
   const [opening, setOpening] = useState<string | null>(null);
-  const [salesWindow, setSalesWindow] = useState<SalesWindow>("30d");
+  const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("month"));
+  const [nowMs] = useState(() => Date.now());
 
   // Straight into a business's own dashboard, to see what they see and help them.
-  async function openDashboard(tenantId: string) {
+  async function open(tenantId: string) {
     setOpening(tenantId);
     try {
-      await api("/api/super/view", { method: "POST", body: JSON.stringify({ tenantId }) });
-      purgeLocalCache(); // never mix this business's data with another's cached copy
-      window.location.assign("/dashboards");
+      await openDashboard(tenantId);
     } catch (e) {
-      setOpening(null);
       window.alert(e instanceof Error ? e.message : "Could not open the dashboard.");
     }
+    setOpening(null);
   }
 
   const rows = useMemo(() => {
@@ -99,70 +80,37 @@ function BusinessesList() {
   }, [data, query, filter]);
 
   if (!data) return <Loading error={error} />;
+  const { start, end } = selBounds(period, nowMs, 0);
+  const total = rows.reduce((acc, t) => {
+    const x = salesIn(t.voucherSales, start, end);
+    acc.n += x.n;
+    for (const [cur, v] of Object.entries(x.m)) acc.m[cur] = Math.round(((acc.m[cur] ?? 0) + v) * 100) / 100;
+    return acc;
+  }, { n: 0, m: {} as Record<string, number> });
   const count = (f: Filter) => data.tenants.filter((t) => matches(t, f)).length;
   const FILTERS: { id: Filter; label: string }[] = [
     { id: "all", label: "All" },
     { id: "help", label: "Needs help" },
-    { id: "norouter", label: "No router yet" },
+    { id: "norouter", label: "No router" },
     { id: "free", label: "Free access" },
     { id: "trial", label: "On trial" },
     { id: "paid", label: "Paid" },
     { id: "grace", label: "In grace" },
     { id: "locked", label: "Deactivated" },
     { id: "suspended", label: "Suspended" },
-    { id: "testing", label: "Testing accounts" },
+    { id: "testing", label: "Testing" },
   ];
 
   return (
     <>
       <PageInfo>Everyone who has created an account. Search by name, email or phone; open one to see its details and help them.</PageInfo>
 
-      <div className="mb-3 flex flex-wrap gap-2">
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            data-testid={`filter-${f.id}`}
-            onClick={() => setFilter(f.id)}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${filter === f.id ? "bg-primary text-on-primary" : "border border-line-strong bg-surface text-ink-2 hover:bg-soft"}`}
-          >
-            {f.label} <span className={filter === f.id ? "opacity-70" : "text-faint"}>{count(f.id)}</span>
-          </button>
-        ))}
-      </div>
-      <div className="relative mb-4">
-        <Search size={16} className="absolute left-3 top-3 text-faint" />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by business, owner, email or phone" className={`${inputClass} pl-9`} />
-      </div>
+      <ListBar query={query} onQuery={setQuery} placeholder="Search by business, owner, email or phone" pills={FILTERS.map((f) => ({ ...f, count: count(f.id) }))} value={filter} onPick={setFilter}>
+        <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} testId="sales-period" />
+      </ListBar>
 
-      <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="sales-window">
-        <span className="text-xs font-bold uppercase tracking-wide text-faint">Sales for</span>
-        <div className="inline-flex overflow-hidden rounded-lg border border-line-strong bg-surface">
-          {WINDOWS.map((w) => (
-            <button
-              key={w.id}
-              type="button"
-              data-testid={`sales-window-${w.id}`}
-              onClick={() => setSalesWindow(w.id)}
-              className={`px-3 py-1.5 text-xs font-semibold ${salesWindow === w.id ? "bg-primary text-on-primary" : "text-ink-2 hover:bg-soft"}`}
-            >
-              {w.label}
-            </button>
-          ))}
-        </div>
-        {(() => {
-          const all = rows.reduce((acc, t) => {
-            const x = salesIn(t.voucherSales, salesWindow);
-            acc.n += x.n;
-            for (const [cur, v] of Object.entries(x.m)) acc.m[cur] = Math.round(((acc.m[cur] ?? 0) + v) * 100) / 100;
-            return acc;
-          }, { n: 0, m: {} as Record<string, number> });
-          return <span className="text-sm text-muted" data-testid="sales-window-total">All shown: <b className="text-ink">{money(all.m)}</b> · {all.n} voucher{all.n === 1 ? "" : "s"} sold</span>;
-        })()}
-      </div>
-
-      <Card>
-        <Table head={["Business", "Owner", "Contact", "Subscription", "Routers", `Sales (${WINDOWS.find((w) => w.id === salesWindow)?.label.toLowerCase()})`, "Last seen", "Joined", ""]} empty={rows.length ? undefined : "No businesses match."}>
+      <Card title={`${rows.length} business${rows.length === 1 ? "" : "es"}`} action={<p className="text-sm text-muted" data-testid="sales-total">Sales, {selLabel(period, nowMs).split(" · ").pop()}: <b className="text-ink">{money(total.m)}</b> · {total.n} voucher{total.n === 1 ? "" : "s"} sold</p>}>
+        <Table head={["Business", "Owner", "Subscription", "Routers", "Sales", "Last seen", ""]} empty={rows.length ? undefined : "No businesses match."}>
           {rows.map((t) => (
             <tr
               key={t.id}
@@ -185,9 +133,8 @@ function BusinessesList() {
                 )}
               </Td>
               <Td>
-                {t.owner ? <>{t.owner.name || "—"}<p className="text-xs text-faint">{t.owner.email || t.owner.phone}</p></> : "—"}
+                {t.owner ? <>{t.owner.name || "—"}<p className="text-xs text-faint [overflow-wrap:anywhere]">{t.owner.email || t.owner.phone}</p><div className="mt-1.5"><ContactLinks owner={t.owner} compact /></div></> : "—"}
               </Td>
-              <Td><ContactLinks owner={t.owner} compact /></Td>
               <Td>
                 <SubscriptionBadge sub={t.subscription} suspended={t.status === "suspended"} />
                 {t.billing.autoRenew && <p className="mt-1 text-xs text-emerald-700">Auto-renew on</p>}
@@ -197,7 +144,7 @@ function BusinessesList() {
               </Td>
               <Td className="whitespace-nowrap">
                 <span data-testid="business-sales">{(() => {
-                  const x = salesIn(t.voucherSales, salesWindow);
+                  const x = salesIn(t.voucherSales, start, end);
                   return x.n === 0 ? <span className="text-faint">no sales</span> : (
                     <>
                       <span className="font-semibold text-ink">{money(x.m)}</span>
@@ -206,15 +153,14 @@ function BusinessesList() {
                   );
                 })()}</span>
               </Td>
-              <Td className="whitespace-nowrap">{ago(t.owner?.lastLoginAt)}</Td>
-              <Td className="whitespace-nowrap">{dayText(t.createdAt)}</Td>
+              <Td className="whitespace-nowrap">{ago(t.owner?.lastLoginAt)}<p className="text-xs text-faint">Joined {dayText(t.createdAt)}</p></Td>
               <Td>
                 <button
                   type="button"
                   data-testid="open-dashboard"
                   disabled={opening !== null}
-                  onClick={() => openDashboard(t.id)}
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-on-primary hover:bg-[#333] disabled:opacity-50"
+                  onClick={() => void open(t.id)}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50"
                 >
                   <ExternalLink size={13} /> {opening === t.id ? "Opening…" : "Open dashboard"}
                 </button>

@@ -5,9 +5,8 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Search } from "lucide-react";
+import { ArrowLeft, Bell } from "lucide-react";
 
-import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 import { DeviceList } from "@/components/dashboard/networkmap/DeviceList";
 import type { DeviceKind, NetworkMapData } from "@/components/dashboard/networkmap/layout";
 import { isThere, MapDetails } from "@/components/dashboard/networkmap/MapDetails";
@@ -15,8 +14,10 @@ import { FormPicker } from "@/components/dashboard/networkmap/MapForm";
 import { NetworkMapView } from "@/components/dashboard/networkmap/NetworkMapView";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { HealthTag } from "@/components/dashboard/routers/StatusLight";
+import { ListBar } from "../ListBar";
+import { openDashboard } from "../openDashboard";
 import { Toggle } from "../Toggle";
-import { api, inputClass, Loading, PageInfo, primaryButton, Stat, Table, Td, useApi } from "../ui";
+import { api, Card, inputClass, Loading, PageInfo, primaryButton, quietButton, Table, Td, useApi } from "../ui";
 
 type Row = { tenantId: string; business: string; ip: string; router: string; online: boolean; reporting: boolean; byLogins: boolean; on: number; off: { name: string; kind: DeviceKind; port: string }[]; cut: number; people: number };
 
@@ -26,9 +27,7 @@ function OneRouter({ tenant, ip }: { tenant: string; ip: string }) {
   const [problem, setProblem] = useState<string | null>(null);
   async function open() {
     try {
-      await api("/api/super/view", { method: "POST", body: JSON.stringify({ tenantId: tenant }) });
-      purgeLocalCache(); // never mix this business's data with another's cached copy
-      window.location.assign(`/dashboards/configuration/network-map?router=${encodeURIComponent(ip)}`);
+      await openDashboard(tenant, `/dashboards/configuration/network-map?router=${encodeURIComponent(ip)}`);
     } catch (e) {
       setProblem((e as Error).message);
     }
@@ -99,39 +98,42 @@ function AlertSettings() {
   );
 }
 
+type Show = "all" | "off" | "offline";
+const shows = (r: Row, show: Show) => show === "all" || (show === "off" ? r.off.length > 0 : !r.online && !r.byLogins);
+
 function AllNetworks() {
   const { data, error } = useApi<{ routers: Row[] }>("/api/super/network");
   const [query, setQuery] = useState("");
-  const [show, setShow] = useState("all");
+  const [show, setShow] = useState<Show>("all");
+  const [alerts, setAlerts] = useState(false);
   if (!data) return <Loading error={error} />;
   const all = data.routers;
   const q = query.trim().toLowerCase();
   const rows = all
-    .filter((r) => (show === "all" || (show === "off" ? r.off.length > 0 : !r.online && !r.byLogins)) && (!q || `${r.business} ${r.router} ${r.off.map((o) => o.name).join(" ")}`.toLowerCase().includes(q)))
+    .filter((r) => shows(r, show) && (!q || `${r.business} ${r.router} ${r.off.map((o) => o.name).join(" ")}`.toLowerCase().includes(q)))
     .sort((a, b) => b.off.length - a.off.length || Number(a.online) - Number(b.online) || a.business.localeCompare(b.business));
-  const sum = (f: (r: Row) => number) => all.reduce((n, r) => n + f(r), 0);
+  const sum = (f: (r: Row) => number) => rows.reduce((n, r) => n + f(r), 0);
   return (
     <>
       <PageInfo>Every router and gateway with the access points, links and switches heard on it. Ones with something off come first. Open one to see its map and the clients on each device.</PageInfo>
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="network-summary">
-        <Stat label="Routers online" value={`${sum((r) => Number(r.online))} of ${all.length}`} />
-        <Stat label="Devices on" value={sum((r) => r.on)} />
-        <Stat label="Devices off" value={sum((r) => r.off.length + r.cut)} />
-        <Stat label="Clients online" value={sum((r) => r.people)} />
-      </div>
-      <AlertSettings />
-      <div className="mb-4 flex flex-wrap gap-3">
-        <div className="relative min-w-[240px] flex-1">
-          <Search size={16} className="absolute left-3 top-3 text-faint" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by business, router or device" className={`${inputClass} pl-9`} />
-        </div>
-        <select value={show} onChange={(e) => setShow(e.target.value)} aria-label="Show" className={`${inputClass} sm:w-auto!`}>
-          <option value="all">All routers</option>
-          <option value="off">With a device off</option>
-          <option value="offline">Router offline</option>
-        </select>
-      </div>
-      <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+      <ListBar
+        query={query} onQuery={setQuery} placeholder="Search by business, router or device" testId="network" value={show} onPick={setShow}
+        pills={([["all", "All routers"], ["off", "With a device off"], ["offline", "Router offline"]] as const).map(([id, label]) => ({ id, label, count: all.filter((r) => shows(r, id)).length }))}
+      >
+        <button type="button" aria-expanded={alerts} onClick={() => setAlerts((v) => !v)} className={`inline-flex items-center gap-2 ${quietButton}`} data-testid="alerts-button"><Bell size={15} /> Alerts</button>
+      </ListBar>
+      {alerts && <AlertSettings />}
+      <Card
+        flush title={`${rows.length} router${rows.length === 1 ? "" : "s"}`}
+        action={(
+          <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted" data-testid="network-summary">
+            <span><b className="text-ink">{sum((r) => Number(r.online))}</b> routers online</span>
+            <span><b className="text-ink">{sum((r) => r.on)}</b> devices on</span>
+            <span><b className="text-ink">{sum((r) => r.off.length + r.cut)}</b> devices off</span>
+            <span><b className="text-ink">{sum((r) => r.people)}</b> clients online</span>
+          </p>
+        )}
+      >
         <Table head={["Business", "Router", "State", "Devices on", "Off", "Clients", ""]} empty={rows.length ? undefined : all.length ? "Nothing matches." : "No routers yet."}>
           {rows.map((r) => (
             <tr key={`${r.tenantId}|${r.ip}`} data-testid="network-row">
@@ -145,7 +147,7 @@ function AllNetworks() {
             </tr>
           ))}
         </Table>
-      </div>
+      </Card>
     </>
   );
 }

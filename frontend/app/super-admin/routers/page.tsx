@@ -1,14 +1,16 @@
 "use client";
 
-// Every router in every business, in one place: live status (from check-ins), which group it is in
-// (Active = setup finished, Pending = not finished, Archived = finished but unused for 30 days), the
-// business and site it belongs to, and what has happened on it lately. Read-only; open a business to act.
+// Every router in every business, in one place: live status (from check-ins), the ones whose setup was never
+// finished, the ones unused for 30 days, the business and site each belongs to, and what has happened on it
+// lately. Read-only; open a business to act.
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, Suspense, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight, Search } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { ChevronDown, ChevronRight } from "lucide-react";
 
-import { Badge, Card, Loading, Table, Td, ago, inputClass, useApi, PageInfo } from "../ui";
+import { ListBar } from "../ListBar";
+import { Badge, Card, Loading, Table, Td, ago, inputClass, quietButton, useApi, PageInfo } from "../ui";
 
 type Live = "online" | "offline" | "disabled";
 type Group = "active" | "pending" | "archived";
@@ -47,22 +49,22 @@ type Setup = {
   updatedAtMs: number;
 };
 
-const TABS: Array<[Group | "all", string]> = [
-  ["active", "Active"],
-  ["pending", "Pending"],
-  ["archived", "Archived"],
-  ["all", "All routers"],
+type Show = "all" | "online" | "offline" | "disabled" | "unfinished" | "archived";
+const SHOWS: [Show, string][] = [
+  ["all", "All routers"], ["online", "Online"], ["offline", "Offline"], ["disabled", "Disabled"], ["unfinished", "Unfinished"], ["archived", "Not used for a month"],
 ];
+const shows = (r: PlatformRouter, show: Show) =>
+  show === "all" || (show === "unfinished" ? r.group === "pending" : show === "archived" ? r.group === "archived" : r.live === show);
 const LIVE_BADGE: Record<Live, { tone: "green" | "red" | "grey"; label: string }> = {
   online: { tone: "green", label: "Online" },
   offline: { tone: "red", label: "Offline" },
   disabled: { tone: "grey", label: "Disabled" },
 };
 
-export default function PlatformRoutersPage() {
+function PlatformRouters({ first }: { first: Show }) {
   const { data, error } = useApi<{ routers: PlatformRouter[]; setups: Setup[] }>("/api/super/routers", 10000);
-  const [tab, setTab] = useState<Group | "all">("active");
-  const [live, setLive] = useState<"any" | Live>("any");
+  const [show, setShow] = useState<Show>(first);
+  const [allEvents, setAllEvents] = useState(false);
   const [business, setBusiness] = useState("all");
   const [site, setSite] = useState("all");
   const [query, setQuery] = useState("");
@@ -71,30 +73,28 @@ export default function PlatformRoutersPage() {
   const routers = useMemo(() => data?.routers ?? [], [data]);
   const setups = useMemo(() => data?.setups ?? [], [data]);
   const businesses = useMemo(
-    () => [...new Map(routers.map((r) => [r.tenantId, r.business])).entries()].sort((a, b) => a[1].localeCompare(b[1])),
-    [routers],
+    () => [...new Map([...routers, ...setups].map((r) => [r.tenantId, r.business])).entries()].sort((a, b) => a[1].localeCompare(b[1])),
+    [routers, setups],
   );
   const sites = useMemo(
-    () => [...new Set(routers.filter((r) => business === "all" || r.tenantId === business).map((r) => r.site).filter(Boolean))].sort(),
-    [routers, business],
+    () => [...new Set([...routers, ...setups].filter((r) => business === "all" || r.tenantId === business).map((r) => r.site).filter(Boolean))].sort(),
+    [routers, setups, business],
   );
 
   const matches = (text: string) => !query.trim() || text.toLowerCase().includes(query.trim().toLowerCase());
   const rows = routers.filter(
     (r) =>
-      (tab === "all" || r.group === tab) &&
-      (live === "any" || r.live === live) &&
+      shows(r, show) &&
       (business === "all" || r.tenantId === business) &&
       (site === "all" || r.site === site) &&
       matches(`${r.name} ${r.ip} ${r.business} ${r.site} ${r.owner?.name ?? ""} ${r.owner?.email ?? ""} ${r.model}`),
   );
   const setupRows = setups.filter(
     (s) =>
-      (tab === "pending" || tab === "all") &&
-      live === "any" &&
+      (show === "unfinished" || show === "all") &&
       (business === "all" || s.tenantId === business) &&
       (site === "all" || s.site === site) &&
-      matches(`${s.name} ${s.business} ${s.site} ${s.owner?.name ?? ""} ${s.owner?.email ?? ""}`),
+      matches(`${s.name} ${s.vendor} ${s.business} ${s.site} ${s.owner?.name ?? ""} ${s.owner?.email ?? ""}`),
   );
 
   const feed = useMemo(
@@ -109,71 +109,30 @@ export default function PlatformRoutersPage() {
 
   if (!data) return <Loading error={error} />;
 
-  const count = (g: Group) => routers.filter((r) => r.group === g).length;
-  const online = routers.filter((r) => r.live === "online").length;
-  const offline = routers.filter((r) => r.live === "offline").length;
-  const pendingTotal = count("pending") + setups.length;
-
   return (
     <>
-      <PageInfo>Every router in every business, updated every 10 seconds.</PageInfo>
+      <PageInfo>Every router in every business, updated every 10 seconds. Click one for its details and what happened on it lately. Unfinished routers were started but never connected: a good reason to call the owner.</PageInfo>
 
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="platform-router-stats">
-        <Tile label="All routers" value={routers.length} onClick={() => { setTab("all"); setLive("any"); }} />
-        <Tile label="Online" value={online} dot="#16a34a" onClick={() => { setTab("all"); setLive("online"); }} />
-        <Tile label="Offline" value={offline} dot="#dc2626" onClick={() => { setTab("all"); setLive("offline"); }} />
-        <Tile label="Active" value={count("active")} onClick={() => { setTab("active"); setLive("any"); }} />
-        <Tile label="Pending" value={pendingTotal} dot="#f59e0b" onClick={() => { setTab("pending"); setLive("any"); }} />
-        <Tile label="Archived" value={count("archived")} onClick={() => { setTab("archived"); setLive("any"); }} />
-      </div>
-
-      <div className="mb-3 flex flex-wrap items-center gap-2" role="tablist" data-testid="platform-router-tabs">
-        {TABS.map(([id, label]) => {
-          const n = id === "all" ? routers.length + setups.length : id === "pending" ? pendingTotal : count(id);
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              onClick={() => setTab(id)}
-              className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${tab === id ? "bg-ink text-surface" : "text-ink-2 hover:bg-soft"}`}
-            >
-              {label} <span className="ml-1 tabular-nums opacity-70">{n}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="mb-4 flex flex-wrap gap-2">
-        <div className="relative min-w-[220px] flex-1">
-          <Search size={16} className="absolute left-3 top-3 text-faint" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search router, IP, business, owner or site" className={`${inputClass} pl-9`} />
-        </div>
-        <select value={live} onChange={(e) => setLive(e.target.value as "any" | Live)} className={`${inputClass} w-auto`} aria-label="Status">
-          <option value="any">Any status</option>
-          <option value="online">Online</option>
-          <option value="offline">Offline</option>
-          <option value="disabled">Disabled</option>
-        </select>
-        <select value={business} onChange={(e) => { setBusiness(e.target.value); setSite("all"); }} className={`${inputClass} w-auto`} aria-label="Business">
+      <ListBar
+        query={query} onQuery={setQuery} placeholder="Search router, IP, business, owner or site" testId="routers" value={show} onPick={setShow}
+        pills={SHOWS.map(([id, label]) => ({ id, label, count: routers.filter((r) => shows(r, id)).length + (id === "all" || id === "unfinished" ? setups.length : 0) })).filter((p) => p.id !== "disabled" || p.count > 0 || show === "disabled")}
+      >
+        <select value={business} onChange={(e) => { setBusiness(e.target.value); setSite("all"); }} className={`${inputClass} w-auto! max-w-60`} aria-label="Business">
           <option value="all">All businesses</option>
-          {businesses.map(([id, name]) => (
-            <option key={id} value={id}>{name}</option>
-          ))}
+          {businesses.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
-        <select value={site} onChange={(e) => setSite(e.target.value)} className={`${inputClass} w-auto`} aria-label="Site">
-          <option value="all">All sites</option>
-          {sites.map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </select>
-      </div>
+        {business !== "all" && sites.length > 1 && (
+          <select value={site} onChange={(e) => setSite(e.target.value)} className={`${inputClass} w-auto! max-w-48`} aria-label="Site">
+            <option value="all">All sites</option>
+            {sites.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        )}
+      </ListBar>
 
       <Card flush>
         <Table
-          head={["Router", "Status", "Business", "Site", "Users", "Load", "Last check-in"]}
-          empty={rows.length || setupRows.length ? undefined : "No routers match."}
+          head={["Router", "Status", "Business", "Site", "Users", "Load", "Last seen"]}
+          empty={rows.length || setupRows.length ? undefined : query || business !== "all" ? "No routers match." : show === "unfinished" ? "No unfinished routers. Every router that was started has connected." : "No routers here."}
         >
           {rows.map((r) => {
             const key = `${r.tenantId}-${r.ip}`;
@@ -187,14 +146,14 @@ export default function PlatformRoutersPage() {
                       {r.name}
                     </span>
                     <span className="block pl-5 font-mono text-xs font-normal text-muted">
-                      {r.ip} · {r.vendor}{r.model ? ` ${r.model}` : ""}
+                      {r.ip.startsWith("pending-") ? "" : `${r.ip} · `}{r.vendor}{r.model ? ` ${r.model}` : ""}
                     </span>
                   </Td>
                   <Td>
                     <div className="flex flex-wrap gap-1">
                       <Badge tone={LIVE_BADGE[r.live].tone}>{LIVE_BADGE[r.live].label}</Badge>
-                      {r.group === "pending" && <Badge tone="amber">Pending</Badge>}
-                      {r.group === "archived" && <Badge tone="grey">Archived</Badge>}
+                      {r.group === "pending" && <Badge tone="amber">Setup not finished</Badge>}
+                      {r.group === "archived" && <Badge tone="grey">Not used</Badge>}
                       {r.lastError && <Badge tone="red">Error</Badge>}
                     </div>
                   </Td>
@@ -246,19 +205,19 @@ export default function PlatformRoutersPage() {
             <tr key={`setup-${s.tenantId}-${s.token}`} data-testid="platform-setup-row">
               <Td className="font-semibold text-ink">
                 {s.name || <span className="text-faint">No name yet</span>}
-                <span className="block text-xs font-normal text-muted">{s.vendor} · add not finished</span>
+                <span className="block text-xs font-normal text-muted">{s.vendor}</span>
               </Td>
               <Td>
-                <Badge tone="amber">{s.stage === "command" ? "Waiting for router" : "Filling in details"}</Badge>
+                <Badge tone="amber">{s.stage === "command" ? "Waiting for the router" : "Stopped at the details"}</Badge>
               </Td>
               <Td>
                 <Link href={`/super-admin/businesses/${s.tenantId}`} className="font-semibold text-ink hover:underline">{s.business}</Link>
-                {s.owner && <span className="block text-xs text-muted">{s.owner.name || s.owner.email}</span>}
+                {s.owner && <span className="block text-xs text-muted">{[s.owner.name, s.owner.email].filter(Boolean).join(" · ")}</span>}
               </Td>
               <Td>{s.site || <span className="text-faint">—</span>}</Td>
               <Td className="text-faint">—</Td>
               <Td className="text-faint">—</Td>
-              <Td className="text-xs">{s.updatedAtMs ? `Changed ${ago(new Date(s.updatedAtMs).toISOString())}` : "—"}</Td>
+              <Td className="text-xs">{s.updatedAtMs ? `Changed ${ago(new Date(s.updatedAtMs).toISOString())}` : "—"}{s.startedAtMs ? <span className="block text-muted">Started {ago(new Date(s.startedAtMs).toISOString())}</span> : null}</Td>
             </tr>
           ))}
         </Table>
@@ -268,7 +227,7 @@ export default function PlatformRoutersPage() {
         <Card title="Router activity" subtitle="Latest events on the routers listed above, newest first.">
           {feed.length ? (
             <ul className="divide-y divide-line-soft text-sm" data-testid="platform-router-feed">
-              {feed.map((a, i) => (
+              {(allEvents ? feed : feed.slice(0, 8)).map((a, i) => (
                 <li key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2">
                   <span className="w-24 shrink-0 text-xs text-muted">{ago(a.at)}</span>
                   <span className="font-semibold text-ink">{a.router}</span>
@@ -280,20 +239,20 @@ export default function PlatformRoutersPage() {
           ) : (
             <p className="text-sm text-faint">No router activity recorded yet.</p>
           )}
+          {!allEvents && feed.length > 8 && <button type="button" onClick={() => setAllEvents(true)} className={`mt-3 ${quietButton}`}>Show more</button>}
         </Card>
       </div>
     </>
   );
 }
 
-function Tile({ label, value, dot, onClick }: { label: string; value: number; dot?: string; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="rounded-xl border border-line bg-surface px-4 py-3 text-left hover:bg-soft-2">
-      <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-        {dot && <span className="h-2 w-2 rounded-full" style={{ background: dot }} />}
-        {label}
-      </p>
-      <p className="text-2xl font-black tabular-nums text-ink">{value}</p>
-    </button>
-  );
+/** Starts afresh when the address asks for another list (a menu search result opened from this same page). */
+function RoutersByAddress() {
+  const asked = useSearchParams().get("show");
+  const first = SHOWS.find(([id]) => id === asked)?.[0] ?? "all";
+  return <PlatformRouters key={first} first={first} />;
+}
+
+export default function PlatformRoutersPage() {
+  return <Suspense fallback={<Loading error={null} />}><RoutersByAddress /></Suspense>;
 }

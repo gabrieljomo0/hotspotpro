@@ -5,7 +5,6 @@ import { RefreshButton } from "@/components/dashboard/layout/RefreshButton";
 // one product: the same left sidebar (colors, spacing, active link), the same white top bar, the same page background.
 
 import { NavArrows } from "@/components/dashboard/shared/NavArrows";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Wifi } from "lucide-react";
@@ -14,6 +13,7 @@ import { ThemePicker } from "@/components/dashboard/layout/ThemePicker";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { signOutAndLeave } from "@/lib/signOut";
 import { SuperNav, pageLabel } from "./SuperNav";
+import { DASHBOARD_TAB, openDashboard } from "./openDashboard";
 
 export default function SuperAdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -39,6 +39,9 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
       .then((me) => setName(me?.name || me?.email || ""))
       .catch(() => undefined);
   }, []);
+
+  // Super admin in the dashboards' own tab (someone went back in it): let the next dashboard open a new one.
+  useEffect(() => { if (window.name === DASHBOARD_TAB) window.name = ""; }, []);
 
   useEffect(() => setMobileOpen(false), [pathname]);
 
@@ -82,10 +85,10 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
         <nav className="px-3 pb-2">
           <SuperNav onOpenMenu={openMenu} onNavigate={closeMenu} />
           <div role="separator" className="mx-2 my-2 border-t border-line-strong" />
-          <Link href="/dashboards" className="flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-sm text-ink-2 transition-colors hover:bg-line hover:text-ink">
+          <button type="button" data-testid="my-own-dashboard" onClick={() => void openDashboard(null).catch(() => window.alert("Could not open your dashboard. Try again."))} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-sm text-ink-2 transition-colors hover:bg-line hover:text-ink">
             <LayoutDashboard size={16} className="shrink-0" />
             <span className="truncate">My own dashboard</span>
-          </Link>
+          </button>
           <div className="mx-1 mt-3 rounded-xl border border-line-strong bg-surface p-2.5">
             <p className="mb-1.5 px-1 text-xs font-semibold">Theme</p>
             <ThemePicker />

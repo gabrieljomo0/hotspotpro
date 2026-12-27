@@ -6,10 +6,12 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Check, Copy, Download, MessageCircle, Search } from "lucide-react";
+import { Check, Copy, Download, MessageCircle } from "lucide-react";
 
+import { PeriodPicker, newPeriod, selBounds, within, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { dayText } from "@/lib/dates";
-import { Badge, Card, Loading, PageInfo, Table, Td, api, downloadPdf, inputClass, intlDigits, primaryButton, quietButton, useApi } from "../ui";
+import { ListBar } from "../ListBar";
+import { Badge, Card, Loading, PageInfo, Table, Td, api, downloadPdf, intlDigits, primaryButton, quietButton, useApi } from "../ui";
 
 type Kind = "owner" | "agent" | "installer";
 type Contact = { id: string; kind: Kind; name: string; phone: string; email: string; business: string; tenantId: string; joinedAt: string | null; invitedAt: string | null };
@@ -32,6 +34,7 @@ function save(text: string, type: string, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+const smallButton = "inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm font-semibold text-ink-2 hover:bg-soft disabled:opacity-50";
 const oneLine = (v: string) => v.replace(/\s+/g, " ").trim();
 
 const table = (rows: Contact[]) => [
@@ -55,7 +58,8 @@ function phoneBook(rows: Contact[]) {
 export default function ContactsPage() {
   const { data, error, reload } = useApi<Data>("/api/super/contact-book", 60000);
   const [kind, setKind] = useState<Kind | "all">("all");
-  const [days, setDays] = useState("all");
+  const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("all"));
+  const [nowMs] = useState(() => Date.now());
   const [query, setQuery] = useState("");
   const [note, setNote] = useState("");
   const [copied, setCopied] = useState("");
@@ -64,12 +68,11 @@ export default function ContactsPage() {
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    // eslint-disable-next-line react-hooks/purity -- "joined in the last N days" is counted from now
-    const since = days === "all" ? 0 : Date.now() - Number(days) * 86400000;
+    const { start, end } = selBounds(period, nowMs, 0);
     return (data?.contacts ?? []).filter(
-      (c) => (kind === "all" || c.kind === kind) && (!since || (c.joinedAt && Date.parse(c.joinedAt) >= since)) && (!q || `${c.name} ${c.phone} ${c.email} ${c.business}`.toLowerCase().includes(q)),
+      (c) => (kind === "all" || c.kind === kind) && (period.id === "all" || (!!c.joinedAt && within(Date.parse(c.joinedAt), start, end, false))) && (!q || `${c.name} ${c.phone} ${c.email} ${c.business}`.toLowerCase().includes(q)),
     );
-  }, [data, kind, days, query]);
+  }, [data, kind, period, nowMs, query]);
 
   if (!data) return <Loading error={error} />;
 
@@ -104,7 +107,7 @@ export default function ContactsPage() {
   }
 
   const copyButton = (what: string, label: string, count: number, text: () => string) => (
-    <button type="button" data-testid={`copy-${what}`} disabled={!count} onClick={() => void copy(what, text())} className={`inline-flex items-center gap-1.5 ${quietButton}`}>
+    <button type="button" data-testid={`copy-${what}`} disabled={!count} onClick={() => void copy(what, text())} className={smallButton}>
       {copied === what ? <Check size={14} /> : <Copy size={14} />} {copied === what ? "Copied" : label}
     </button>
   );
@@ -112,73 +115,66 @@ export default function ContactsPage() {
   return (
     <>
       <PageInfo>
-        Everyone with an account: business owners, agents and installers. Copy and Download use the people shown below, so choose a type or search first. Numbers include the
+        Everyone with an account: business owners, agents and installers. Copy and Download use the people shown below, so choose a type, dates or search first. Numbers include the
         country code and repeated numbers are copied once. &quot;Phone contacts&quot; is a file you open on your phone to save everyone at once, then pick them in WhatsApp. People
-        who only bought WiFi are under Send messages.
+        who only bought WiFi are under Send messages. New accounts are texted their WhatsApp group link automatically once its link is in Settings.
       </PageInfo>
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        {(["all", ...KINDS] as const).map((k) => (
-          <button
-            key={k}
-            type="button"
-            data-testid={`kind-${k}`}
-            aria-pressed={kind === k}
-            onClick={() => { setKind(k); setAsking(false); }}
-            className={`rounded-full border px-4 py-2 text-sm font-semibold ${kind === k ? "border-primary bg-primary text-on-primary" : "border-line bg-surface text-ink-2 hover:bg-soft"}`}
-          >
-            {k === "all" ? "Everyone" : KIND[k].many} {k === "all" ? data.contacts.length : data.contacts.filter((c) => c.kind === k).length}
-          </button>
-        ))}
-      </div>
+      <ListBar
+        query={query} onQuery={(v) => { setQuery(v); setAsking(false); }} placeholder="Search by name, number, email or business"
+        testId="kind" value={kind} onPick={(k) => { setKind(k); setAsking(false); }}
+        pills={(["all", ...KINDS] as const).map((k) => ({ id: k, label: k === "all" ? "Everyone" : KIND[k].many, count: k === "all" ? data.contacts.length : data.contacts.filter((c) => c.kind === k).length }))}
+      >
+        <span className="text-xs font-semibold text-muted">Joined</span>
+        <PeriodPicker value={period} onChange={(v) => { setPeriod(v); setAsking(false); }} nowMs={nowMs} testId="joined-period" />
+      </ListBar>
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        <div className="relative min-w-[220px] flex-1">
-          <Search size={16} className="absolute left-3 top-3 text-faint" />
-          <input value={query} onChange={(e) => { setQuery(e.target.value); setAsking(false); }} placeholder="Search by name, number, email or business" className={`${inputClass} pl-9`} />
+      {(noLink.length > 0 || note) && (
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-2">
+          {noLink.length > 0 && (
+            <span>
+              No WhatsApp group link yet for {noLink.map((k) => KIND[k].many.toLowerCase()).join(", ")}. <Link href="/super-admin/settings" className="font-semibold underline">Add it in Settings</Link>
+            </span>
+          )}
+          {note && <span role="status" className="font-semibold text-ink">{note}</span>}
         </div>
-        <select aria-label="When they joined" value={days} onChange={(e) => { setDays(e.target.value); setAsking(false); }} className={`${inputClass} sm:max-w-[190px]`}>
-          <option value="all">Joined any time</option>
-          <option value="1">Last 24 hours</option>
-          <option value="7">Last 7 days</option>
-          <option value="30">Last 30 days</option>
-        </select>
-      </div>
+      )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        {copyButton("phones", `Copy ${plural(phones.length, "number")}`, phones.length, () => phones.join("\n"))}
-        {copyButton("emails", `Copy ${plural(emails.length, "email")}`, emails.length, () => emails.join(", "))}
-        {copyButton("all", "Copy names, numbers and emails", rows.length, () => rows.map((c) => [c.name, c.phone, c.email].map(oneLine).join("\t")).join("\n"))}
-        <button type="button" data-testid="download-pdf" disabled={!rows.length} onClick={() => downloadPdf(kind === "all" ? "Contacts" : KIND[kind].many, table(rows), file)} className={`inline-flex items-center gap-1.5 ${quietButton}`}>
-          <Download size={14} /> Download PDF
-        </button>
-        <button type="button" data-testid="download-vcf" disabled={!phones.length} onClick={() => save(phoneBook(rows), "text/vcard", `${file}.vcf`)} className={`inline-flex items-center gap-1.5 ${quietButton}`}>
-          <Download size={14} /> Phone contacts
-        </button>
-      </div>
-
-      <div className="mb-4 flex flex-wrap items-center gap-3 text-sm text-ink-2" data-testid="invite-line">
-        <MessageCircle size={16} className="shrink-0" />
-        {noLink.length < KINDS.length && <span>New {KINDS.filter((k) => data.groups[k]).map((k) => KIND[k].many.toLowerCase()).join(" and ")} are texted their WhatsApp group link automatically.</span>}
-        {noLink.length > 0 && (
-          <span>
-            No group link yet for {noLink.map((k) => KIND[k].many.toLowerCase()).join(", ")}. <Link href="/super-admin/settings" className="font-semibold underline">Add it in Settings</Link>
-          </span>
+      <Card
+        flush
+        title={plural(rows.length, "contact")}
+        action={(
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2" data-testid="contact-actions">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-semibold text-muted">Copy</span>
+              {copyButton("phones", plural(phones.length, "number"), phones.length, () => phones.join("\n"))}
+              {copyButton("emails", plural(emails.length, "email"), emails.length, () => emails.join(", "))}
+              {copyButton("all", "Everything", rows.length, () => rows.map((c) => [c.name, c.phone, c.email].map(oneLine).join("\t")).join("\n"))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-semibold text-muted">Download</span>
+              <button type="button" data-testid="download-pdf" disabled={!rows.length} onClick={() => downloadPdf(kind === "all" ? "Contacts" : KIND[kind].many, table(rows), file)} className={smallButton}>
+                <Download size={14} /> PDF
+              </button>
+              <button type="button" data-testid="download-vcf" disabled={!phones.length} onClick={() => save(phoneBook(rows), "text/vcard", `${file}.vcf`)} className={smallButton}>
+                <Download size={14} /> Phone contacts
+              </button>
+            </div>
+            {waitingNumbers > 0 && (
+              <button type="button" data-testid="invite-waiting" onClick={() => { setAsking(true); setNote(""); }} className={smallButton}>
+                <MessageCircle size={14} /> Invite {waitingNumbers} to the group
+              </button>
+            )}
+          </div>
         )}
-        {waitingNumbers > 0 && !asking && (
-          <button type="button" data-testid="invite-waiting" onClick={() => { setAsking(true); setNote(""); }} className={quietButton}>Invite {waitingNumbers} not invited yet</button>
-        )}
+      >
         {asking && (
-          <>
-            <span className="font-semibold text-ink">Text {plural(waitingNumbers, "person").replace("persons", "people")} now?</span>
+          <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 text-sm md:px-5">
+            <span className="font-semibold text-ink">Text the WhatsApp group link to {plural(waitingNumbers, "person").replace("persons", "people")} who have not had it?</span>
             <button type="button" data-testid="invite-confirm" disabled={busy} onClick={() => void invite()} className={primaryButton}>{busy ? "Sending…" : "Send"}</button>
             <button type="button" disabled={busy} onClick={() => setAsking(false)} className={quietButton}>Cancel</button>
-          </>
+          </div>
         )}
-        {note && <span role="status" className="font-semibold text-ink">{note}</span>}
-      </div>
-
-      <Card flush>
         <Table head={["Name", "Number", "Type", "Business", "Joined", "Group invitation", ""]} empty={rows.length ? undefined : "No one matches."}>
           {rows.map((c) => (
             <tr key={c.id}>

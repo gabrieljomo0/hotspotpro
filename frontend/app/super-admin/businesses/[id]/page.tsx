@@ -15,7 +15,7 @@ import { AccountHelpCard } from "./AccountHelpCard";
 import { SitesView, type SiteView } from "./SitesView";
 import { PeriodPicker, newPeriod, selBounds, selLabel, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { firstDay, parseWhen, sumDays, within, type SalesDays } from "../../period";
-import { purgeLocalCache } from "@/components/dashboard/context/localCache";
+import { openDashboard } from "../../openDashboard";
 import {
   Badge, Card, ContactLinks, Loading, Stat, SubscriptionBadge, Table, Td, ago, api, bytes, dangerButton, day, inputClass, money, primaryButton, quietButton, useApi, when,
   type HelpReason, type Owner, type Subscription,
@@ -141,11 +141,7 @@ export default function BusinessDetailPage() {
   const addDays = (days: number) => run("Could not change the subscription", () => api(`/api/super/tenants/${id}/access`, { method: "POST", body: JSON.stringify({ days }) }), `Added ${days === 30 ? "1 month" : `${days} days`}.`);
 
   async function openAsBusiness(path = "/dashboards") {
-    await run("Could not open the dashboard", async () => {
-      await api("/api/super/view", { method: "POST", body: JSON.stringify({ tenantId: t.id }) });
-      purgeLocalCache(); // never mix this business's data with another's cached copy
-      window.location.assign(path);
-    });
+    await run("Could not open the dashboard", () => openDashboard(t.id, path));
   }
   // An agent's portal: open this business as super admin, then go to that agent's portal page.
   const openAgentPortal = (agentId: string) => openAsBusiness(`/agent-portal/${encodeURIComponent(agentId)}`);

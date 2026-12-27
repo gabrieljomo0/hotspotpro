@@ -5,9 +5,11 @@
 
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useMemo, useState } from "react";
-import { Search, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 
-import { Badge, Card, Loading, ago, api, inputClass, quietButton, useApi, PageInfo } from "../ui";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { ListBar } from "../ListBar";
+import { Badge, Card, Loading, Table, Td, ago, api, dangerButton, primaryButton, quietButton, useApi, PageInfo } from "../ui";
 
 type Application = {
   id: string; name: string; business?: string; phone: string; email?: string; region: string; town?: string;
@@ -47,49 +49,36 @@ export default function InstallersPage() {
   return (
     <>
     <PageInfo>Applications from the Certified Installers page (/installers). Approve someone to list them publicly. Switch the page on or off under Landing menu.</PageInfo>
-    <Card>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-lg border border-line p-1" role="tablist">
-          {TABS.map(([key, label]) => {
-            const count = all.filter((a) => a.status === key).length;
-            return (
-              <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${tab === key ? "bg-primary text-on-primary" : "text-muted"}`}>
-                {label} ({count})
-              </button>
-            );
-          })}
-        </div>
-        <div className="relative w-full max-w-xs">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <input className={`${inputClass} pl-9`} placeholder="Search name, phone or region" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </div>
-      </div>
-      {message && <p className={`mb-3 text-sm ${message.ok ? "text-ink" : "text-red-600"}`}>{message.text}</p>}
-      {!data ? (
-        <Loading error={error} />
-      ) : shown.length === 0 ? (
-        <p className="text-sm text-muted">{tab === "pending" ? "No applications waiting." : "Nobody here."}</p>
-      ) : (
-        <ul className="divide-y divide-line">
+    <ListBar
+      query={query} onQuery={setQuery} placeholder="Search by name, phone or place" testId="installers" value={tab} onPick={setTab}
+      pills={TABS.map(([id, label]) => ({ id, label, count: all.filter((a) => a.status === id).length }))}
+    />
+    {message && <p role="status" className={`mb-3 text-sm font-semibold ${message.ok ? "text-ink" : "text-red-600"}`}>{message.text}</p>}
+    {!data ? <Loading error={error} /> : (
+      <Card flush>
+        <Table head={["Installer", "Contact", "Place", "Works with", "Applied", ""]} empty={shown.length ? undefined : query ? "No one matches." : tab === "pending" ? "No applications waiting." : "Nobody here."}>
           {shown.map((a) => (
-            <li key={a.id} className="flex flex-col gap-3 py-4 md:flex-row md:items-start md:justify-between" data-testid="installer-app">
-              <div>
-                <p className="font-semibold text-ink">{a.name}{a.business ? ` · ${a.business}` : ""} {a.status === "approved" && <Badge tone="green">Certified</Badge>}</p>
-                <p className="text-sm text-ink-2">{[a.phone, a.email].filter(Boolean).join(" · ")}</p>
-                <p className="text-sm text-ink-2">{[a.town, a.region].filter(Boolean).join(", ")} · applied {ago(a.createdAt)}</p>
-                <div className="mt-1 flex flex-wrap gap-1">{a.brands.map((b) => <Badge key={b} tone="blue">{b}</Badge>)}</div>
-                {a.experience && <p className="mt-2 max-w-2xl whitespace-pre-line text-sm text-muted">{a.experience}</p>}
-              </div>
-              <div className="flex shrink-0 gap-2">
-                {a.status !== "approved" && <button type="button" className={quietButton} disabled={busy} onClick={() => act(a, "approve", `${a.name} is now a certified installer.`)} data-testid="approve">Approve</button>}
-                {a.status !== "rejected" && <button type="button" className={quietButton} disabled={busy} onClick={() => act(a, "reject", a.status === "approved" ? `${a.name} is no longer listed.` : "Rejected.")}>{a.status === "approved" ? "Take off the list" : "Reject"}</button>}
-                <button type="button" className={quietButton} disabled={busy} aria-label={`Remove ${a.name}`} onClick={() => act(a, "remove", "Removed.")}><Trash2 size={14} /></button>
-              </div>
-            </li>
+            <tr key={a.id} className="align-top" data-testid="installer-app">
+              <Td>
+                <span className="flex items-center gap-1.5 font-semibold text-ink">{a.name}{a.experience && <InfoTip label={`About ${a.name}`}><span className="block max-w-sm whitespace-pre-line text-sm font-normal leading-6">{a.experience}</span></InfoTip>}</span>
+                {a.business && <span className="block text-xs text-muted">{a.business}</span>}
+              </Td>
+              <Td>{a.phone}{a.email && <span className="block text-xs text-muted [overflow-wrap:anywhere]">{a.email}</span>}</Td>
+              <Td>{[a.town, a.region].filter(Boolean).join(", ") || "—"}</Td>
+              <Td><span className="flex flex-wrap gap-1">{a.brands.length ? a.brands.map((b) => <Badge key={b} tone="grey">{b}</Badge>) : "—"}</span></Td>
+              <Td className="whitespace-nowrap">{ago(a.createdAt)}</Td>
+              <Td>
+                <span className="flex flex-wrap justify-end gap-2">
+                  {a.status !== "approved" && <button type="button" className={`${primaryButton} py-1.5!`} disabled={busy} onClick={() => act(a, "approve", `${a.name} is now a certified installer.`)} data-testid="approve">Approve</button>}
+                  {a.status !== "rejected" && <button type="button" className={`${quietButton} py-1.5!`} disabled={busy} onClick={() => act(a, "reject", a.status === "approved" ? `${a.name} is no longer listed.` : "Rejected.")}>{a.status === "approved" ? "Take off the list" : "Reject"}</button>}
+                  <button type="button" className={`${dangerButton} px-2.5! py-1.5!`} disabled={busy} aria-label={`Remove ${a.name}`} title="Remove" onClick={() => act(a, "remove", "Removed.")}><Trash2 size={14} /></button>
+                </span>
+              </Td>
+            </tr>
           ))}
-        </ul>
-      )}
-    </Card>
+        </Table>
+      </Card>
+    )}
     </>
   );
 }
