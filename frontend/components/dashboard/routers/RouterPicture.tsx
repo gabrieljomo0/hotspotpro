@@ -13,7 +13,7 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { useDevicePhoto } from "@/components/dashboard/routers/devicePhotos";
 import { shrinkPicture } from "@/components/dashboard/routers/shrinkPicture";
 import { routerModel } from "@/components/dashboard/routers/routerModel";
-import { routerPhotoFor } from "@/components/dashboard/routers/routerPhotos";
+import { otherPhotoFor, routerPhotoFor } from "@/components/dashboard/routers/routerPhotos";
 
 export type RouterFamily = "home-wifi" | "wired" | "ceiling-ap" | "outdoor" | "rack" | "lte" | "generic";
 
@@ -225,22 +225,26 @@ export function RouterPictureCard({ router }: { router: PictureRouter }) {
   );
 }
 
-/** A small picture of any device by the model it reports: an access point when the model is unknown. With its MAC, the owner's own photo comes first. */
-export function DevicePicture({ model, mac, kind = "ap", className = "" }: { mac?: string | null; model?: string | null; kind?: "ap" | "router"; className?: string }) {
+type Kind = "ap" | "link" | "switch" | "router" | "other";
+const DRAWN: Record<Kind, RouterFamily> = { ap: "ceiling-ap", link: "outdoor", switch: "wired", router: "generic", other: "generic" };
+const photoOf = (model?: string | null) => routerPhotoFor(model) ?? otherPhotoFor(model);
+
+/** Any device on the network: the owner's own photo of it (by MAC), a photo of its model, or a drawing of the kind of device it is. */
+export function DeviceImage({ model, name, mac, kind = "ap", className = "" }: { mac?: string | null; model?: string | null; /** Often the model too, when it reports no other. */ name?: string | null; kind?: Kind; className?: string }) {
   const own = useDevicePhoto(mac);
-  const f = routerFamily(model);
-  const family: RouterFamily = f === "generic" && kind === "ap" ? "ceiling-ap" : f;
+  const photo = photoOf(model) ?? otherPhotoFor(name);
+  const known = routerFamily(model);
   return (
-    <span data-testid="device-picture" title={model || undefined} className={`flex h-10 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line-soft bg-white p-0.5 ${className}`}>
-      {own ? (
+    <span data-testid="device-picture" title={model || undefined} className={`flex items-center justify-center overflow-hidden rounded-lg border border-line-soft bg-white p-1 ${className}`}>
+      {own || photo ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={own} alt="Your photo of it" data-testid="own-photo" className="h-full w-full object-contain" />
-      ) : routerPhotoFor(model) ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={routerPhotoFor(model)!} alt={`${model} photo`} data-testid="router-photo" className="h-full w-full object-contain" loading="lazy" />
+        <img src={own ?? photo!} alt={own ? "Your photo of it" : `${model || name} photo`} data-testid={own ? "own-photo" : "router-photo"} className="h-full w-full object-contain" loading="lazy" />
       ) : (
-        <RouterIllustration family={family} className="h-full w-full" />
+        <RouterIllustration family={known === "generic" ? DRAWN[kind] : known} className="h-full w-full" />
       )}
     </span>
   );
 }
+
+/** The small picture in lists. */
+export const DevicePicture = ({ className = "", ...rest }: { mac?: string | null; model?: string | null; kind?: "ap" | "router"; className?: string }) => <DeviceImage {...rest} className={`h-10 w-12 shrink-0 ${className}`} />;

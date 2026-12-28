@@ -65,7 +65,7 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
 
   // An access point behind a MikroTik that reports nothing itself: the network map knows who is on it.
   inT(() => ws.notePlaces("10.0.0.1", [{ mac: PHONE, user: "RUN1", ap: "Cudy upstairs" }], now));
-  inT(() => ws.notePlaces("10.0.0.1", [{ mac: PHONE, user: "RUN1", ap: "Cudy upstairs" }], now + 100));
+  inT(() => ws.notePlaces("10.0.0.1", [{ mac: PHONE, user: "RUN1", ap: "Cudy upstairs" }], now % 60_000 < 59_900 ? now + 100 : now - 100)); // still the same minute
   const near = await inT(() => connectedTo(t, [{ code: "RUN1" }], now - 60 * H, now));
   check("any access point behind a MikroTik is named", near.length === 1 && near[0].ap === "Cudy upstairs", near);
   check("a minute counts once", (await ws.placesOfVouchers(t, ["RUN1"], now - H, now))[0]?.minutes === 1);

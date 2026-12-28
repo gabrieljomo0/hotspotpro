@@ -11,7 +11,7 @@ import { ago } from "@/components/dashboard/accesspoints/apLive";
 import { KIND_LABEL, type NetworkMapData, everyone, personText, placeOf, realLines } from "./layout";
 import { CopyCommand, isThere, MapDetails } from "./MapDetails";
 import { flowOf, flowText, measured, runs } from "./flow";
-import { FormPicker } from "./MapForm";
+import { FormPicker, useMapForm } from "./MapForm";
 import { NetworkMapView } from "./NetworkMapView";
 import { heard } from "./signals";
 import { STRENGTH, type Strength } from "@/components/dashboard/signal/signalText";
@@ -27,6 +27,8 @@ function Key({ children, color = "#16a34a", dash, moving }: { children: React.Re
 
 /** What the lines of the map mean. */
 export function Legend({ moving, byLogins, guess, className = "" }: { moving: boolean; byLogins: boolean; guess: boolean; className?: string }) {
+  const pictures = useMapForm() === "pictures";
+  if (pictures) return null; // its lights and words say it all
   return (
     <p className={`flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted ${className}`} data-testid="map-legend">
       {moving ? <><Key moving>Data is running</Key><Key>Connected, no data right now</Key></> : <span className="inline-flex items-center gap-1"><Key>Connected</Key><InfoTip label="Why nothing moves">{byLogins ? "Dots run along a line while data runs through it. This gateway does not tell how much goes through it, so its lines stay still." : "Dots run along a line while data runs through it. That starts by itself about a minute after the router has sent its first counts."}</InfoTip></span>}

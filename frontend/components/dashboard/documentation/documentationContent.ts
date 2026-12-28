@@ -311,7 +311,7 @@ export const DOCUMENTATION: DocCategory[] = [
         summary:
           "Configuration → Network Map, or the Network Map tab of a router: every port, internet line and access point, with the clients on each.",
         points: [
-          "Three forms: Ports, Tree (from the internet down) and Circle (the router in the middle).",
+          "Four forms: Pictures (a photo of every device under its port, the easiest on a phone), Ports, Tree (from the internet down) and Circle (the router in the middle).",
           "Green works, red is off. Dots run along a line while data runs through it.",
           "Tap anything to open its details right beside it on the map (under it on a phone). Close it with the X, or tap an empty part of the map.",
           "Every client shows Paid, Free, No internet or Blocked. Free is a giveaway, a reward or a free trial, or a device you let through without logging in. No internet means they have not signed in yet.",

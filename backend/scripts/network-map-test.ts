@@ -100,7 +100,7 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   check("a customer's laptop that announces itself is a person, not equipment", !dev(m, P(20)) && m.online === 11);
   m = build({ live: live("ether2", [], many(1, 3, "ether2", "Z")) });
   check("people on a port with no known device stay on that port", m.ports.find((p) => p.name === "ether2")!.people.length === 3 && counted(m));
-  check("kinds from the model", ["SXTsq 5 ac", "LHG 60G", "LiteBeam 5AC", "CPE510"].every((x) => guessKind(x) === "link") && guessKind("CRS326") === "switch" && ["cAP ac", "wAP ax", "EAP225", "U6-Lite", "RG-RAP2200", ""].every((x) => guessKind(x) === "ap"));
+  check("kinds from the model", ["SXTsq 5 ac", "LHG 60G", "LiteBeam 5AC", "CPE510"].every((x) => guessKind(x) === "link") && ["CRS326", "RG-ES206GS-P", "GS1010P", "GWN7803P"].every((x) => guessKind(x) === "switch") && ["AirMetro 460G", "EST450G"].every((x) => guessKind(x) === "link") && guessKind("EG105G-P") === "router" && guessKind("GWN7664ELR") === "ap" && ["cAP ac", "wAP ax", "EAP225", "U6-Lite", "RG-RAP2200", ""].every((x) => guessKind(x) === "ap"));
   const none = nm.parseLive([`q|hs1|ether2`, `o|${P(1)}|10.0.0.2|hs1`, `a|${P(1)}|V1|10.0.0.2`, "junk", `h|<b>|x`, `l|${P(1)}|10.0.0.2|||<img src=x>`].join("\n"), now);
   check("a hotspot without a bridge, and junk lines", none.hosts.get(P(1)) === "ether2" && none.hosts.size === 1 && !none.leases.get(P(1))!.host.includes("<"), [...none.hosts]);
 

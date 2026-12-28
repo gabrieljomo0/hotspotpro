@@ -139,8 +139,8 @@ export const normMac = (s: unknown): string => {
 export const isWifiPort = (name: string) => /^(wlan|wifi|cap)/i.test(name);
 
 const LINK = /sxt|lhg|disc|wireless ?wire|wap ?60|cube|nray|dynadish|\bldf\b|sextant|qrt|nanobeam|litebeam|powerbeam|nanostation|loco|airfiber|\bltu\b|gigabeam|\b[lnpg]be[- ]|building.?bridge|\bubb\b|cpe\d{3}|wbs\d{3}|\best\d|airmetro|\bptp\b|\bepmp\b|force ?\d{3}/i;
-const SWITCH = /\bcrs\d|\bcss\d|switch|\busw\b|\bes-\d|\bnbs\d|\bs\d{4}|tl-s[gfx]|\bsg\d{3}|jetstream/i;
-const ROUTER = /\bccr\d|\brb\d{3,4}|\bhex\b|\bhap\b|\bl009|chateau|gateway|\bedgerouter|\budm\b|\busg\b|router/i;
+const SWITCH = /\b[ef]s\d{3}|\bgs\d{3,4}|\bgwn78\d|\bcrs\d|\bcss\d|switch|\busw\b|\bes-\d|\bnbs\d|\bs\d{4}|tl-s[gfx]|\bsg\d{3}|jetstream/i;
+const ROUTER = /\bccr\d|\brb\d{3,4}|\bhex\b|\bhap\b|\bl009|chateau|gateway|\bedgerouter|\budm\b|\busg\b|\beg\d{3}|\bgwn70\d|router/i;
 
 /** What a device most likely is, from the model it announces. The owner can correct it. */
 export function guessKind(model: string): DeviceKind {

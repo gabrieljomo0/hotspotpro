@@ -13,6 +13,7 @@ import { crowdFlow, flowOf } from "./flow";
 import { CLOUD_W, deviceText, drawMap, isLost, KIND_TAG, LINE_H, LINE_W, lineText, lineTone, type NetworkMapData, personText, ROUTER_W, toneOf } from "./layout";
 import { MapCanvas } from "./MapCanvas";
 import { useMapForm } from "./MapForm";
+import { PictureView } from "./PictureView";
 import { ShapeView } from "./ShapeView";
 import { heard, SignalBar } from "./signals";
 import { clients, Crowded, crowdName, ICON, paint, STATE_LABEL, stateLevel } from "./tiles";
@@ -26,9 +27,10 @@ const Tag = ({ children }: { children: string }) => <span className="mb-0.5 bloc
 const LINE_X = CLOUD_W + 56;
 type Props = { map: NetworkMapData; routerName: string; picked: string | null; onPick: (id: string) => void; query: string; tallest?: number; /** About what is picked: opens on the map, beside it. */ card?: ReactNode; onClose?: () => void; still?: boolean };
 
-/** In the form chosen on this device: by its ports, as a tree or as a circle. */
+/** In the form chosen on this device: in pictures, by its ports, as a tree or as a circle. */
 export function NetworkMapView({ tallest = 640, ...rest }: Props) {
   const form = useMapForm();
+  if (form === "pictures") return <PictureView map={rest.map} routerName={rest.routerName} picked={rest.picked} onPick={rest.onPick} query={rest.query} card={rest.card} />;
   return form === "ports" ? <PortsView {...rest} tallest={tallest} /> : <ShapeView {...rest} form={form} tallest={tallest} />;
 }
 

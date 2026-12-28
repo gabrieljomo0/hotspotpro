@@ -8,7 +8,7 @@ import Link from "next/link";
 import { Check, ChevronDown, Copy, X } from "lucide-react";
 import { SetupTips } from "@/components/dashboard/accesspoints/SetupTips";
 import { DevicePhotoButtons } from "@/components/dashboard/routers/devicePhotos";
-import { DevicePicture } from "@/components/dashboard/routers/RouterPicture";
+import { DeviceImage } from "@/components/dashboard/routers/RouterPicture";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { canUse } from "@/components/dashboard/shared/features";
 import { useMe } from "@/components/dashboard/shared/useMe";
@@ -257,14 +257,14 @@ export function MapDetails({ ip, name, map, picked, onClose, save, busy, sought 
   return (
     <article className="p-3.5" data-testid="map-details">
       <div className="flex items-start gap-3">
-        {device && extras && <DevicePicture mac={device.mac} model={device.model || device.brand} kind={device.kind === "router" ? "router" : "ap"} className="h-12 w-14 shrink-0" />}
+        {device && <DeviceImage mac={device.mac} model={device.model} name={device.name} kind={device.kind} className="h-20 w-24 shrink-0" />}
         <div className="min-w-0 flex-1">
           <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 break-words text-base font-bold text-ink">
             {title}
             {device && <HealthTag level={stateLevel(device.state)} label={STATE_LABEL[device.state]} testId="map-state" />}
           </h2>
           <p className="break-words text-xs text-muted">
-            {device ? [device.model || device.brand, device.ip, device.mac, `${device.port || "port not known"}${front ? ` through ${front.name}` : ""}`].filter(Boolean).join(" · ") : facts?.status ?? ""}
+            {device ? [KIND_LABEL[device.kind], device.model || device.brand, device.ip, device.mac, `${device.port || "port not known"}${front ? ` through ${front.name}` : ""}`].filter(Boolean).join(" · ") : facts?.status ?? ""}
           </p>
         </div>
         <button type="button" aria-label="Close" data-testid="map-close" onClick={onClose} className="-mr-1 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-soft"><X size={17} /></button>

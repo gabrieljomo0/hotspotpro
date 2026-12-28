@@ -56,7 +56,7 @@ const NAMES: [RegExp, string][] = [
   [/cudy/i, "Cudy"],
   [/^(eap|tl-|archer|deco|omada|cpe\d|wbs\d|re\d{3}|er\d{3}|tp-?link)/i, "TP-Link"],
   [/^(uap|u[67]-|u[67]\b|unifi|usw|nano(station|beam)|lite(beam|ap)|powerbeam|ubnt)/i, "Ubiquiti"],
-  [/^(rg-|reyee|ruijie|eg\d{3}|rap\d)/i, "Ruijie"],
+  [/^(rg-|reyee|ruijie|eg\d{3}|rap\d|est\d{3}|airmetro)/i, "Ruijie"],
   [/^gwn/i, "Grandstream"],
   [/cnpilot|epmp|cambium/i, "Cambium"],
   [/mikrotik/i, "MikroTik"],
