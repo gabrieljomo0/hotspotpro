@@ -2,6 +2,7 @@
 // the prices the super admin sets (Super admin → Website). Each invoice someone gets is saved with a
 // number (EST-0001…) so the super admin can follow it up (Super admin → Hotspot plans).
 
+import { readGps } from "./gps";
 import crypto from "node:crypto";
 import { platformSettings, setPlatformSettings, type EstimateRecord, type PlanChoices, type PlanPrices, type PlanType } from "./store";
 import { examplePlanPrices, siteView } from "./siteSettings";
@@ -44,14 +45,6 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 export const DEFAULT_CHOICES: PlanChoices = { place: "indoor", internet: "have", starlink: "auto", power: "stable" };
 
 /** The visitor's answers, tidied (anything unknown falls back to the default). */
-/** A phone's location: degrees rounded to about a metre. */
-function readGps(v: unknown): PlanChoices["gps"] {
-  const g = (v ?? {}) as { lat?: unknown; lng?: unknown; accuracy?: unknown };
-  if (typeof g.lat !== "number" || typeof g.lng !== "number" || !(Math.abs(g.lat) <= 90 && Math.abs(g.lng) <= 180)) return undefined;
-  const r = (n: number) => Math.round(n * 1e5) / 1e5;
-  return { lat: r(g.lat), lng: r(g.lng), accuracy: typeof g.accuracy === "number" && g.accuracy >= 0 ? Math.min(100000, Math.round(g.accuracy)) : undefined };
-}
-
 export function readChoices(v: unknown): PlanChoices {
   const r = (v ?? {}) as Record<string, unknown>;
   const pick = <T extends string>(x: unknown, ok: readonly T[], d: T) => (ok.includes(x as T) ? (x as T) : d);

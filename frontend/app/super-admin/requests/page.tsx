@@ -73,7 +73,7 @@ export default function RequestsPage() {
         {main("I sent it", async () => { if (await askConfirm(`Have you sent ${cash} to ${r.from}? This cannot be changed back.`, "Yes, I sent it")) void run(r, "/api/super/referrals", "PATCH", { tenantId: r.tenantId, id: r.id, status: "paid" }, `Marked as paid to ${r.from}.`); })}
         {no("Reject", () => { const note = window.prompt("Why is it rejected? (the owner sees this)"); if (note !== null) void run(r, "/api/super/referrals", "PATCH", { tenantId: r.tenantId, id: r.id, status: "rejected", note }, "Rejected."); })}
       </>;
-      case "order": return main("Confirm order", () => void run(r, "/api/super/shop", "POST", { action: "status", id: r.id, status: "confirmed" }, "Order confirmed. Mark it shipped and delivered on the Shop page."));
+      case "order": return main("Confirm order", () => void run(r, "/api/super/shop", "POST", { action: "status", id: r.id, status: "confirmed" }, "Order confirmed. Send it out and mark it delivered on the Shop page."));
       case "estimate": return main("I contacted them", () => void tick(r, true));
       case "installer": return <>
         {main("Approve", () => void run(r, "/api/super/installer-apps", "POST", { action: "approve", id: r.id }, `${r.from} is now listed as a certified installer.`))}

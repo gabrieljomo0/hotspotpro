@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, CreditCard, Loader2, Minus, Package, Plus, Trash2, Truck } from "lucide-react";
 
 import { TowerLoading } from "@/components/TowerLoader";
+import { PlaceLocation, type Gps } from "../../hotspot-plan/PlaceLocation";
 import { ShopHeader } from "../ShopHeader";
 import { money, useCart, useShopProducts } from "../shopCart";
 
@@ -20,6 +21,7 @@ export function CartPage() {
   const shop = useShopProducts();
   const { lines, setQty, clear } = useCart();
   const [form, setForm] = useState({ name: "", phone: "", email: "", region: "", address: "", note: "" });
+  const [gps, setGps] = useState<Gps | undefined>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [order, setOrder] = useState<Order | null>(null);
@@ -65,7 +67,7 @@ export function CartPage() {
       const r = await fetch("/api/shop/order", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...form, pay: payOnline ? "online" : "delivery", items: rows.map((r) => ({ productId: r.line.productId, qty: r.line.qty })) }),
+        body: JSON.stringify({ ...form, gps, pay: payOnline ? "online" : "delivery", items: rows.map((r) => ({ productId: r.line.productId, qty: r.line.qty })) }),
       });
       const d = (await r.json().catch(() => ({}))) as { message?: string; order?: Order; payUrl?: string; payError?: string };
       if (!r.ok || !d.order) { setError(d.message || "Something went wrong. Try again."); return; }
@@ -219,6 +221,7 @@ export function CartPage() {
                 <input type="email" className={field} placeholder={payOnline ? "Email (for the receipt)" : "Email (optional)"} value={form.email} onChange={set("email")} required={payOnline} data-testid="checkout-email" />
                 <input className={field} placeholder="Country and region or state" value={form.region} onChange={set("region")} required maxLength={60} data-testid="checkout-region" />
                 <input className={field} placeholder="City or town, street and a landmark" value={form.address} onChange={set("address")} required data-testid="checkout-address" />
+                <PlaceLocation gps={gps} onGps={setGps} />
                 <textarea className="min-h-20 w-full rounded-lg border border-line bg-surface px-4 py-3 text-sm outline-none focus:border-focus" placeholder="Anything we should know (optional)" value={form.note} onChange={set("note")} maxLength={500} />
                 {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
                 <button type="submit" disabled={busy} data-testid="checkout-submit" className="h-12 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60">

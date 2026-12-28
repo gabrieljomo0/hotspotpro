@@ -91,6 +91,7 @@ server.listen(port, "0.0.0.0", 4096, () => {
   // Paystack: charge saved cards / wallets shortly before a subscription runs out.
   void import("@/server/billing").then(({ startAutoRenewals }) => startAutoRenewals()).catch(() => undefined);
   void import("@/server/latePayments").then(({ startLatePayments }) => startLatePayments()).catch(() => undefined);
+  void import("@/server/shopAlerts").then(({ startOrderAlerts }) => startOrderAlerts()).catch(() => undefined);
   void import("@/server/ispSubscriptions").then(({ startIspReminders }) => startIspReminders()).catch(() => undefined);
   void import("@/server/winboxRelay")
     .then(({ startWinboxRelay }) => startWinboxRelay())

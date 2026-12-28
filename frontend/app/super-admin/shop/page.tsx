@@ -1,44 +1,27 @@
 "use client";
 
-// Super admin → Shop. The items for sale on the public Shop (/shop) and the orders people place there.
-// Buyers pay online (Paystack) or on delivery. Confirm, ship, then move the order along
-// (New → Confirmed → Shipped → Delivered). Cancelling puts counted stock back.
+// Super admin → Shop. The orders people place on the public Shop (/shop) and the items for sale there.
+// Orders: OrderCards.tsx, and the messages about them in OrderAlertCard.tsx. Items: ItemCards.tsx and the form here.
 // The Shop is switched on or off under Landing menu.
 
 import { confirmThen } from "@/components/dashboard/shared/askConfirm";
-import { Fragment, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Camera, Eye, EyeOff, Package, Pencil, Phone, Plus, Search, Trash2, X } from "lucide-react";
+import { Package, Plus, Search, Trash2, X } from "lucide-react";
 
 import { money } from "@/app/shop/shopCart";
-import { dayText } from "@/lib/dates";
 import { ShopOfferCard, type Offer } from "./ShopOfferCard";
-import { Badge, Card, Loading, PageInfo, Table, Td, ago, api, dangerButton, inputClass, primaryButton, quietButton, useApi } from "../ui";
+import { ItemCards, stateOf, type Product } from "./ItemCards";
+import { OrderAlertCard, type OrderAlerts } from "./OrderAlertCard";
+import { OrderCards, type Order } from "./OrderCards";
+import { Badge, Loading, PageInfo, api, inputClass, primaryButton, quietButton, useApi } from "../ui";
 
-type Product = {
-  id: string; name: string; category: string; brand?: string; price: number; oldPrice?: number; description: string;
-  photoUrl: string; stock: number | null; starter?: boolean; show: boolean; createdAt: string; hasUpload?: boolean;
-  promoPrice?: number; promoFrom?: string; promoUntil?: string; priceNow: number; available: boolean; bundle?: { productId: string; qty: number }[];
-};
-type OrderItem = { productId: string; name: string; price: number; qty: number; total: number };
-type Order = {
-  id: string; number: string; createdAt: string; name: string; phone: string; email?: string; region: string; address: string; note?: string;
-  items: OrderItem[]; subtotal?: number; discount?: { label: string; percent: number; amount: number }; total: number; status: "new" | "confirmed" | "shipped" | "delivered" | "cancelled";
-  payment?: { method: "online" | "delivery"; status: "pending" | "paid" | "failed"; channel?: string; amount?: number; paidAt?: string };
-};
-type Data = { open: boolean; categories: string[]; products: Product[]; orders: Order[]; currency?: string; offer: Offer };
+type Data = { open: boolean; categories: string[]; products: Product[]; orders: Order[]; alerts: OrderAlerts; currency?: string; offer: Offer };
 
 /** The shop's currency (the platform's payment currency), from the server. */
 let currency = "GHS";
 const useCurrency = (c?: string) => { if (c && /^[A-Z]{3}$/.test(c)) currency = c; };
 const cedis = (n: number) => money(n, currency);
-const STATUS: Record<Order["status"], { label: string; tone: "blue" | "amber" | "green" | "grey" | "red" }> = {
-  new: { label: "New", tone: "blue" },
-  confirmed: { label: "Confirmed", tone: "amber" },
-  shipped: { label: "Shipped", tone: "amber" },
-  delivered: { label: "Delivered", tone: "green" },
-  cancelled: { label: "Cancelled", tone: "grey" },
-};
 /** Product photos already on the site (MikroTik models), to pick instead of uploading. */
 const STOCK_PHOTOS = [
   "rb951ui-2hnd", "hap", "hap-lite", "hap-ac", "hap-ac-lite", "hap-ac2", "hap-ac3", "hap-ax2", "hap-ax3", "hap-ax-lite", "hap-ax-s", "map-lite",
@@ -149,15 +132,9 @@ function ProductForm({ draft, categories, products, onClose, onSaved }: { draft:
                 </select>
               </label>
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3">
               <label className="text-sm font-semibold">Price ({currency})<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.price} onChange={set("price")} required={!d.starter} placeholder={d.suggested ? `e.g. ${d.suggested}` : d.starter ? "add later" : ""} data-testid="shop-form-price" /></label>
-              <label className="text-sm font-semibold">Old price<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.oldPrice} onChange={set("oldPrice")} placeholder="optional" /></label>
               <label className="text-sm font-semibold">In stock<input type="number" min={0} step={1} className={`${inputClass} mt-1`} value={d.stock} onChange={set("stock")} placeholder="not counted" data-testid="shop-form-stock" /></label>
-            </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <label className="col-span-2 text-sm font-semibold sm:col-span-1">Promotion price<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.promoPrice} onChange={set("promoPrice")} placeholder="optional" data-testid="shop-form-promo" /></label>
-              <label className="text-sm font-semibold">First day<input type="date" className={`${inputClass} mt-1`} value={d.promoFrom} onChange={set("promoFrom")} disabled={!d.promoPrice} /></label>
-              <label className="text-sm font-semibold">Last day<input type="date" className={`${inputClass} mt-1`} value={d.promoUntil} onChange={set("promoUntil")} disabled={!d.promoPrice} data-testid="shop-form-promo-until" /></label>
             </div>
             {isBundle && (
               <div className="rounded-lg border border-line p-3" data-testid="shop-form-bundle">
@@ -181,8 +158,19 @@ function ProductForm({ draft, categories, products, onClose, onSaved }: { draft:
               </div>
             )}
             <label className="text-sm font-semibold">Description<textarea className={`${inputClass} mt-1 min-h-24`} value={d.description} onChange={set("description")} maxLength={2000} placeholder="What it is, what it's for, what's in the box" /></label>
+            <details open={!!draft.promoPrice || !!draft.oldPrice} className="rounded-lg border border-line px-3 py-2">
+              <summary className="cursor-pointer text-sm font-semibold">Promotion or old price</summary>
+              <div className="mt-3 grid gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <label className="col-span-2 text-sm font-semibold sm:col-span-1">Promotion price<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.promoPrice} onChange={set("promoPrice")} placeholder="optional" data-testid="shop-form-promo" /></label>
+              <label className="text-sm font-semibold">First day<input type="date" className={`${inputClass} mt-1`} value={d.promoFrom} onChange={set("promoFrom")} disabled={!d.promoPrice} /></label>
+              <label className="text-sm font-semibold">Last day<input type="date" className={`${inputClass} mt-1`} value={d.promoUntil} onChange={set("promoUntil")} disabled={!d.promoPrice} data-testid="shop-form-promo-until" /></label>
+            </div>
+              <label className="text-sm font-semibold">Old price<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.oldPrice} onChange={set("oldPrice")} placeholder="optional" /></label>
+              </div>
+            </details>
             <label className="flex items-center gap-2 text-sm font-semibold">
-              <input type="checkbox" checked={d.show} onChange={(e) => setD((x) => ({ ...x, show: e.target.checked }))} /> Show in the shop
+              <input type="checkbox" checked={d.show} onChange={(e) => setD((x) => ({ ...x, show: e.target.checked }))} /> In the shop (untick to archive it)
             </label>
           </div>
         </div>
@@ -196,49 +184,17 @@ function ProductForm({ draft, categories, products, onClose, onSaved }: { draft:
   );
 }
 
-/** The price, typed straight into the list: Enter or leaving the box saves it, and puts the item on sale. */
-function PriceBox({ p, onSave }: { p: Product; onSave: (price: string) => void }) {
-  const now = p.price > 0 ? String(p.price) : "";
-  const [v, setV] = useState(p.starter ? "" : now);
-  const commit = () => { if (v.trim() && Number(v) > 0 && (p.starter || v !== now)) onSave(v); };
-  return (
-    <input
-      type="number" min={0} step="any" aria-label={`Price of ${p.name}`} data-testid="shop-price" value={v}
-      placeholder={p.starter && now ? `e.g. ${now}` : "Price"}
-      onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-      className="h-9 w-28 rounded-lg border border-line bg-surface px-2 text-sm font-bold text-ink outline-none focus:border-focus"
-    />
-  );
-}
-
-/** The item's photo in the list. Tap it to choose another picture, saved straight away. */
-function PhotoBox({ p, onPick }: { p: Product; onPick: (file: File) => void }) {
-  return (
-    <label title="Change the photo" className="group relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-line bg-white p-1 focus-within:border-focus hover:border-line-strong">
-      {p.photoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={p.photoUrl} alt="" loading="lazy" className="h-full w-full object-contain" />
-      ) : <Package size={20} className="text-faint" />}
-      <span className="absolute bottom-0 right-0 grid h-5 w-5 place-items-center rounded-tl-md bg-soft text-muted group-hover:text-ink"><Camera size={12} /></span>
-      <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label={`Change the photo of ${p.name}`} data-testid="shop-row-photo"
-        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onPick(f); }} />
-    </label>
-  );
-}
-
-const PER_PAGE = 60;
-
 export default function SuperShopPage() {
   const { data, error, reload } = useApi<Data>("/api/super/shop", 30000);
   useCurrency(data?.currency);
   const [tab, setTab] = useState<"orders" | "products">("orders");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [query, setQuery] = useState("");
+  // The link in the text and email about an order (?order=ORD-0001) opens that order.
+  useEffect(() => { const n = new URLSearchParams(window.location.search).get("order"); if (n) queueMicrotask(() => setQuery(n)); }, []);
   const [only, setOnly] = useState("");
   const [category, setCategory] = useState("");
   const [brand, setBrand] = useState("");
-  const [limit, setLimit] = useState(PER_PAGE);
-  const [openOrder, setOpenOrder] = useState<string | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const orders = useMemo(() => {
@@ -252,7 +208,7 @@ export default function SuperShopPage() {
     return list.filter((p) => (!q || `${p.name} ${p.brand ?? ""} ${p.category}`.toLowerCase().includes(q))
       && (!category || p.category === category)
       && (!brand || p.brand === brand)
-      && (only === "" || (only === "sale" ? !p.starter : only === "unpriced" ? !!p.starter : only === "promo" ? !p.starter && !!p.promoPrice : !p.show)));
+      && (!only || (only === "promo" ? !p.starter && !!p.promoPrice : stateOf(p) === only)));
   }, [data, query, only, category, brand]);
   const brands = useMemo(() => [...new Set((data?.products ?? []).map((p) => p.brand).filter(Boolean))].sort() as string[], [data]);
 
@@ -283,15 +239,14 @@ export default function SuperShopPage() {
   return (
     <>
       <PageInfo>
-        The items for sale on the public Shop and the orders people place there. Buyers pay online (card or Mobile Money, through
-        the platform&apos;s Paystack key) or on delivery; the Payment column shows which. Confirm, ship, then move the order along.
-        Items without a price show as &quot;Price coming soon&quot;. Type a price in the list and the item is on sale straight away. Tap a photo to change it, or a name to change anything else; an item can be corrected first and priced later. A promotion price replaces the price between its days, then the price comes back by itself. A bundle is sold as one item and takes its parts out of stock. Switch the Shop on or off under Landing menu.
+        Orders: people pay online (card or Mobile Money, through the platform&apos;s Paystack key) or on delivery. Confirm, send it out, then mark it delivered. Send to rider opens WhatsApp with the whole invoice and the address.
+        Items: Live means people can buy it. No price means it shows as &quot;Price coming soon&quot; until you type a price. Archived means only you see it here. Tap a photo to change it and a name to change anything else. Suggested prices are accepted together under No price. The discount for buying online is under Promotions, where a promotion price replaces the price between its days. A bundle is sold as one item and takes its parts out of stock. Switch the Shop on or off under Landing menu.
       </PageInfo>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {(["orders", "products"] as const).map((t) => (
-          <button key={t} type="button" onClick={() => setTab(t)} aria-pressed={tab === t} data-testid={`shop-tab-${t}`}
+          <button key={t} type="button" onClick={() => { setTab(t); setQuery(""); }} aria-pressed={tab === t} data-testid={`shop-tab-${t}`}
             className={`rounded-full border px-4 py-2 text-sm font-semibold ${tab === t ? "border-primary bg-tint ring-1 ring-primary" : "border-line bg-surface"}`}>
-            {t === "orders" ? `Orders${fresh ? ` · ${fresh} new` : ""}` : `Items for sale · ${data.products.length}`}
+            {t === "orders" ? `Orders${fresh ? ` · ${fresh} new` : ""}` : `Items · ${data.products.length}`}
           </button>
         ))}
         <Badge tone={data.open ? "green" : "grey"}>{data.open ? "Shop is open" : "Shop is switched off"}</Badge>
@@ -310,122 +265,42 @@ export default function SuperShopPage() {
 
       {tab === "products" && (
         <>
-          <ShopOfferCard key={JSON.stringify(data.offer)} offer={data.offer} currency={currency} onSaved={async (text) => { setMessage({ ok: true, text }); await reload(); }} />
-          <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
-            <select aria-label="Show" className={inputClass} value={only} onChange={(e) => setOnly(e.target.value)} data-testid="shop-only">
-              <option value="">Every item</option>
-              <option value="sale">On sale</option>
-              <option value="unpriced">Needs a price</option>
-              <option value="promo">With a promotion</option>
-              <option value="hidden">Hidden</option>
-            </select>
+          <div className="mb-3 flex flex-wrap gap-2">
+            {([["", "All"], ["live", "Live"], ["soon", "No price"], ["archived", "Archived"], ["promo", "Promotions"]] as const).map(([id, name]) => (
+              <button key={id} type="button" aria-pressed={only === id} onClick={() => setOnly(id)} data-testid={`shop-only-${id || "all"}`}
+                className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${only === id ? "border-primary bg-tint ring-1 ring-primary" : "border-line bg-surface"}`}>
+                {name} ({data.products.filter((p) => !id || (id === "promo" ? !p.starter && !!p.promoPrice : stateOf(p) === id)).length})
+              </button>
+            ))}
+          </div>
+          <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto]">
             <select aria-label="Category" className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="">Every category</option>
               {data.categories.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <select aria-label="Brand" className={inputClass} value={brand} onChange={(e) => { setBrand(e.target.value); setLimit(PER_PAGE); }} data-testid="shop-brand">
+            <select aria-label="Brand" className={inputClass} value={brand} onChange={(e) => { setBrand(e.target.value); }} data-testid="shop-brand">
               <option value="">Every brand</option>
               {brands.map((b) => <option key={b} value={b}>{b} ({data.products.filter((p) => p.brand === b).length})</option>)}
             </select>
-            <button type="button" className={quietButton} data-testid="shop-add-bundle" onClick={() => setDraft({ ...emptyDraft("Bundles"), bundle: [{ productId: "", qty: "1" }] })}><Plus size={14} className="inline" /> Make a bundle</button>
+            <button type="button" className={`${quietButton} col-span-2 sm:col-span-1`} data-testid="shop-add-bundle" onClick={() => setDraft({ ...emptyDraft("Bundles"), bundle: [{ productId: "", qty: "1" }] })}><Plus size={14} className="inline" /> Make a bundle</button>
           </div>
         </>
       )}
-      {tab === "products" && data.products.some((p) => p.starter && p.price > 0) && (
+      {tab === "products" && only === "promo" && <ShopOfferCard key={JSON.stringify(data.offer)} offer={data.offer} currency={currency} onSaved={async (text) => { setMessage({ ok: true, text }); await reload(); }} />}
+      {tab === "products" && only === "soon" && data.products.some((p) => p.show && p.starter && p.price > 0) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-tint px-4 py-3 text-sm" data-testid="shop-starter">
-          <p><strong>{data.products.filter((p) => p.starter && p.price > 0).length} items have a suggested price.</strong> They are not on sale until you save each one with your price, or accept them all.</p>
+          <p><strong>{data.products.filter((p) => p.show && p.starter && p.price > 0).length} items have a suggested price.</strong> They are not on sale until you save each one with your price, or accept them all.</p>
           <button type="button" className={primaryButton} onClick={() => confirmThen("Sell all these items at the suggested prices? People can order them straight away.", "Sell them", () => act({ action: "acceptPrices" }, "The items are on sale."))}>Accept all prices</button>
         </div>
       )}
 
       {tab === "orders" ? (
-        <Card flush>
-          <Table head={["Order", "Buyer", "Deliver to", "Items", "Total", "Payment", "Status", ""]} empty={orders.length ? undefined : "No orders yet."}>
-            {orders.map((o) => (
-              <Fragment key={o.id}>
-                <tr data-testid="shop-order-row">
-                  <Td><button type="button" className="font-bold text-ink hover:underline" onClick={() => setOpenOrder(openOrder === o.id ? null : o.id)}>{o.number}</button><p className="text-xs text-faint">{ago(o.createdAt)}</p></Td>
-                  <Td><p className="font-semibold text-ink">{o.name}</p><a href={`tel:${o.phone}`} className="inline-flex items-center gap-1 text-xs underline"><Phone size={11} />{o.phone}</a></Td>
-                  <Td><p>{o.region}</p><p className="max-w-[220px] truncate text-xs text-muted" title={o.address}>{o.address}</p></Td>
-                  <Td>{o.items.reduce((s, i) => s + i.qty, 0)}</Td>
-                  <Td className="font-bold text-ink">{cedis(o.total)}</Td>
-                  <Td>
-                    {o.payment?.status === "paid" ? (
-                      <Badge tone="green">Paid online{o.payment.channel === "mobile_money" ? " · MoMo" : o.payment.channel === "card" ? " · card" : ""}</Badge>
-                    ) : o.payment?.method === "online" ? (
-                      <Badge tone="amber">Not paid yet</Badge>
-                    ) : (
-                      <Badge tone="grey">On delivery</Badge>
-                    )}
-                  </Td>
-                  <Td>
-                    <select aria-label="Order status" value={o.status} onChange={(e) => act({ action: "status", id: o.id, status: e.target.value }, `${o.number} is now ${STATUS[e.target.value as Order["status"]].label.toLowerCase()}.`)} className="rounded-lg border border-line bg-surface px-2 py-1.5 text-xs font-semibold" data-testid="shop-order-status">
-                      {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-                    </select>
-                  </Td>
-                  <Td>
-                    <button type="button" aria-label={`Delete ${o.number}`} onClick={() => { confirmThen(`Delete order ${o.number}? This cannot be undone.`, "Delete", () => act({ action: "removeOrder", id: o.id }, "Order deleted.")); }} className="rounded-lg p-1.5 text-muted hover:bg-soft"><Trash2 size={15} /></button>
-                  </Td>
-                </tr>
-                {openOrder === o.id && (
-                  <tr>
-                    <td colSpan={8} className="border-t border-line-soft bg-soft/40 px-4 py-3 text-sm">
-                      <ul className="space-y-1">
-                        {o.items.map((i) => <li key={i.productId}>{i.qty} × {i.name} at {cedis(i.price)} = <strong>{cedis(i.total)}</strong></li>)}
-                      </ul>
-                      {o.discount && <p className="mt-1">{o.discount.label}: {o.discount.percent}% off {cedis(o.subtotal ?? 0)} = <strong>-{cedis(o.discount.amount)}</strong></p>}
-                      <p className="mt-2 text-muted">{o.address}{o.email ? ` · ${o.email}` : ""}</p>
-                      {o.note && <p className="mt-1 text-muted">Note: {o.note}</p>}
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
-            ))}
-          </Table>
-        </Card>
+        <>
+          <OrderAlertCard alerts={data.alerts} reload={reload} />
+          <OrderCards orders={orders} cash={cedis} act={act} searching={!!query.trim()} />
+        </>
       ) : (
-        <Card flush>
-          <Table head={["Item", "Category", "Price", "In stock", "Shown", ""]} empty={products.length ? undefined : "No items yet. Add the routers, access points and switches you sell."}>
-            {products.slice(0, limit).map((p) => (
-              <tr key={p.id} data-testid="shop-product-row">
-                <Td>
-                  <span className="flex items-center gap-3">
-                    <PhotoBox p={p} onPick={(f) => void changePhoto(p, f)} />
-                    <span className="min-w-0">
-                      <button type="button" onClick={() => edit(p)} className="text-left font-semibold text-ink hover:underline" data-testid="shop-row-name">{p.name}</button>
-                      {p.description && <span className="mt-0.5 line-clamp-2 block max-w-md text-xs text-muted">{p.description}</span>}
-                    </span>
-                  </span>
-                </Td>
-                <Td>{p.category}</Td>
-                <Td>
-                  <PriceBox key={`${p.price}-${p.starter ? 1 : 0}`} p={p} onSave={(price) => act({ action: "price", id: p.id, price }, `${p.name} is ${cedis(Number(price))}.`)} />
-                  {p.starter ? <p className="mt-1 text-xs text-muted">Not on sale yet</p>
-                    : p.promoPrice ? <p className="mt-1 text-xs font-semibold">{p.priceNow !== p.price ? "Now" : p.promoUntil && p.promoUntil < new Date().toISOString().slice(0, 10) ? "Ended:" : "Later:"} {cedis(p.promoPrice)}{p.promoUntil ? ` until ${dayText(p.promoUntil)}` : ""}</p>
-                    : p.oldPrice ? <p className="mt-1 text-xs text-muted line-through">{cedis(p.oldPrice)}</p> : null}
-                </Td>
-                <Td>{p.stock === null ? (p.available ? "Not counted" : <Badge tone="red">A part is out</Badge>) : p.stock === 0 ? <Badge tone="red">Out of stock</Badge> : p.stock}</Td>
-                <Td>
-                  <button type="button" onClick={() => act({ action: "save", product: { ...p, photoUrl: undefined, keepStarter: true, show: !p.show } }, p.show ? `${p.name} hidden.` : `${p.name} is in the shop.`)} className="inline-flex items-center gap-1 text-xs font-semibold" aria-label={p.show ? "Hide" : "Show"}>
-                    {p.show ? <><Eye size={14} /> Shown</> : <><EyeOff size={14} /> Hidden</>}
-                  </button>
-                </Td>
-                <Td>
-                  <span className="flex gap-1">
-                    <button type="button" aria-label={`Edit ${p.name}`} onClick={() => edit(p)} className="rounded-lg p-1.5 text-muted hover:bg-soft"><Pencil size={15} /></button>
-                    <button type="button" aria-label={`Remove ${p.name}`} onClick={() => { confirmThen(`Remove ${p.name} from the shop?`, "Remove", () => act({ action: "remove", id: p.id }, `${p.name} removed.`)); }} className={`${dangerButton} px-2 py-1.5`}><Trash2 size={14} /></button>
-                  </span>
-                </Td>
-              </tr>
-            ))}
-          </Table>
-          {products.length > limit && (
-            <div className="flex flex-wrap items-center justify-center gap-3 border-t border-line-soft p-4 text-sm text-muted">
-              Showing {limit} of {products.length}
-              <button type="button" className={quietButton} onClick={() => setLimit(limit + PER_PAGE)} data-testid="shop-show-more">Show more</button>
-            </div>
-          )}
-        </Card>
+        <ItemCards key={`${only}|${category}|${brand}|${query}`} items={products} currency={currency} cash={cedis} onEdit={edit} onPhoto={(p, f) => void changePhoto(p, f)} act={act} />
       )}
 
       {draft && (

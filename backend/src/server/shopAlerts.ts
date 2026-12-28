@@ -1,0 +1,125 @@
+// Tells the super admin about a shop order by text and email, with the whole invoice: who bought, what, how much,
+// paid or not, and where to deliver. An order paid online is told when the money is in, one paid on delivery as soon
+// as it is placed. One reminder follows when an order is close to its delivery time and not delivered yet.
+
+import { billingCurrency } from "./billing";
+import { platformSms, platformSmsReady } from "./installers";
+import { mailConfig, sendMail } from "./mail";
+import { listOrders, saveOrder } from "./shop";
+import { siteAddress } from "./siteAddress";
+import { listAccounts, platformSettings, setPlatformSettings, type ShopOrderRecord } from "./store";
+
+const HOUR = 3600_000, TRIES = 3;
+export const DELIVER_HOURS = [6, 12, 24, 48, 72, 168];
+
+/** Who is told and how. On until switched off. */
+export function orderAlertSettings() {
+  const s = platformSettings(), saved = s.orderAlerts ?? {};
+  const me = listAccounts().find((a) => a.role === "superadmin");
+  return {
+    sms: saved.sms !== false, email: saved.email !== false, hours: saved.hours ?? 24,
+    phone: saved.phone ?? s.deviceAlerts?.phone ?? me?.phone ?? "", emailTo: me?.email ?? "",
+    smsReady: platformSmsReady(), emailReady: mailConfig().ready,
+  };
+}
+
+export function saveOrderAlerts(v: Record<string, unknown>): { ok: true } | { error: string } {
+  const next = { ...platformSettings().orderAlerts };
+  if (typeof v.sms === "boolean") next.sms = v.sms;
+  if (typeof v.email === "boolean") next.email = v.email;
+  if (v.hours !== undefined) {
+    if (!DELIVER_HOURS.includes(Number(v.hours))) return { error: "Choose how fast you deliver." };
+    next.hours = Number(v.hours);
+  }
+  if (typeof v.phone === "string") {
+    const phone = v.phone.trim();
+    if (phone && !/^\+?[0-9][0-9 ()-]{7,19}$/.test(phone)) return { error: "That phone number does not look right." };
+    next.phone = phone;
+  }
+  setPlatformSettings({ orderAlerts: next });
+  return { ok: true };
+}
+
+const online = (o: ShopOrderRecord) => o.payment?.method === "online";
+const paid = (o: ShopOrderRecord) => o.payment?.status === "paid";
+/** When it became an order to deliver: paid, or placed when it is paid on delivery. Null while an online payment is open. */
+const startOf = (o: ShopOrderRecord) => (!online(o) ? o.createdAt : paid(o) ? o.payment!.paidAt ?? o.createdAt : o.payment?.status === "failed" ? o.createdAt : null);
+/** Deliver before this time; null when it is not to be delivered (yet, or any more). */
+export function dueBy(o: ShopOrderRecord, hours = orderAlertSettings().hours): string | null {
+  const from = startOf(o);
+  if (!from || o.status === "delivered" || o.status === "cancelled" || (online(o) && !paid(o))) return null;
+  return new Date(Date.parse(from) + hours * HOUR).toISOString();
+}
+
+const line = (s: string, max: number) => s.replace(/\s+/g, " ").trim().slice(0, max);
+const cash = (n: number) => `${billingCurrency()} ${n.toFixed(2)}`;
+const time = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC", timeZoneName: "short" }).format(new Date(iso)).replace("UTC", "GMT");
+const mapLink = (o: ShopOrderRecord) => (o.gps ? `https://maps.google.com/?q=${o.gps.lat},${o.gps.lng}` : "");
+const payWords = (o: ShopOrderRecord) => (paid(o) ? `PAID ${cash(o.payment?.amount ?? o.total)}` : online(o) ? `NOT PAID ${cash(o.total)} (online payment did not start, call them)` : `Collect ${cash(o.total)} on delivery`);
+
+/** The words of one order's message. The text is short; the email is the whole invoice. */
+export function orderWords(o: ShopOrderRecord, late = false) {
+  const due = dueBy(o), link = `${siteAddress()}/super-admin/shop?order=${o.number}`;
+  const items = o.items.slice(0, 5).map((i) => `${i.qty} x ${line(i.name, 40)}`).join(", ") + (o.items.length > 5 ? ` and ${o.items.length - 5} more` : "");
+  const head = late ? `Still to deliver: ${o.number}` : `New order ${o.number}`;
+  return {
+    sms: [`${head}. ${payWords(o)}.`, `${items}.`, `To: ${line(o.name, 40)}, ${o.phone}, ${line(o.address, 110)}, ${line(o.region, 40)}.`, mapLink(o), due ? `Deliver by ${time(due)}.` : "", link].filter(Boolean).join("\n"),
+    subject: `${head}: ${payWords(o)}`,
+    email: [
+      `INVOICE ${o.number}`, payWords(o), due ? `Deliver by ${time(due)}` : "", "",
+      ...o.items.map((i) => `${i.qty} x ${i.name} at ${cash(i.price)} = ${cash(i.total)}`),
+      o.discount ? `${o.discount.label} (${o.discount.percent}%): -${cash(o.discount.amount)}` : "",
+      `TOTAL ${cash(o.total)}`, "", "Deliver to", o.name, o.phone, o.email ?? "", `${o.address}, ${o.region}`, mapLink(o), o.note ? `Note: ${o.note}` : "", "", `Open the order: ${link}`,
+    ].filter((l, i, all) => l !== "" || all[i - 1] !== "").join("\n"),
+  };
+}
+
+async function tell(words: { sms: string; subject: string; email: string }) {
+  const to = orderAlertSettings();
+  const jobs: Promise<boolean>[] = [];
+  if (to.sms && to.smsReady && to.phone) jobs.push(platformSms(to.phone, words.sms));
+  if (to.email && to.emailReady && to.emailTo) jobs.push(sendMail(to.emailTo, words.subject, words.email));
+  if (!jobs.length) return null;
+  return (await Promise.allSettled(jobs)).some((r) => r.status === "fulfilled" && r.value);
+}
+
+let running = false, again = false;
+/** Sends what has not been told yet. Called at every order and payment, and every minute for what could not be sent. */
+export async function sendOrderAlerts(now = Date.now()): Promise<number> {
+  if (running) { again = true; return 0; }
+  running = true;
+  let sent = 0;
+  try {
+    const { hours } = orderAlertSettings();
+    for (const o of listOrders()) {
+      const from = startOf(o);
+      if (!from || o.status === "delivered" || o.status === "cancelled") continue;
+      const a = o.alert ?? {}, age = now - Date.parse(from), due = dueBy(o, hours);
+      const fresh = !a.at && (a.tries ?? 0) < TRIES && age < 24 * HOUR;
+      // Once, when a quarter of the time is left. Not on its way yet, and never for an order long forgotten.
+      const late = !fresh && !!due && !a.lateAt && (a.lateTries ?? 0) < TRIES && o.status !== "shipped" && age >= hours * HOUR * 0.75 && age < hours * HOUR + 24 * HOUR;
+      if (!fresh && !late) continue;
+      const ok = await tell(orderWords(o, late));
+      if (ok === null) break; // nothing is connected: nobody to tell
+      const latest = listOrders().find((x) => x.id === o.id); // it may have changed while the message went out
+      if (!latest) continue;
+      const at = new Date(now).toISOString(), was = latest.alert ?? {};
+      saveOrder({ ...latest, alert: ok ? { ...was, ...(late ? { lateAt: at } : { at }) } : { ...was, ...(late ? { lateTries: (was.lateTries ?? 0) + 1 } : { tries: (was.tries ?? 0) + 1 }) } });
+      if (ok) sent += 1;
+    }
+  } finally {
+    running = false;
+  }
+  if (again) { again = false; return sent + (await sendOrderAlerts(now)); }
+  return sent;
+}
+
+/** A pretend order to the super admin, to see that the messages arrive. */
+export async function testOrderAlert(): Promise<{ ok: true } | { error: string }> {
+  const ok = await tell({ sms: `HotspotPro: this is a test. New shop orders will reach you like this, with the items, the amount and where to deliver.`, subject: "Test: shop orders will reach you here", email: "This is a test. New shop orders will reach you like this, with the items, the amount and where to deliver." });
+  return ok ? { ok: true } : { error: ok === null ? "Nothing is connected yet. Add your phone number and connect SMS or email first." : "The message was not accepted. Check Message setup." };
+}
+
+export function startOrderAlerts() {
+  setInterval(() => void sendOrderAlerts().catch((e) => console.warn("[shop alerts]", e instanceof Error ? e.message : e)), 60_000).unref();
+}

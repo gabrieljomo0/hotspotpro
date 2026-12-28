@@ -567,6 +567,10 @@ export type ShopOrderRecord = {
   updatedAt?: string;
   /** How the buyer pays: online with Paystack (card or Mobile Money) at checkout, or on delivery. */
   payment?: { method: "online" | "delivery"; status: "pending" | "paid" | "failed"; reference?: string; amount?: number; channel?: string; paidAt?: string };
+  /** Where to deliver, from the buyer's phone when they pressed "Use my location". */
+  gps?: { lat: number; lng: number; accuracy?: number };
+  /** When the super admin was told about it, and reminded that it is still to be delivered. */
+  alert?: { at?: string; tries?: number; lateAt?: string; lateTries?: number };
 };
 
 /** Someone who applied to be a certified installer (public Certified Installers page). */
@@ -686,6 +690,8 @@ type Root = {
     signupAlerts?: boolean;
     /** Tell the super admin when any business's router or network device goes off (superAlerts.ts). */
     deviceAlerts?: { sms?: boolean; email?: boolean; phone?: string };
+    /** Tell the super admin about shop orders, and how many hours they have to deliver (shopAlerts.ts). */
+    orderAlerts?: { sms?: boolean; email?: boolean; phone?: string; hours?: number };
     /** Updates pushed from the test copy to all businesses, and reverts, newest last. */
     releases?: ReleaseRecord[];
     /** Announcements and adverts, newest first. */

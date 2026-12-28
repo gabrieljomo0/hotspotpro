@@ -2,20 +2,23 @@ import { NextResponse } from "next/server";
 import { isDenied, requireSuper } from "@/server/superGuard";
 import { addAudit } from "@/server/store";
 import { billingCurrency } from "@/server/billing";
-import { SHOP_CATEGORIES, acceptStarterPrices, listOrders, listProducts, removeOrder, removeProduct, saveOffer, saveProduct, setOrderStatus, setPrice, shopOffer, shopOpen } from "@/server/shop";
+import { SHOP_CATEGORIES, acceptStarterPrices, listOrders, listProducts, removeOrder, removeProduct, saveOffer, saveProduct, setOrderStatus, setPrice, shopOffer, shopOpen, showProducts } from "@/server/shop";
+import { dueBy, orderAlertSettings, saveOrderAlerts, testOrderAlert } from "@/server/shopAlerts";
 
 // Super admin → Shop. GET: products, orders and categories.
-// POST { action: "save", product } | { action: "price", id, price } | { action: "offer", offer } | { action: "remove", id } | { action: "status", id, status } | { action: "removeOrder", id }.
+// POST { action: "show", ids, show } archives items or puts them back | { action: "alerts", alerts } | { action: "testAlert" } |
+// { action: "save", product } | { action: "price", id, price } | { action: "offer", offer } | { action: "remove", id } | { action: "status", id, status } | { action: "removeOrder", id }.
 export async function GET(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
-  return NextResponse.json({ open: shopOpen(), categories: SHOP_CATEGORIES, products: listProducts(), orders: listOrders(), currency: billingCurrency(), offer: shopOffer() });
+  const alerts = orderAlertSettings();
+  return NextResponse.json({ open: shopOpen(), categories: SHOP_CATEGORIES, products: listProducts(), alerts, orders: listOrders().map((o) => ({ ...o, dueBy: dueBy(o, alerts.hours) })), currency: billingCurrency(), offer: shopOffer() });
 }
 
 export async function POST(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
-  const body = (await request.json().catch(() => ({}))) as { action?: string; id?: string; status?: string; product?: Record<string, unknown>; price?: unknown; offer?: Record<string, unknown> };
+  const body = (await request.json().catch(() => ({}))) as { action?: string; id?: string; status?: string; product?: Record<string, unknown>; price?: unknown; offer?: Record<string, unknown>; ids?: unknown; show?: unknown; alerts?: Record<string, unknown> };
   if (body.action === "save" && body.product && typeof body.product === "object") {
     const result = saveProduct(body.product);
     if ("error" in result) return NextResponse.json({ message: result.error }, { status: 400 });
@@ -33,6 +36,21 @@ export async function POST(request: Request) {
     if ("error" in result) return NextResponse.json({ message: result.error }, { status: 400 });
     addAudit({ type: "site", text: result.offer.on ? `Shop discount on: ${result.offer.percent}%` : "Shop discount off", actor: guard.email });
     return NextResponse.json(result);
+  }
+  if (body.action === "show" && typeof body.show === "boolean") {
+    const count = showProducts(body.ids, body.show);
+    addAudit({ type: "site", text: body.show ? `Put ${count} shop item(s) back in the shop` : `Archived ${count} shop item(s)`, actor: guard.email });
+    return NextResponse.json({ ok: true, count });
+  }
+  if (body.action === "alerts" && body.alerts && typeof body.alerts === "object") {
+    const result = saveOrderAlerts(body.alerts);
+    if ("error" in result) return NextResponse.json({ message: result.error }, { status: 400 });
+    addAudit({ type: "settings", text: "Changed the shop order alerts", actor: guard.email });
+    return NextResponse.json({ alerts: orderAlertSettings() });
+  }
+  if (body.action === "testAlert") {
+    const result = await testOrderAlert();
+    return "error" in result ? NextResponse.json({ message: result.error }, { status: 400 }) : NextResponse.json(result);
   }
   if (body.action === "acceptPrices") {
     const count = acceptStarterPrices();

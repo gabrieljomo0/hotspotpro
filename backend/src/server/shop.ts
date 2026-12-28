@@ -9,6 +9,7 @@ import { addAudit, platformSettings, setPlatformSettings, type ShopOffer, type S
 import { SHOP_MODELS } from "./shopModels";
 import { siteView, DATA_IMAGE, MAX_DATA_IMAGE } from "./siteSettings";
 import { billingCurrency, paystack, paystackEnabled } from "./billing";
+import { readGps } from "./gps";
 
 export const SHOP_CATEGORIES = [
   "Bundles", "Routers", "Access points", "Switches", "CPE & wireless bridges", "Starlink", "Mounts & poles",
@@ -262,11 +263,22 @@ export function setPrice(id: string, value: unknown): { product: ShopProductReco
   return saveProduct({ ...p, photoUrl: undefined, price: value, oldPrice: p.oldPrice && price && p.oldPrice > price ? p.oldPrice : "", promoPrice: p.promoPrice && price && p.promoPrice < price ? p.promoPrice : "" });
 }
 
+/** Super admin: archive items (kept here, gone from the shop) or put them back. Prices stay as they are. */
+export function showProducts(ids: unknown, show: boolean): number {
+  const want = new Set(Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string").slice(0, MAX_PRODUCTS) : []);
+  let n = 0;
+  const now = new Date().toISOString();
+  const next = products().map((p) => (want.has(p.id) && p.show !== show ? (n++, { ...p, show, updatedAt: now }) : p));
+  if (n) setPlatformSettings({ shopProducts: toKeep(next) });
+  return n;
+}
+
 /** Super admin: the suggested prices are right, sell them all. Items with no price yet stay as they are. */
 export function acceptStarterPrices(): number {
   const list = products();
-  const n = list.filter((p) => p.starter && p.price > 0).length;
-  if (n) setPlatformSettings({ shopProducts: toKeep(list.map((p) => (p.starter && p.price > 0 ? { ...p, starter: undefined, updatedAt: new Date().toISOString() } : p))) });
+  const right = (p: ShopProductRecord) => p.starter && p.price > 0 && p.show; // archived ones stay out
+  const n = list.filter(right).length;
+  if (n) setPlatformSettings({ shopProducts: toKeep(list.map((p) => (right(p) ? { ...p, starter: undefined, updatedAt: new Date().toISOString() } : p))) });
   return n;
 }
 
@@ -325,7 +337,7 @@ export function placeOrder(input: Record<string, unknown>): { order: ShopOrderRe
     id: `so_${crypto.randomBytes(5).toString("hex")}`,
     number: `ORD-${String(seq).padStart(4, "0")}`,
     createdAt: new Date().toISOString(),
-    name, phone, email: email || undefined, region, address, note: text(input.note, 500) || undefined,
+    name, phone, email: email || undefined, region, address, gps: readGps(input.gps), note: text(input.note, 500) || undefined,
     items, total: Math.round((subtotal - off) * 100) / 100,
     ...(off > 0 ? { subtotal, discount: { label: offer!.label, percent: offer!.percent, amount: off } } : {}),
     status: "new",
@@ -347,7 +359,9 @@ export function setOrderStatus(id: string, status: unknown): ShopOrderRecord | {
   const orders = platformSettings().shopOrders ?? [];
   const order = orders.find((o) => o.id === id);
   if (!order) return { error: "Order not found." };
-  const next = { ...order, status: status as ShopOrderRecord["status"], updatedAt: new Date().toISOString() };
+  const next: ShopOrderRecord = { ...order, status: status as ShopOrderRecord["status"], updatedAt: new Date().toISOString() };
+  // Paid on delivery: the money is in when it is delivered, and not when that is taken back.
+  if (order.payment?.method !== "online" && (status === "delivered") !== (order.payment?.status === "paid")) next.payment = status === "delivered" ? { method: "delivery", status: "paid", amount: order.total, paidAt: next.updatedAt } : { method: "delivery", status: "pending" };
   // Cancelling gives counted stock back; un-cancelling takes it again.
   let list = products();
   const delta = order.status !== "cancelled" && next.status === "cancelled" ? 1 : order.status === "cancelled" && next.status !== "cancelled" ? -1 : 0;
@@ -376,7 +390,7 @@ export function isShopPayment(tx: Tx) {
   return shopMeta(tx).kind === "hotspotpro-shop";
 }
 
-function saveOrder(next: ShopOrderRecord) {
+export function saveOrder(next: ShopOrderRecord) {
   const orders = platformSettings().shopOrders ?? [];
   setPlatformSettings({ shopOrders: orders.map((o) => (o.id === next.id ? next : o)) });
 }
@@ -388,6 +402,7 @@ export async function startOrderPayment(orderId: string, callbackUrl: string): P
   if (order.payment.status === "paid") return { error: "This order is already paid." };
   if (!order.email) return { error: "Enter your email to pay online." };
   const reference = `SHOP-${order.number}-${crypto.randomBytes(4).toString("hex")}`.toUpperCase();
+  // Checkout could not start: the super admin is told, and calls the buyer.
   const result = await paystack("/transaction/initialize", {
     method: "POST",
     body: {
@@ -399,8 +414,11 @@ export async function startOrderPayment(orderId: string, callbackUrl: string): P
       metadata: { kind: "hotspotpro-shop", orderId: order.id, order: order.number },
     },
   });
-  if (!result.ok || typeof result.data.authorization_url !== "string") return { error: result.message || "Could not start the payment." };
-  saveOrder({ ...order, payment: { ...order.payment, reference } });
+  if (!result.ok || typeof result.data.authorization_url !== "string") {
+    saveOrder({ ...order, payment: { ...order.payment, status: "failed" } });
+    return { error: result.message || "Could not start the payment." };
+  }
+  saveOrder({ ...order, payment: { ...order.payment, status: "pending", reference } });
   return { url: result.data.authorization_url as string };
 }
 
@@ -419,6 +437,7 @@ export function applyShopPayment(tx: Tx) {
     updatedAt: new Date().toISOString(),
   });
   addAudit({ type: "site", text: `Shop order ${order.number} paid online: ${tx.currency ?? ""} ${amount}`, actor: "shop" });
+  void import("./shopAlerts").then((m) => m.sendOrderAlerts()).catch(() => undefined);
   return { applied: true, message: "Payment received." };
 }
 
