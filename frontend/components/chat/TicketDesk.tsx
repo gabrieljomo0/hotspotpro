@@ -1,9 +1,7 @@
 "use client";
 
-// Help tickets between a business owner and the HotspotPro super admin. One screen for both:
-//   owner -> /api/support (their own tickets; can open new ones). An agent uses this side too: they see
-//            only the tickets they opened, and the super admin answers them.
-//   super -> /api/super/support (every business's tickets; can close and reopen)
+// Help tickets from a business owner to the HotspotPro super admin: their own tickets, and new ones. An agent uses
+// this too and sees only the tickets they opened. The super admin answers in super-admin/support/Tickets.tsx.
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, LifeBuoy, Plus, RotateCcw } from "lucide-react";
@@ -12,31 +10,24 @@ import { ChatThread, postJson, usePoll, when, type ChatMessage } from "./Chat";
 
 type Ticket = {
   id: string; business: string; subject: string; status: "open" | "closed";
-  createdAt: number; updatedAt: number; messages: ChatMessage[]; readOwner: number; readSuper: number;
-  agentName?: string;
+  createdAt: number; updatedAt: number; messages: ChatMessage[]; readOwner: number;
 };
 
-/** inPeriod: only tickets written in between the chosen dates (super admin). */
-export function TicketDesk({ side, inPeriod }: { side: "owner" | "super"; inPeriod?: (ms: number) => boolean }) {
-  const url = side === "owner" ? "/api/support" : "/api/super/support";
-  const mineFrom = side === "owner" ? "owner" : "super";
-  const theirs = side === "owner" ? "super" : "owner";
+export function TicketDesk() {
+  const url = "/api/support";
   const { data, error, reload } = usePoll<{ tickets: Ticket[]; unread: number }>(url, 5000);
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [subject, setSubject] = useState("");
   const [filter, setFilter] = useState<"open" | "closed" | "all" | "ideas">("open");
 
-  const everyTicket = (data?.tickets ?? []).slice().sort((a, b) => b.updatedAt - a.updatedAt);
-  const tickets = inPeriod ? everyTicket.filter((t) => [t.createdAt, ...t.messages.map((m) => m.at)].some(inPeriod)) : everyTicket;
-  const waitingElsewhere = everyTicket.filter((t) => t.status === "open" && !tickets.includes(t)).length;
+  const tickets = (data?.tickets ?? []).slice().sort((a, b) => b.updatedAt - a.updatedAt);
   // Ideas sent with "Suggest a feature" (the help button) open with this subject.
   const isIdea = (t: Ticket) => t.subject.startsWith("Feature suggestion");
   const matchesFilter = (t: Ticket, f: typeof filter) => (f === "all" ? true : f === "ideas" ? isIdea(t) : t.status === f);
   const shown = tickets.filter((t) => matchesFilter(t, filter));
-  const ticket = everyTicket.find((t) => t.id === openId) ?? null;
-  const readAt = (t: Ticket) => (side === "owner" ? t.readOwner : t.readSuper);
-  const unreadIn = (t: Ticket) => t.messages.filter((m) => m.from === theirs && m.at > readAt(t)).length;
+  const ticket = tickets.find((t) => t.id === openId) ?? null;
+  const unreadIn = (t: Ticket) => t.messages.filter((m) => m.from === "super" && m.at > t.readOwner).length;
   const unreadOpen = ticket ? unreadIn(ticket) : 0;
 
   // Reading a ticket marks the other side's messages as read.
@@ -52,14 +43,12 @@ export function TicketDesk({ side, inPeriod }: { side: "owner" | "super"; inPeri
   }
 
   return (
-    <div className="grid overflow-hidden rounded-2xl border border-line bg-surface lg:grid-cols-[320px_minmax(0,1fr)]" data-testid={`ticket-desk-${side}`}>
-      <aside className="border-b border-line-soft lg:border-b-0 lg:border-r">
+    <div className="grid overflow-hidden rounded-2xl border border-line bg-surface lg:grid-cols-[320px_minmax(0,1fr)]" data-testid="ticket-desk-owner">
+      <aside className="min-w-0 border-b border-line-soft lg:border-b-0 lg:border-r">
         <div className="space-y-2 border-b border-line-soft p-3">
-          {side === "owner" && (
-            <button type="button" onClick={() => { setCreating(true); setOpenId(null); }} className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover" data-testid="new-ticket">
-              <Plus size={16} /> Ask HotspotPro for help
-            </button>
-          )}
+          <button type="button" onClick={() => { setCreating(true); setOpenId(null); }} className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover" data-testid="new-ticket">
+            <Plus size={16} /> Ask HotspotPro for help
+          </button>
           <div className="inline-flex w-full gap-0.5 rounded-lg bg-soft p-0.5">
             {(["open", "closed", "all", "ideas"] as const).map((f) => (
               <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f} data-testid={`ticket-filter-${f}`} className={`flex-1 rounded-md px-2 py-1 text-xs font-semibold capitalize ${filter === f ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted"}`}>
@@ -71,7 +60,6 @@ export function TicketDesk({ side, inPeriod }: { side: "owner" | "super"; inPeri
         {error && !data && <p className="p-4 text-sm text-red-600">Could not load tickets. Check your connection.</p>}
         <ul className="max-h-[60vh] overflow-y-auto">
           {data && shown.length === 0 && <li className="p-4 text-sm text-muted">{filter === "open" ? "No open tickets." : "Nothing here."}</li>}
-          {waitingElsewhere > 0 && filter === "open" && <li className="border-b border-line-soft px-4 py-2 text-xs text-muted" data-testid="tickets-elsewhere">{waitingElsewhere} more open outside these dates.</li>}
           {shown.map((t) => {
             const unread = unreadIn(t);
             const last = t.messages[t.messages.length - 1];
@@ -82,12 +70,6 @@ export function TicketDesk({ side, inPeriod }: { side: "owner" | "super"; inPeri
                     <span className="truncate text-sm font-bold text-ink">{t.subject}</span>
                     <span className="ml-auto shrink-0 text-[10px] text-faint">{when(t.updatedAt)}</span>
                   </span>
-                  {side === "super" && (
-                    <span className="block truncate text-xs font-semibold text-ink-2">
-                      {t.business}
-                      {t.agentName ? ` · Agent: ${t.agentName}` : ""}
-                    </span>
-                  )}
                   <span className="flex items-center gap-2">
                     <span className={`truncate text-xs ${unread ? "font-semibold text-ink" : "text-muted"}`}>{last?.text || (last?.call ? "Video call" : "File")}</span>
                     {t.status === "closed" && <span className="ml-auto rounded-full bg-soft px-1.5 text-[10px] font-semibold text-muted">Closed</span>}
@@ -133,7 +115,7 @@ export function TicketDesk({ side, inPeriod }: { side: "owner" | "super"; inPeri
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-ink">{ticket.subject}</p>
                 <p className="text-xs text-muted">
-                  {side === "super" ? `${ticket.business}${ticket.agentName ? ` · Agent: ${ticket.agentName}` : ""} · ` : ""}Opened {when(ticket.createdAt)} · {ticket.status === "open" ? "Open" : "Closed"}
+                  Opened {when(ticket.createdAt)} · {ticket.status === "open" ? "Open" : "Closed"}
                 </p>
               </div>
               <button type="button" onClick={() => void setStatus(ticket.status === "open" ? "closed" : "open")} className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft" data-testid="ticket-status">
@@ -142,8 +124,7 @@ export function TicketDesk({ side, inPeriod }: { side: "owner" | "super"; inPeri
             </div>
             <ChatThread
               messages={ticket.messages}
-              mine={(m) => m.from === mineFrom}
-              uploadQuery={side === "super" ? `?ticket=${ticket.id}` : ""}
+              mine={(m) => m.from === "owner"}
               nameOf={(m) => (m.from === "super" ? "HotspotPro support" : ticket.business)}
               onSend={async (input) => {
                 const problem = await postJson(url, { ticketId: ticket.id, ...input });
@@ -156,7 +137,7 @@ export function TicketDesk({ side, inPeriod }: { side: "owner" | "super"; inPeri
           <div className="grid h-[60vh] place-items-center p-6 text-center">
             <div>
               <LifeBuoy size={28} className="mx-auto mb-2 text-faint" />
-              <p className="text-sm text-muted">{side === "owner" ? "Open a ticket and the HotspotPro team will reply here." : "Pick a ticket to reply."}</p>
+              <p className="text-sm text-muted">Open a ticket and the HotspotPro team will reply here.</p>
             </div>
           </div>
         )}

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { isDenied, requireSuper } from "@/server/superGuard";
+import { getTenant } from "@/server/store";
+import { agentsOf, ownerOf } from "@/server/superStats";
 import { newCallLink, newMessage, ownerTickets, replyTicket, updateTicket } from "@/server/chat";
 
 // Super admin -> Help tickets from business owners.
@@ -11,7 +13,15 @@ export async function GET(request: Request) {
   if (isDenied(guard)) return guard;
   const tickets = ownerTickets();
   const unread = tickets.reduce((n, t) => n + t.messages.filter((x) => x.from === "owner" && x.at > t.readSuper).length, 0);
-  return NextResponse.json({ tickets, unread }, { headers: { "cache-control": "no-store" } });
+  // Who to call: the agent who asked, else the owner.
+  const contact = (t: (typeof tickets)[number]) => {
+    const agent = t.agentId ? agentsOf(t.tenantId).find((a) => a.id === t.agentId) : null;
+    if (agent) return { name: agent.name, phone: agent.phone, whatsapp: agent.phone, email: agent.email };
+    const tenant = getTenant(t.tenantId);
+    const o = tenant && ownerOf(tenant);
+    return o ? { name: o.name, phone: o.phone, whatsapp: o.whatsapp, email: o.email } : null;
+  };
+  return NextResponse.json({ tickets: tickets.map((t) => ({ ...t, contact: contact(t) })), unread }, { headers: { "cache-control": "no-store" } });
 }
 
 export async function POST(request: Request) {

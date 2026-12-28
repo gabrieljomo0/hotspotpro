@@ -4,13 +4,15 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { CreditCard, HandCoins, HardHat, ReceiptText, ShoppingBag, Wifi, type LucideIcon } from "lucide-react";
 
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { newPeriod, selBounds, selLabel, within, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
 import { DateBar } from "../DateBar";
-import { Badge, Card, ContactLinks, Loading, PageInfo, Table, Td, api, dangerButton, primaryButton, quietButton, useApi, when, type Owner } from "../ui";
+import { ListBar } from "../ListBar";
+import { Badge, Card, ContactLinks, Loading, PageInfo, api, dangerButton, primaryButton, quietButton, useApi, when, type Owner } from "../ui";
 
 export type RequestItem = {
   key: string; kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway"; id: string; reference?: string;
@@ -19,13 +21,13 @@ export type RequestItem = {
 };
 export type Requests = { items?: RequestItem[] };
 
-const KINDS: { id: RequestItem["kind"]; label: string; page: string; open: string }[] = [
-  { id: "order", label: "Shop orders", page: "/super-admin/shop", open: "Open order" },
-  { id: "estimate", label: "Hotspot setups", page: "/super-admin/hotspot-plans", open: "Open invoice" },
-  { id: "withdrawal", label: "Withdrawals", page: "/super-admin/referrals", open: "Open referrals" },
-  { id: "isp", label: "ISP bills", page: "/super-admin/isp", open: "Open ISP bills" },
-  { id: "installer", label: "Installers", page: "/super-admin/installers", open: "Open application" },
-  { id: "gateway", label: "Payment gateways", page: "", open: "" },
+const KINDS: { id: RequestItem["kind"]; label: string; page: string; open: string; icon: LucideIcon }[] = [
+  { id: "order", label: "Shop orders", page: "/super-admin/shop", open: "Open order", icon: ShoppingBag },
+  { id: "estimate", label: "Hotspot setups", page: "/super-admin/hotspot-plans", open: "Open invoice", icon: Wifi },
+  { id: "withdrawal", label: "Withdrawals", page: "/super-admin/referrals", open: "Open referrals", icon: HandCoins },
+  { id: "isp", label: "ISP bills", page: "/super-admin/isp", open: "Open ISP bills", icon: ReceiptText },
+  { id: "installer", label: "Installers", page: "/super-admin/installers", open: "Open application", icon: HardHat },
+  { id: "gateway", label: "Payment gateways", page: "", open: "", icon: CreditCard },
 ];
 /** The page for one request. An order or an invoice opens that person's own one. */
 function pageFor(r: RequestItem, page: string) {
@@ -33,7 +35,8 @@ function pageFor(r: RequestItem, page: string) {
   if (r.kind === "order") return `${page}?order=${encodeURIComponent(r.what.split(" · ").pop()!)}`;
   return page;
 }
-const chip = (on: boolean) => `rounded-full border px-3.5 py-1.5 text-sm font-semibold ${on ? "border-primary bg-tint ring-1 ring-primary" : "border-line bg-surface text-ink-2 hover:border-line-strong"}`;
+/** The row buttons are a little smaller than a page's own. */
+const small = "whitespace-nowrap !px-3 !py-2";
 
 export default function RequestsPage() {
   const { data, error, reload } = useApi<Requests>("/api/super/requests", 30000);
@@ -41,6 +44,7 @@ export default function RequestsPage() {
   const [nowMs] = useState(() => Date.now());
   const [show, setShow] = useState<"waiting" | "done">("waiting");
   const [kind, setKind] = useState<RequestItem["kind"] | "">("");
+  const [query, setQuery] = useState("");
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   usePlatformCurrency(); // re-render once the platform currency is known
@@ -51,7 +55,9 @@ export default function RequestsPage() {
   // "All time" also counts what came in since the page was opened.
   const dated = all.filter((r) => period.id === "all" || within(Date.parse(r.at), range.start, range.end, false));
   const inTab = dated.filter((r) => r.waiting === (show === "waiting"));
-  const rows = inTab.filter((r) => !kind || r.kind === kind);
+  const q = query.trim().toLowerCase();
+  const found = inTab.filter((r) => !q || `${r.from} ${r.what} ${r.detail} ${r.contact.name} ${r.contact.phone} ${r.contact.email}`.toLowerCase().includes(q));
+  const rows = found.filter((r) => !kind || r.kind === kind);
   const elsewhere = all.filter((r) => r.waiting).length - dated.filter((r) => r.waiting).length;
 
   async function run(r: RequestItem, url: string, method: "PATCH" | "POST", body: unknown, done: string) {
@@ -70,9 +76,9 @@ export default function RequestsPage() {
   const tick = (r: RequestItem, handled: boolean) => run(r, "/api/super/requests", "PATCH", { key: r.key, handled }, handled ? "Done. It is under Done now." : "Back on the waiting list.");
 
   function actions(r: RequestItem) {
-    const main = (label: string, onClick: () => void) => <button type="button" disabled={!!busy} onClick={onClick} className={primaryButton} data-testid="request-main">{label}</button>;
-    const no = (label: string, onClick: () => void) => <button type="button" disabled={!!busy} onClick={onClick} className={dangerButton}>{label}</button>;
-    if (!r.waiting) return (r.kind === "gateway" || r.kind === "estimate") && r.state === "Done" ? <button type="button" disabled={!!busy} onClick={() => void tick(r, false)} className={quietButton}>Reopen</button> : null;
+    const main = (label: string, onClick: () => void) => <button type="button" disabled={!!busy} onClick={onClick} className={`${primaryButton} ${small}`} data-testid="request-main">{label}</button>;
+    const no = (label: string, onClick: () => void) => <button type="button" disabled={!!busy} onClick={onClick} className={`${dangerButton} ${small}`}>{label}</button>;
+    if (!r.waiting) return (r.kind === "gateway" || r.kind === "estimate") && r.state === "Done" ? <button type="button" disabled={!!busy} onClick={() => void tick(r, false)} className={`${quietButton} ${small}`}>Reopen</button> : null;
     const cash = platformMoney(r.amount ?? 0);
     switch (r.kind) {
       case "withdrawal": return <>
@@ -106,38 +112,45 @@ export default function RequestsPage() {
       {elsewhere > 0 && show === "waiting" && (
         <p className="mb-4 text-sm text-ink-2">{elsewhere} more waiting outside these dates. <button type="button" className="font-bold underline" onClick={() => setPeriod(newPeriod("all"))}>Show them</button></p>
       )}
-      {inTab.length > 0 && (
-        <div className="mb-4 flex flex-wrap gap-2">
-          <button type="button" aria-pressed={!kind} onClick={() => setKind("")} className={chip(!kind)}>Everything</button>
-          {KINDS.map((k) => { const n = inTab.filter((r) => r.kind === k.id).length; return n > 0 && <button key={k.id} type="button" aria-pressed={kind === k.id} onClick={() => setKind(kind === k.id ? "" : k.id)} className={chip(kind === k.id)}>{k.label} ({n})</button>; })}
-        </div>
-      )}
+      <ListBar
+        query={query}
+        onQuery={setQuery}
+        placeholder="Search a name, phone, order or place"
+        pills={[{ id: "" as const, label: "Everything", count: found.length }, ...KINDS.map((k) => ({ id: k.id, label: k.label, count: found.filter((r) => r.kind === k.id).length })).filter((p) => p.count > 0 || p.id === kind)]}
+        value={kind}
+        onPick={setKind}
+        testId="requests-kind"
+      />
 
-      <Card>
-        <Table head={["When", "From", "What", "Amount", "Contact", ""]} empty={rows.length ? undefined : show === "waiting" ? (period.id === "all" ? "Nothing is waiting on you." : `Nothing waiting from ${selLabel(period, nowMs).split(" · ")[0]!.toLowerCase()}.`) : "Nothing here in this period."}>
+      <Card flush>
+        {rows.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted">{q ? "Nothing matches your search." : show === "waiting" ? (period.id === "all" ? "Nothing is waiting on you." : `Nothing waiting from ${selLabel(period, nowMs).split(" · ")[0]!.toLowerCase()}.`) : "Nothing here in this period."}</p>}
+        <ul className="divide-y divide-line-soft">
           {rows.map((r) => {
             const k = KINDS.find((x) => x.id === r.kind)!;
             return (
-              <tr key={r.key} className="align-top" data-testid="request-row">
-                <Td className="whitespace-nowrap">{r.at ? when(r.at) : "—"}</Td>
-                <Td>{r.tenantId ? <Link href={`/super-admin/businesses/${r.tenantId}`} className="font-semibold text-ink hover:underline">{r.from}</Link> : <span className="font-semibold text-ink">{r.from}</span>}</Td>
-                <Td className="max-w-[340px]">
-                  <span className="font-semibold text-ink">{r.what}</span>
-                  <p className="break-words text-xs">{r.detail}</p>
-                </Td>
-                <Td className="whitespace-nowrap font-semibold text-ink">{r.amount === null ? "—" : platformMoney(r.amount, 2, r.currency)}</Td>
-                <Td><ContactLinks owner={r.contact as NonNullable<Owner>} compact /></Td>
-                <Td>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {!r.waiting && <Badge tone={/Rejected|Cancelled/.test(r.state) ? "red" : r.state === "Expired" ? "grey" : "green"}>{r.state}</Badge>}
-                    {actions(r)}
-                    {k.page && <Link href={pageFor(r, k.page)} data-testid="request-open" className="text-xs font-semibold underline">{k.open}</Link>}
+              <li key={r.key} className="grid gap-x-5 gap-y-3 px-4 py-4 md:grid-cols-[minmax(0,1fr)_auto] md:px-5 xl:grid-cols-[minmax(0,1fr)_120px_190px_310px] xl:items-center" data-testid="request-row">
+                <div className="flex min-w-0 gap-3">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-soft text-ink" title={k.label}><k.icon size={18} /></span>
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                      {r.tenantId ? <Link href={`/super-admin/businesses/${r.tenantId}`} className="font-bold text-ink hover:underline">{r.from}</Link> : <span className="font-bold text-ink">{r.from}</span>}
+                      <span className="text-xs text-muted">{r.at ? when(r.at) : "—"}</span>
+                    </p>
+                    <p className="text-sm font-semibold text-ink-2">{r.what}</p>
+                    <p className="break-words text-xs text-muted">{r.detail}</p>
                   </div>
-                </Td>
-              </tr>
+                </div>
+                <p className="whitespace-nowrap text-base font-bold tabular-nums text-ink max-md:pl-[52px] md:text-right">{r.amount === null ? "" : platformMoney(r.amount, 2, r.currency)}</p>
+                <div className="max-md:pl-[52px]"><ContactLinks owner={r.contact as NonNullable<Owner>} compact /></div>
+                <div className="flex flex-wrap items-center gap-2 max-md:pl-[52px] md:justify-end">
+                  {!r.waiting && <Badge tone={/Rejected|Cancelled/.test(r.state) ? "red" : r.state === "Expired" ? "grey" : "green"}>{r.state}</Badge>}
+                  {k.page && <Link href={pageFor(r, k.page)} data-testid="request-open" className={`${quietButton} ${small}`}>{k.open}</Link>}
+                  {actions(r)}
+                </div>
+              </li>
             );
           })}
-        </Table>
+        </ul>
       </Card>
     </>
   );

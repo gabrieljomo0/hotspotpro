@@ -108,7 +108,7 @@ export default function SupportPage() {
             Write to the HotspotPro team here. You can add screenshots or a voice note, and start a video call if you need to show them something. Replies show here.
           </InfoTip>
         </h2>
-        <TicketDesk side="owner" />
+        <TicketDesk />
       </div>
 
       {failed && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">Could not load the support team. Check your connection and try again.</p>}

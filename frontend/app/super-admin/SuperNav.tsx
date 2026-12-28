@@ -17,7 +17,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   { title: "Every day", items: [
     { href: "/super-admin", label: "Overview", icon: LayoutDashboard, exact: true, find: "home dashboard totals voucher sales sign-ups top businesses" },
     { href: "/super-admin/requests", label: "Requests", icon: Inbox, find: "withdrawals shop orders estimates setups installers isp bills waiting approve pay out" },
-    { href: "/super-admin/support", label: "Help tickets", icon: LifeBuoy, find: "support chat reply voice note video call problem" },
+    { href: "/super-admin/support", label: "Help tickets", icon: LifeBuoy, find: "support chat reply voice note video call problem ai claude key" },
     { href: "/super-admin/activity", label: "Activity", icon: Activity, find: "log history audit sms sent webhook callbacks sign-ins" },
   ] },
   { title: "Businesses", items: [
