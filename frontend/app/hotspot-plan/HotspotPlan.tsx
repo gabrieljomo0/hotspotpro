@@ -22,10 +22,9 @@ import { useCart } from "@/app/shop/shopCart";
 
 type Prices = {
   router: number; accessPoint: number; poeSwitch: number; apsPerSwitch: number;
-  cablePerMeter: number; cableMetersPerAp: number; installPerAp: number; setupFee: number; validDays: number;
+  cablePerMeter: number; cableMetersPerAp: number; validDays: number;
   apReachMeters?: number; maxCableMeters?: number; p2pLink?: number;
   outdoorAccessPoint?: number; starlinkMini?: number; starlinkStandard?: number; starlinkMiniMaxUsers?: number; powerBackup?: number;
-  polePerAp?: number; transport?: number;
   outdoorReachMeters?: number; poe?: number; patchCable?: number; patchPerAp?: number;
   p2mpDevice?: number; sectorDevice?: number; omniDevice?: number;
 };
@@ -33,7 +32,7 @@ type LinkType = "p2p" | "p2mp" | "sector" | "omni";
 type Sub = { id: string; name: string; price: number };
 type Choices = {
   place: "indoor" | "outdoor" | "both"; internet: "want" | "have"; starlink: "mini" | "standard" | "auto"; power: "stable" | "cuts";
-  buildings?: number; floors?: number; apProductId?: string; routerProductId?: string; poles?: boolean;
+  buildings?: number; floors?: number; apProductId?: string; routerProductId?: string;
   when?: "now" | "month" | "later" | "checking"; budget?: number; notes?: string; landmark?: string; gps?: Gps;
   linkType?: LinkType; subscriptionId?: string; indoorInfo?: string; videos?: string[]; videoLink?: string;
 };
@@ -56,20 +55,20 @@ type PlanType = { id: string; name: string; description: string; usersPerAp: num
 type Line = { item: string; qty: number; unit: string; price: number; total: number };
 type Estimate = {
   number: string; createdAt: string; validUntil: string; name: string; phone: string; email?: string; location?: string; region?: string;
-  choices?: Choices; typeName: string; users: number; mode?: Mode; distance?: number; summary?: Summary; lines: Line[]; total: number; notPriced?: string[];
+  choices?: Choices; typeName: string; users: number; mode?: Mode; distance?: number; summary?: Summary; lines: Line[]; total: number; notPriced?: string[]; separate?: string[];
 };
 type CatalogItem = { key: string; name: string; unit: string; price: number; category: string; photoUrl?: string; base: boolean };
 type PlanPackage = {
   id: string; name: string; description: string; aps: number; chooseAps?: boolean; lines: { key: string; qty: number; per: Per }[];
   tier?: string; placeTypeId?: string; users?: number; details?: string; photos?: string[]; videoUrl?: string; from?: number; notPriced?: string[];
 };
-type Plan = { prices: Prices; types: PlanType[]; packages: PlanPackage[]; catalog: CatalogItem[]; subscriptions?: Sub[]; videoUpload?: boolean; examplePrices?: boolean };
+type Plan = { prices: Prices; types: PlanType[]; packages: PlanPackage[]; catalog: CatalogItem[]; subscriptions?: Sub[]; videoUpload?: boolean; examplePrices?: boolean; separate?: string[]; installers?: boolean };
 type Mode = "package" | "custom" | "calculator";
 
 const cedis = (n: number) => platformMoney(n);
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const field = "h-12 w-full rounded-lg border border-line bg-surface px-4 text-sm text-ink outline-none focus:border-focus";
-const ICONS: LucideIcon[] = [Coffee, Building2, School, Home, Church];
+const ICONS: LucideIcon[] = [Coffee, Building2, School, Building2, Church, Home];
 
 // Same sums as backend/src/server/hotspotPlan.ts (estimateLines): users and distance decide the access
 // points, cable runs are about half the distance, and points beyond the longest cable run (100 m)
@@ -163,16 +162,12 @@ function linesFor(type: PlanType, users: number, p: Prices, distance = 0, choice
           { item: "Wi-Fi access point", qty: aps - outdoor, unit: "piece", price: p.accessPoint },
           { item: "Outdoor Wi-Fi access point", qty: outdoor, unit: "piece", price: p.outdoorAccessPoint || p.accessPoint },
         ]),
-    { item: "Pole or mount for an outdoor access point", qty: c.poles ? outdoor : 0, unit: "piece", price: p.polePerAp ?? 0 },
     { item: "PoE adapter", qty: aps, unit: "piece", price: p.poe ?? 0 },
     { item: "PoE switch", qty: n.switch, unit: "piece", price: p.poeSwitch },
     { item: catalog.find((x) => x.key === LINK_KEY[linkType])?.name ?? "Point-to-point device", qty: links, unit: "piece", price: linkPrices[linkType] },
     { item: `Network cable (${run} m)`, qty: runs, unit: "piece", price: round(p.cablePerMeter * run) },
     { item: "Short network cable (2-3 m)", qty: aps * Math.max(0, p.patchPerAp ?? 3), unit: "piece", price: p.patchCable ?? 0 },
-    { item: "Installation (per access point)", qty: aps, unit: "point", price: p.installPerAp },
     { item: "Power backup (UPS)", qty: c.power === "cuts" ? Math.max(1, n.switch) : 0, unit: "piece", price: p.powerBackup ?? 0 },
-    { item: "Setup and HotspotPro configuration", qty: 1, unit: "job", price: p.setupFee },
-    { item: "Transport to the site", qty: 1, unit: "job", price: p.transport ?? 0 },
   ].filter((r) => r.qty > 0 && r.price > 0);
   const lines = rows.map((r) => ({ ...r, total: Math.round(r.qty * r.price * 100) / 100 }));
   const notPriced = [
@@ -207,6 +202,19 @@ function NeedsRow({ s, distance }: { s: Summary; distance?: number }) {
 function NotPriced({ items }: { items?: string[] }) {
   if (!items?.length) return null;
   return <p className="mt-3 rounded-lg bg-tint px-3 py-2 text-sm" data-testid="plan-not-priced"><strong>Not in this total:</strong> {items.join(", ")}. We give you the price after the site survey.</p>;
+}
+
+/** The charges the invoice leaves out: the customer agrees them with the installer. */
+function Separate({ items, installers }: { items?: string[]; installers?: boolean }) {
+  if (!items?.length) return null;
+  return (
+    <div className="mt-4 break-inside-avoid rounded-lg border border-line bg-soft/60 px-4 py-3 text-sm" data-testid="plan-separate">
+      <p className="font-bold">Not included: ask your installer</p>
+      <p className="mt-1 text-muted">The total above is for the equipment only. These are paid separately:</p>
+      <ul className="mt-2 list-disc space-y-0.5 pl-5">{items.map((x) => <li key={x}>{x}</li>)}</ul>
+      {installers && <Link href="/installers" className="mt-2 inline-block font-bold underline print:hidden">Find an installer</Link>}
+    </div>
+  );
 }
 
 function LinesTable({ lines, total }: { lines: Line[]; total: number }) {
@@ -447,7 +455,6 @@ export function HotspotPlan() {
   const backupOn = (plan?.prices.powerBackup ?? 0) > 0;
   const apChoices = (plan?.catalog ?? []).filter((c) => !c.base && c.category === "Access points");
   const routerChoices = (plan?.catalog ?? []).filter((c) => !c.base && c.category === "Routers");
-  const polesOn = (plan?.prices.polePerAp ?? 0) > 0 && choices.place !== "indoor";
   const linkPrice: Record<LinkType, number> = { p2p: plan?.prices.p2pLink ?? 0, p2mp: plan?.prices.p2mpDevice ?? 0, sector: plan?.prices.sectorDevice ?? 0, omni: plan?.prices.omniDevice ?? 0 };
   const linkKinds = LINKS.filter((l) => linkPrice[l.id] > 0);
   const subs = plan?.subscriptions ?? [];
@@ -613,6 +620,7 @@ export function HotspotPlan() {
             <div className="py-6">
               <LinesTable lines={invoice.lines} total={invoice.total} />
               <NotPriced items={invoice.notPriced} />
+              <Separate items={invoice.separate} installers={plan?.installers} />
             </div>
             <p className="border-t border-line pt-4 text-xs leading-5 text-muted">
               This is an estimate. Final prices can change with the site survey, distances and equipment prices on the day.
@@ -733,12 +741,13 @@ export function HotspotPlan() {
                           <span className="block p-4 pb-2">
                             <span className="flex flex-wrap gap-1.5">
                               {p.tier && <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-primary">{p.tier}</span>}
-                              {place && <span className="rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold text-ink">{place}</span>}
+                              {place && place !== p.tier && <span className="rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold text-ink">{place}</span>}
                               {p.users && <span className="rounded-full bg-soft px-2.5 py-0.5 text-xs font-semibold text-ink-2">About {p.users.toLocaleString(undefined)} users</span>}
                             </span>
                             <span className="mt-2 block font-bold">{p.name}</span>
                             {p.description && <span className="mt-0.5 block text-sm text-muted">{p.description}</span>}
                             <span className="mt-2 block text-lg font-black">{p.chooseAps ? "From " : ""}{cedis(t)}</span>
+                            {!!p.notPriced?.length && <span className="block text-xs text-muted">Without: {p.notPriced.join(", ")}</span>}
                           </span>
                         </button>
                         <div className="mt-auto flex gap-2 px-4 pb-4">
@@ -957,16 +966,10 @@ export function HotspotPlan() {
               </>
             )}
 
-            {(apChoices.length > 0 || routerChoices.length > 0 || polesOn || (linksNeeded && linkKinds.length > 1)) && (
+            {(apChoices.length > 0 || routerChoices.length > 0 || (linksNeeded && linkKinds.length > 1)) && (
               <>
                 <h2 className="mt-8 text-xl font-black">{n()}. Equipment</h2>
                 {equipment}
-                {polesOn && (
-                  <label className="mt-4 flex items-center gap-2 text-sm font-semibold">
-                    <input type="checkbox" checked={!!choices.poles} onChange={(e) => setChoice({ poles: e.target.checked || undefined })} className="h-5 w-5 accent-[var(--color-primary)]" data-testid="plan-poles" />
-                    Put up poles or mounts for the outdoor access points
-                  </label>
-                )}
               </>
             )}
 
@@ -1015,7 +1018,7 @@ export function HotspotPlan() {
                   : `${type?.name ?? ""} · ${users.toLocaleString(undefined)} users${distance > 0 ? ` · ${distance.toLocaleString(undefined)} m` : ""}`}
             </p>
             {current.lines.length ? (
-              <div className="mt-4"><LinesTable lines={current.lines} total={current.total} /><NotPriced items={mode === "package" ? pkg?.notPriced : mode === "calculator" ? estimate?.notPriced : undefined} /></div>
+              <div className="mt-4"><LinesTable lines={current.lines} total={current.total} /><NotPriced items={mode === "package" ? pkg?.notPriced : mode === "calculator" ? estimate?.notPriced : undefined} /><Separate items={plan.separate} installers={plan.installers} /></div>
             ) : (
               <p className="mt-4 text-sm text-muted" data-testid="plan-nothing">Tick the items you want and they show here with their prices.</p>
             )}
@@ -1031,7 +1034,7 @@ export function HotspotPlan() {
               <div>
                 <div className="flex flex-wrap gap-1.5">
                   {detailsOf.tier && <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-primary">{detailsOf.tier}</span>}
-                  {plan.types.find((x) => x.id === detailsOf.placeTypeId) && <span className="rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold">{plan.types.find((x) => x.id === detailsOf.placeTypeId)!.name}</span>}
+                  {plan.types.find((x) => x.id === detailsOf.placeTypeId && x.name !== detailsOf.tier) && <span className="rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold">{plan.types.find((x) => x.id === detailsOf.placeTypeId)!.name}</span>}
                   {detailsOf.users && <span className="rounded-full bg-soft px-2.5 py-0.5 text-xs font-semibold">About {detailsOf.users.toLocaleString(undefined)} users</span>}
                 </div>
                 <h2 className="mt-2 text-2xl font-black">{detailsOf.name}</h2>
@@ -1049,7 +1052,7 @@ export function HotspotPlan() {
                 </p>
                 {(() => {
                   const lines = toLines(packageRows(detailsOf, detailsOf.aps, plan.prices, {}, plan.catalog).rows, plan.catalog);
-                  return <LinesTable lines={lines} total={round(lines.reduce((s, l) => s + l.total, 0))} />;
+                  return <><LinesTable lines={lines} total={round(lines.reduce((s, l) => s + l.total, 0))} /><Separate items={plan.separate} installers={plan.installers} /></>;
                 })()}
               </div>
               <button

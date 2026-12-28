@@ -460,6 +460,19 @@ export type EstimateRecord = {
   total: number;
   /** What the setup also needs but has no price yet, so it is not in the total. */
   notPriced?: string[];
+  /** Charges left out of the total, agreed with the installer (service, poles, transport). */
+  separate?: string[];
+};
+/** Someone who helped build the system, shown at the bottom of the landing page once published. */
+export type BuilderRecord = {
+  id: string; name: string; role: string;
+  /** A few words about them, what they have done here, and their qualifications. */
+  about?: string; work?: string; qualifications?: string;
+  /** Their own page or profile (https). */
+  link?: string;
+  /** Uploaded photo (data URL), served by /api/site-image?builder=. */
+  photo?: string;
+  status: "draft" | "published" | "archived"; updatedAt: number;
 };
 
 /** A ready-made hotspot setup on the Hotspot Plan page (Super admin → Hotspot plans), e.g.
@@ -754,6 +767,8 @@ type Root = {
     shopLaunched?: boolean;
     /** Ready-made setups on the Hotspot Plan page; unset = the default Community standard setups. */
     planPackages?: PlanPackageRecord[];
+    /** The people who build the system (Super admin → Our team). */
+    builders?: BuilderRecord[];
     /** People who subscribed on the public Subscribe page. */
     subscribers?: SubscriberRecord[];
     /**

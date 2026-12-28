@@ -17,7 +17,7 @@ import { BUSINESS_LOCATION } from "@/lib/siteContact";
 type Line = { item: string; qty: number; unit: string; price: number; total: number };
 type Estimate = {
   id: string; number: string; createdAt: string; validUntil: string; name: string; phone: string; email?: string; location?: string;
-  typeName: string; users: number; lines: Line[]; total: number; region?: string; mode?: string; notPriced?: string[]; summary?: { aps: number; switches: number; cableMeters: number; links: number };
+  typeName: string; users: number; lines: Line[]; total: number; region?: string; mode?: string; notPriced?: string[]; separate?: string[]; summary?: { aps: number; switches: number; cableMeters: number; links: number };
   choices?: {
     place?: string; internet?: string; starlink?: string; power?: string; buildings?: number; floors?: number;
     poles?: boolean; when?: string; budget?: number; notes?: string; landmark?: string; gps?: { lat: number; lng: number; accuracy?: number };
@@ -150,6 +150,9 @@ export default function HotspotPlansPage() {
                     ))}
                   </tbody>
                 </table>
+              )}
+              {open === e.id && !!e.separate?.length && (
+                <p className="mt-2 text-xs text-muted">Not included, agreed with the installer: {e.separate.join(", ").toLowerCase()}.</p>
               )}
             </li>
           ))}

@@ -18,6 +18,7 @@ import {
 import { useEffect, useState } from "react";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { LandingShop } from "@/app/shop/LandingShop";
+import { LandingTeam, type Builder } from "./LandingTeam";
 import { LandingPlans } from "@/app/hotspot-plan/LandingPlans";
 import { LandingIsp } from "@/app/isp/LandingIsp";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
@@ -80,6 +81,8 @@ type PublicSite = {
   pricing: { freeMonths: number; percent?: number | null; monthlyFee?: number | null }; currency?: string; charging: boolean;
   /** Support contacts from Super admin → Support team. */
   support?: { whatsapp?: string; phone?: string; email?: string };
+  /** The people who build the system (Super admin → Our team), published ones only. */
+  builders?: Builder[];
 };
 /** A Ghana number written 024… becomes 23324… for WhatsApp links. */
 const DEFAULT_SITE: PublicSite = { nav: {}, customNav: [], pricing: { freeMonths: 1, percent: 3 }, charging: false };
@@ -129,7 +132,7 @@ export default function LandingPage() {
   const footerColumns = [
     { title: "Company", links: [
       { label: "About us", href: "#about", on: show("about") },
-      { label: "Our team", href: "/team", on: show("team") },
+      { label: "Our team", href: site.builders?.length ? "#our-team" : "/team", on: !!site.builders?.length || show("team") },
       { label: "Features", href: "#features", on: show("features") },
       { label: "Pricing", href: "#pricing", on: show("pricing") },
       { label: "Certified installers", href: "/installers", on: show("installers") },
@@ -536,6 +539,7 @@ export default function LandingPage() {
             </nav>
           ))}
         </div>
+        {!!site.builders?.length && <LandingTeam people={site.builders} />}
         <div className="border-t border-white/10">
           <div className="mx-auto flex max-w-[1300px] flex-col items-center gap-3 px-5 py-5 text-xs text-white/60 sm:flex-row sm:justify-between lg:px-8">
             <p>© {new Date().getFullYear()} HotspotPro · {BUSINESS_LOCATION} · Powered by Great PJ Enterprise</p>

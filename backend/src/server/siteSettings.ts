@@ -3,6 +3,7 @@
 // businesses are charged for their subscription at all (off = free for everyone).
 
 import { pricing } from "./pricing";
+import { publicBuilders } from "./builders";
 import { siteBlockPlan } from "./siteBlock";
 import crypto from "node:crypto";
 import { platformSettings, setPlatformSettings, type PlanPrices, type PlanSubscription, type PlanType, type SiteSettings, type TeamMemberRecord } from "./store";
@@ -47,6 +48,7 @@ export const DEFAULT_PLAN_TYPES: PlanType[] = [
   { id: "pt_school", name: "School or campus", description: "Classrooms, offices and open spaces.", usersPerAp: 30, defaultUsers: 200 },
   { id: "pt_estate", name: "Estate or community", description: "Many houses or a whole area, outdoor access points.", usersPerAp: 20, defaultUsers: 150 },
   { id: "pt_event", name: "Event or church", description: "Many people in one big space for a few hours.", usersPerAp: 40, defaultUsers: 300 },
+  { id: "pt_home", name: "Home", description: "Your own house and family.", usersPerAp: 15, defaultUsers: 8 },
 ];
 
 export const DEFAULT_FAQ = [
@@ -160,6 +162,7 @@ export function publicSite() {
     charging: v.charging,
     teams: v.nav.team ? shareTeams(v.teams, "onSite") : [],
     support: v.nav.team ? v.support : {},
+    builders: publicBuilders(),
     topics: v.nav.subscribe ? v.topics : [],
     shopUrl: v.nav.shop ? v.shopUrl : "",
     faq: v.nav.faq ? v.faq : [],

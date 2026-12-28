@@ -5,7 +5,7 @@ import { newPdf, plain, savePdf, wrap, type PutOptions } from "./pdf";
 
 export type PdfEstimate = {
   number: string; createdAt: string; validUntil: string; name: string; phone: string; email?: string; location?: string; region?: string;
-  typeName: string; users: number; lines: { item: string; qty: number; unit: string; price: number; total: number }[]; total: number; notPriced?: string[];
+  typeName: string; users: number; lines: { item: string; qty: number; unit: string; price: number; total: number }[]; total: number; notPriced?: string[]; separate?: string[];
   summary?: { aps: number; switches: number; cableMeters: number; links: number };
   choices?: { landmark?: string; gps?: { lat: number; lng: number } };
 };
@@ -46,6 +46,13 @@ export function estimatePdf(e: PdfEstimate, opt: { currency: string; address: st
   }
   room(40); y -= 6; put("Expected total", 380, 11, { bold: true, right: true }); put(cash(e.total), RIGHT, 14, { bold: true, right: true }); y -= 26;
   if (e.notPriced?.length) { para(`Not in this total: ${e.notPriced.join(", ")}. We give you the price after the site survey.`, 10, false); y -= 6; }
+  if (e.separate?.length) {
+    room(34 + e.separate.length * 14);
+    put("Not included: ask your installer", L, 11, { bold: true }); y -= 16;
+    para("The total above is for the equipment only. These are paid separately:", 10, false);
+    for (const x of e.separate) para(`- ${x}`, 10, false);
+    y -= 6;
+  }
   para("This is an estimate. Final prices can change with the site survey, distances and equipment prices on the day. After setup, HotspotPro itself is billed separately as shown on our Pricing page.");
   return doc.blob();
 }

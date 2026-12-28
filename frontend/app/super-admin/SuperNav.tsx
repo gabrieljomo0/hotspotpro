@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, BadgeCheck, BookUser, Building2, Calculator, ChevronDown, CloudUpload, CreditCard, Eraser, FlaskConical, Gift, Globe2, GraduationCap, Headset, Inbox, Landmark,
+  Activity, UsersRound, BadgeCheck, BookUser, Building2, Calculator, ChevronDown, CloudUpload, CreditCard, Eraser, FlaskConical, Gift, Globe2, GraduationCap, Headset, Inbox, Landmark,
   LayoutDashboard, LifeBuoy, Mail, Megaphone, MessageSquareText, MessagesSquare, Network, PanelTop, Plug, Router, Satellite, School, Search, Settings, ShoppingBag,
   Users, Wallet, Wifi, X,
 } from "lucide-react";
@@ -52,6 +52,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   { title: "Website", items: [
     { href: "/super-admin/website", label: "Website", icon: Globe2, find: "pricing charge businesses free faq questions hotspot plan prices site blocking add-on" },
     { href: "/super-admin/landing-menu", label: "Landing menu", icon: PanelTop, find: "navigation links show hide sections switch shop on off" },
+    { href: "/super-admin/our-team", label: "Our team", icon: UsersRound, find: "builders developers people who built the system contributors qualifications photo publish archive landing page footer" },
     { href: "/super-admin/team", label: "Support team", icon: Headset, find: "contacts whatsapp phone email members" },
   ] },
   { title: "System", items: [

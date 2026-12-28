@@ -1,8 +1,10 @@
 // Hotspot Plan: the items someone can put on an invoice (the plan catalog) and the ready-made setups.
 //   - Catalog: the basic items priced under Super admin → Website → Hotspot Plan (router, access point,
-//     PoE switch, cable per metre, wireless link, installation, setup) plus every item shown in the Shop.
-//   - Setups: Starlink Standard and Starlink Mini with 1, 2, 3 or more outdoor access points (one every
-//     300 m) by default, built from those prices; the super admin can change them (Super admin → Hotspot plans).
+//     PoE switch, cable per metre, wireless link) plus every item shown in the Shop.
+//   - Setups: two home plans, a Mini plan, and the Standard plan with 1, 2, 3, 4 or more setups (outdoor access
+//     points, one every 300 m) by default; the super admin can change them (Super admin → Hotspot plans).
+//   - The service charge (installation and configuration), poles and transport are never on the invoice: it
+//     lists them as separate, to be agreed with the installer (SEPARATE).
 // Prices always come from here on the server, never from what the visitor's page sends.
 
 import crypto from "node:crypto";
@@ -11,7 +13,12 @@ import { listProducts, shopCurrency } from "./shop";
 import { billingCurrency } from "./pricing";
 import { DATA_IMAGE, MAX_DATA_IMAGE, siteView } from "./siteSettings";
 
-export const PLAN_TIERS = ["Mini", "Standard", "Pro", "Pro+"] as const;
+/** What every invoice leaves out, with a note to ask the installer. */
+export const SEPARATE = ["Service charge (installation and setup)", "Poles or mounts for the access points", "Transport to your place", "Any other extra work"];
+/** Items setups could hold before those charges were taken off the invoice. */
+const OFF_INVOICE = new Set(["base:install", "base:setup", "base:pole", "base:transport"]);
+
+export const PLAN_TIERS = ["Home", "Mini", "Standard", "Pro", "Pro+"] as const;
 const MAX_PHOTOS = 4;
 
 export type CatalogItem = { key: string; name: string; unit: string; price: number; category: string; photoUrl?: string; base: boolean };
@@ -25,7 +32,7 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 
 /** Every item that can go on an invoice. includeHidden is for the super admin's setup editor. */
 export function planCatalog(p: PlanPrices, includeHidden = false): CatalogItem[] {
-  const work = "Equipment and work";
+  const work = "Equipment";
   const run = Math.max(1, p.cableMetersPerAp);
   const base: CatalogItem[] = [
     { key: "base:starlinkStandard", name: "Starlink Standard kit with mount", unit: "piece", price: p.starlinkStandard, category: "Starlink", base: true },
@@ -42,11 +49,7 @@ export function planCatalog(p: PlanPrices, includeHidden = false): CatalogItem[]
     { key: "base:p2mp", name: "Point-to-multipoint device", unit: "piece", price: p.p2mpDevice, category: "Link devices", base: true },
     { key: "base:sector", name: "Sector device (120°)", unit: "piece", price: p.sectorDevice, category: "Link devices", base: true },
     { key: "base:omni", name: "Omni device (360°)", unit: "piece", price: p.omniDevice, category: "Link devices", base: true },
-    { key: "base:pole", name: "Pole or mount for an outdoor access point", unit: "piece", price: p.polePerAp, category: work, base: true },
     { key: "base:powerBackup", name: "Power backup (UPS)", unit: "piece", price: p.powerBackup, category: work, base: true },
-    { key: "base:install", name: "Installation (per access point)", unit: "point", price: p.installPerAp, category: work, base: true },
-    { key: "base:setup", name: "Setup and HotspotPro configuration", unit: "job", price: p.setupFee, category: work, base: true },
-    { key: "base:transport", name: "Transport to the site", unit: "job", price: p.transport, category: work, base: true },
     ...siteView().planSubs.map((sub) => ({ key: `sub:${sub.id}`, name: sub.name, unit: "month", price: sub.price, category: "Starlink subscription", base: true })),
   ].filter((i) => includeHidden || i.price > 0);
   // Shop prices in another currency cannot be added up with these.
@@ -93,40 +96,46 @@ export function applyPicks(rows: Array<{ key: string; qty: number }>, picks: Pic
   return out;
 }
 
-/** The default setups: Starlink Standard and Starlink Mini, each with 1, 2, 3 or more outdoor access
- *  points (one every outdoorReachMeters, 300 m), linked by point-to-point devices from 2 up. */
+/** The default plans. Home: one indoor access point. Mini: Starlink Mini and one outdoor access point.
+ *  Standard: Starlink Standard with 1, 2, 3, 4 or more setups: one more outdoor access point each (one every
+ *  outdoorReachMeters, 300 m), sharing the Starlink and the MikroTik over link devices. */
 function defaultPackages(p: PlanPrices): PlanPackageRecord[] {
   const reach = Math.max(10, p.outdoorReachMeters || 300);
-  const lines = (kit: "Standard" | "Mini"): PlanPackageRecord["lines"] => [
+  const far = (n: number) => `${(reach * n).toLocaleString("en-GH")} m`;
+  const lines = (kit: "Standard" | "Mini", ap: "accessPoint" | "outdoorAccessPoint"): PlanPackageRecord["lines"] => [
     { key: `base:starlink${kit}`, qty: 1, per: "job" },
     { key: "base:router", qty: 1, per: "job" },
-    { key: "base:outdoorAccessPoint", qty: 1, per: "ap" },
+    { key: `base:${ap}`, qty: 1, per: "ap" },
     { key: "base:poe", qty: 1, per: "ap" },
     { key: "base:p2pLink", qty: 1, per: "link" },
     { key: "base:cableRun", qty: 1, per: "run" },
     { key: "base:patchCable", qty: Math.max(1, p.patchPerAp || 3), per: "ap" },
     { key: "base:poeSwitch", qty: 1, per: "switch" },
-    { key: "base:install", qty: 1, per: "ap" },
-    { key: "base:setup", qty: 1, per: "job" },
-    { key: "base:transport", qty: 1, per: "job" },
   ];
-  const tier = (aps: number, more: boolean) => (more ? "Pro+" : aps === 1 ? "Mini" : aps === 2 ? "Standard" : "Pro");
-  const one = (kit: "Standard" | "Mini", aps: number, more = false): PlanPackageRecord => ({
-    id: `pk_${kit === "Mini" ? "m" : ""}${more ? "more" : `${aps}ap`}`,
-    name: `Starlink ${kit} · ${more ? "more than 3 access points" : `${aps} access point${aps === 1 ? "" : "s"}`}`,
-    description: more
-      ? `More than ${(reach * 3).toLocaleString("en-GH")} m: choose how many access points.`
-      : aps === 1 ? `One outdoor access point covers about ${reach.toLocaleString("en-GH")} m.`
-      : `${aps} access points linked by point-to-point devices, about ${(reach * aps).toLocaleString("en-GH")} m.`,
-    aps: more ? 4 : aps, chooseAps: more || undefined, lines: lines(kit),
-    tier: tier(aps, more), placeTypeId: "pt_estate", show: true,
+  const home = (kit: "Standard" | "Mini"): PlanPackageRecord => ({
+    id: kit === "Mini" ? "pk_homemini" : "pk_homestd",
+    name: kit === "Mini" ? "Home mini plan" : "Home standard plan",
+    description: `For home use: 1 Starlink ${kit}, 1 MikroTik and 1 indoor access point.`,
+    aps: 1, lines: lines(kit, "accessPoint"), tier: "Home", placeTypeId: "pt_home", show: true,
   });
-  return (["Standard", "Mini"] as const).flatMap((kit) => [one(kit, 1), one(kit, 2), one(kit, 3), one(kit, 4, true)]);
+  const standard = (n: number, more = false): PlanPackageRecord => ({
+    id: more ? "pk_stdmore" : `pk_std${n}`,
+    name: more ? "Standard plan · more setups" : `Standard plan · ${n} setup${n === 1 ? "" : "s"}`,
+    description: more ? `${n} or more access points on one Starlink Standard: choose how many.`
+      : `1 Starlink Standard, 1 MikroTik and ${n} outdoor access point${n === 1 ? "" : "s"}. Covers about ${far(n)}.`,
+    aps: n, chooseAps: more || undefined, lines: lines("Standard", "outdoorAccessPoint"), tier: "Standard", placeTypeId: "pt_estate", show: true,
+  });
+  return [
+    home("Mini"), home("Standard"),
+    { id: "pk_mini", name: "Mini plan", description: `1 Starlink Mini, 1 MikroTik and 1 outdoor access point. Covers about ${far(1)}.`,
+      aps: 1, lines: lines("Mini", "outdoorAccessPoint"), tier: "Mini", placeTypeId: "pt_estate", show: true },
+    standard(1), standard(2), standard(3), standard(4), standard(5, true),
+  ];
 }
 
 export function planPackages(p: PlanPrices) {
   const saved = platformSettings().planPackages;
-  return { packages: saved ?? defaultPackages(p), isDefault: !saved };
+  return { packages: saved?.map((k) => ({ ...k, lines: k.lines.filter((l) => !OFF_INVOICE.has(l.key)) })) ?? defaultPackages(p), isDefault: !saved };
 }
 
 /** A setup as pages see it: photos as addresses (/api/plan/image), not the pictures themselves. */
@@ -236,6 +245,7 @@ export function savePackages(input: unknown, p: PlanPrices): { packages: PlanPac
     for (const l of rawLines) {
       const line = (l ?? {}) as Record<string, unknown>;
       const key = String(line.key ?? "");
+      if (OFF_INVOICE.has(key)) continue;
       if (!keys.has(key)) return { error: `"${name}": one of the items no longer exists. Choose another.` };
       const qty = Number(line.qty);
       if (!(qty > 0 && qty <= MAX_QTY)) return { error: `"${name}": every item needs a quantity above 0.` };

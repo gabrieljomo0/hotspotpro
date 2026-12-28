@@ -29,7 +29,7 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   const open = plan.publicPlan();
   check("the plan says its prices are examples and leaves unchecked shop items out", open.open && open.examplePrices === true && !open.catalog.some((c) => c.key === "shop:sp_start_rb4011") && open.catalog.some((c) => c.key === "shop:sp_start_hex"));
   check("the plan names the Starlink kit it has no price for", open.open && open.packages.every((p) => p.notPriced.some((n) => n.startsWith("Starlink"))));
-  const made = plan.createEstimate({ mode: "package", packageId: "pk_2ap", location: "Town", region: "Region", name: "Test", phone: "0240000000", choices: { routerProductId: "sp_start_hex" } });
+  const made = plan.createEstimate({ mode: "package", packageId: "pk_std2", location: "Town", region: "Region", name: "Test", phone: "0240000000", choices: { routerProductId: "sp_start_hex" } });
   check("the invoice names what is not priced, and uses the chosen router", "estimate" in made && !!made.estimate && made.estimate.notPriced!.length === 2 && made.estimate.lines.some((l) => l.item === "MikroTik hEX"), made);
   shop.acceptStarterPrices();
   check("accepting the prices sells the suggested items, not the ones with no price", shop.publicShop().products.filter((p) => p.id.startsWith("sp_start_")).every((p) => p.inStock && p.price > 0) && shop.publicShop().products.some((p) => p.soon) && "order" in order("sp_start_rb4011"));

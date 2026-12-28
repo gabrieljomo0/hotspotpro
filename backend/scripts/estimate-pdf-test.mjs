@@ -23,8 +23,10 @@ const bytes = async (e) => Buffer.from(await estimatePdf(e, opt).arrayBuffer()).
 const one = await bytes(base);
 check("it is a PDF with one page", one.startsWith("%PDF-1.4") && one.trimEnd().endsWith("%%EOF") && one.includes("/Count 1"));
 check("the total, number and place are in it", ["GHS 7,621.00", "EST-0042", "Madina, Ghana, Greater Accra", "Map: 5.60372, -0.18696"].every((s) => one.includes(s)));
-check("brackets and backslashes in a name are safe", one.includes("Test \\(Customer\\) \\\\ Caf\xe9"));
 const sound = (pdf) => { const x = Number(/startxref\n(\d+)/.exec(pdf)[1]); return pdf.slice(x, x + 4) === "xref" && [...pdf.slice(x).matchAll(/^(\d{10}) 00000 n/gm)].every((m, i) => pdf.slice(Number(m[1])).startsWith(`${i + 1} 0 obj`)) && [...pdf.matchAll(/\/Length (\d+) >>\nstream\n/g)].every((m) => pdf.slice(m.index + m[0].length + Number(m[1])).startsWith("\nendstream")); };
+const apart = await bytes({ ...base, separate: ["Service charge (installation and setup)", "Transport to your place"] });
+check("the charges kept off the invoice are named under the total", sound(apart) && ["(Not included: ask your installer)", "Service charge", "(- Transport to your place)"].every((t) => apart.includes(t)) && !one.includes("Not included"));
+check("brackets and backslashes in a name are safe", one.includes("Test \\(Customer\\) \\\\ Caf\xe9"));
 check("every part is where the file says it is", sound(one));
 const long = await bytes({ ...base, lines: Array.from({ length: 70 }, (_, i) => ({ item: `Item ${i + 1}`, qty: 1, unit: "piece", price: 10, total: 10 })) });
 check("a long list goes on to more pages, with every item", !long.includes("/Count 1 ") && sound(long) && long.includes("(Item 70)") && long.includes("Page 2 of"));

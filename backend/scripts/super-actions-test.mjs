@@ -42,7 +42,7 @@ try {
   const ids = Object.fromEntries((await sup("GET", "tenants")).body.tenants.map((t) => [t.name, t.id]));
 
   // ---- nobody else may ----
-  const pages = ["overview", "tenants", "people", "contacts", "contact-book", "payments", "activity", "events", "sms", "earnings", "requests", "referrals", "routers", "network", "announcements", "holidays", "courses", "learners", "shop", "estimates", "plan-packages", "installer-apps", "isp", "subscribers", "support", "site", "features", "connections", "settings", "account"];
+  const pages = ["overview", "builders", "tenants", "people", "contacts", "contact-book", "payments", "activity", "events", "sms", "earnings", "requests", "referrals", "routers", "network", "announcements", "holidays", "courses", "learners", "shop", "estimates", "plan-packages", "installer-apps", "isp", "subscribers", "support", "site", "features", "connections", "settings", "account"];
   const denied = await Promise.all(pages.flatMap((p) => [sup("GET", p, undefined, ama), sup("GET", p, undefined, "")]));
   const opened = await Promise.all(pages.map((p) => sup("GET", p)));
   check("every page's data opens for the super admin", opened.every((r) => r.status === 200), pages.filter((_, i) => opened[i].status !== 200));

@@ -38,10 +38,6 @@ const PRICE_FIELDS: [string, string][] = [
   ["starlinkStandard", "Starlink Standard kit with mount ({c}; 0 = not offered)"],
   ["starlinkMiniMaxUsers", "\"Choose for me\" picks Starlink Mini up to (users)"],
   ["powerBackup", "Power backup / UPS ({c} each; 0 = not offered)"],
-  ["polePerAp", "Pole or mount per outdoor access point ({c}; 0 = not offered)"],
-  ["transport", "Transport to the site ({c} once; 0 = not on the invoice)"],
-  ["installPerAp", "Installation ({c} per access point)"],
-  ["setupFee", "Setup and configuration ({c})"],
   ["validDays", "Invoice valid for (days)"],
 ];
 type Faq = { id?: string; q: string; a: string };

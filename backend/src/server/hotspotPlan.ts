@@ -6,7 +6,7 @@ import { readGps } from "./gps";
 import crypto from "node:crypto";
 import { platformSettings, setPlatformSettings, type EstimateRecord, type PlanChoices, type PlanPrices, type PlanType } from "./store";
 import { examplePlanPrices, siteView } from "./siteSettings";
-import { LINK_KEY, LINK_TYPES, counts, customLines, packageLines, planCatalog, planPackages, publishedPackages, type Picks } from "./planPackages";
+import { LINK_KEY, LINK_TYPES, SEPARATE, counts, customLines, packageLines, planCatalog, planPackages, publishedPackages, type Picks } from "./planPackages";
 import { PLAN_VIDEO_PATH, supabaseEnabled } from "./supabaseRemote";
 import { listProducts, shopCurrency } from "./shop";
 import { billingCurrency } from "./pricing";
@@ -25,6 +25,9 @@ export function publicPlan() {
     examplePrices: examplePlanPrices(),
     catalog: planCatalog(site.planPrices),
     subscriptions: site.planSubs,
+    // Charges the invoice leaves out: people agree them with their installer.
+    separate: SEPARATE,
+    installers: !!site.nav.installers,
     // Phones can send short videos of the place (needs the file store).
     videoUpload: supabaseEnabled(),
   };
@@ -85,7 +88,7 @@ export function readChoices(v: unknown): PlanChoices {
  *   - Frequent power cuts: one power backup for each switch location;
  *   - indoors, at least one access point per floor of each building (buildings × floors);
  *   - a chosen Shop access point or router replaces our usual one (its name and price);
- *   - poles or mounts for each outdoor access point when asked for; transport once.
+ *   - the service charge, poles and transport are not on the invoice (SEPARATE in planPackages.ts).
  */
 export function estimateLines(type: PlanType, users: number, p: PlanPrices, distance = 0, choices: PlanChoices = DEFAULT_CHOICES) {
   const d = Math.max(0, Math.round(distance) || 0);
@@ -121,16 +124,12 @@ export function estimateLines(type: PlanType, users: number, p: PlanPrices, dist
           { item: "Wi-Fi access point", qty: aps - outdoor, unit: "piece", price: p.accessPoint },
           { item: "Outdoor Wi-Fi access point", qty: outdoor, unit: "piece", price: p.outdoorAccessPoint || p.accessPoint },
         ]),
-    { item: "Pole or mount for an outdoor access point", qty: choices.poles ? outdoor : 0, unit: "piece", price: p.polePerAp },
     { item: "PoE adapter", qty: aps, unit: "piece", price: p.poe },
     { item: "PoE switch", qty: n.switch, unit: "piece", price: p.poeSwitch },
     { item: linkItem.name, qty: links, unit: "piece", price: linkItem.price },
     { item: `Network cable (${run} m)`, qty: runs, unit: "piece", price: Math.round(p.cablePerMeter * run * 100) / 100 },
     { item: "Short network cable (2-3 m)", qty: aps * Math.max(0, p.patchPerAp), unit: "piece", price: p.patchCable },
-    { item: "Installation (per access point)", qty: aps, unit: "point", price: p.installPerAp },
     { item: "Power backup (UPS)", qty: choices.power === "cuts" ? Math.max(1, n.switch) : 0, unit: "piece", price: p.powerBackup },
-    { item: "Setup and HotspotPro configuration", qty: 1, unit: "job", price: p.setupFee },
-    { item: "Transport to the site", qty: 1, unit: "job", price: p.transport },
   ].filter((r) => r.qty > 0 && r.price > 0);
   const lines = rows.map((r) => ({ ...r, total: Math.round(r.qty * r.price * 100) / 100 }));
   const notPriced = [...(starlink && !(starlink.price > 0) ? [starlink.item] : []), ...(links > 0 && !(linkItem.price > 0) ? [linkItem.name] : [])];
@@ -196,7 +195,7 @@ export function createEstimate(input: Record<string, unknown>, who?: { customerI
     createdAt: new Date(now).toISOString(),
     validUntil: new Date(now + site.planPrices.validDays * DAY).toISOString(),
     name, phone, email: email || undefined, location, region, ...who,
-    mode, ...made,
+    mode, ...made, separate: SEPARATE,
   };
   setPlatformSettings({ estimates: [...list, record], estimateSeq: seq });
   return { estimate: record };

@@ -1,7 +1,7 @@
 "use client";
 
 // Super admin → Hotspot plans → Ready-made setups. The setups people pick on the Hotspot Plan page
-// (Community standard · 1 / 2 / 3 / more than 3 access points by default). Each setup is a list of items
+// (home, Mini and Standard plans by default). Each setup is a list of items
 // (the basic items priced under Website, or anything in the Shop) and how many: once, per access point
 // or per PoE switch. "More than…" setups let the customer choose the number of access points.
 
@@ -83,7 +83,7 @@ export function SetupsEditor() {
     change(i, { lines: setups[i]!.lines.map((l, j) => (j === k ? { ...l, ...patch } : l)) });
 
   async function save(reset = false) {
-    if (reset && !(await askConfirm("Go back to the default Community standard setups? Your own setups are removed.", "Go back"))) return;
+    if (reset && !(await askConfirm("Go back to the default plans? Your own setups are removed.", "Go back"))) return;
     setBusy(true);
     setMessage(null);
     try {
@@ -233,7 +233,7 @@ export function SetupsEditor() {
         ))}
       </ul>
       <p className="mt-3 text-xs text-muted">
-        Published setups show on the Hotspot Plan page and the landing page. Items with no price yet are left off the invoice. Shop items come from Super admin → Shop.
+        Published setups show on the Hotspot Plan page and the landing page. Items with no price yet are left off the invoice. The service charge, poles and transport are never on it: customers see a note to ask their installer. Shop items come from Super admin → Shop.
         Changes go live when you press Save setups.
       </p>
     </Card>
