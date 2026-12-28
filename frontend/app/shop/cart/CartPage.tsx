@@ -280,7 +280,7 @@ export function CartPage() {
               ) : (
                 <p className="mt-1 text-sm text-muted">You pay on delivery: we call you to confirm.</p>
               )}
-              <div className="mt-4 grid gap-3">
+              <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
                 <input className={field} placeholder="Your name or business" value={form.name} onChange={set("name")} required data-testid="checkout-name" />
                 <input type="tel" className={field} placeholder="Phone / WhatsApp" value={form.phone} onChange={set("phone")} required data-testid="checkout-phone" />
                 {pay === "prompt" && (
@@ -290,13 +290,13 @@ export function CartPage() {
                     <span className="mt-1 block text-xs text-muted">{momoNetwork(payPhone) ? `${momoNetwork(payPhone)}. ` : ""}You enter your PIN on this phone, not here.</span>
                   </label>
                 )}
-                <input type="email" className={field} placeholder={payOnline ? "Email (for the receipt)" : "Email (optional)"} value={form.email} onChange={set("email")} required={payOnline} data-testid="checkout-email" />
+                <input type="email" className={`${field} col-span-full`} placeholder={payOnline ? "Email (for the receipt)" : "Email (optional)"} value={form.email} onChange={set("email")} required={payOnline} data-testid="checkout-email" />
                 <input className={field} placeholder="Country and region or state" value={form.region} onChange={set("region")} required maxLength={60} data-testid="checkout-region" />
                 <input className={field} placeholder="City or town, street and a landmark" value={form.address} onChange={set("address")} required data-testid="checkout-address" />
                 <PlaceLocation gps={gps} onGps={setGps} />
-                <textarea className="min-h-20 w-full rounded-lg border border-line bg-surface px-4 py-3 text-sm outline-none focus:border-focus" placeholder="Anything we should know (optional)" value={form.note} onChange={set("note")} maxLength={500} />
-                {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-                <button type="submit" disabled={busy} data-testid="checkout-submit" className="h-12 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60">
+                <textarea className="col-span-full min-h-20 w-full rounded-lg border border-line bg-surface px-4 py-3 text-sm outline-none focus:border-focus" placeholder="Anything we should know (optional)" value={form.note} onChange={set("note")} maxLength={500} />
+                {error && <p className="col-span-full rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+                <button type="submit" disabled={busy} data-testid="checkout-submit" className="col-span-full h-12 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60">
                   {busy ? "Please wait…" : payOnline || pay === "prompt" ? `Pay ${money(total)}` : `Place order · ${money(total)}`}
                 </button>
               </div>

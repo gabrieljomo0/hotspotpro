@@ -10,8 +10,8 @@ export function ShopHeader() {
   const { count } = useCart();
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface">
-      <div className="mx-auto flex h-20 max-w-[1300px] items-center gap-4 px-5 lg:px-8">
-        <Link href="/" className="flex items-center gap-3">
+      <div className="mx-auto flex h-20 max-w-[1300px] items-center gap-2 px-3 sm:gap-4 sm:px-5 lg:px-8">
+        <Link href="/" className="flex items-center gap-2 sm:gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-on-primary"><Wifi className="h-6 w-6" /></span>
           <span>
             <span className="block text-xl font-bold leading-none">HotspotPro</span>
@@ -27,7 +27,7 @@ export function ShopHeader() {
         <Link
           href="/shop/cart"
           data-testid="shop-cart-link"
-          className="relative inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
+          className="relative inline-flex items-center gap-2 rounded-xl bg-primary px-3 py-2.5 sm:px-4 text-sm font-bold text-on-primary hover:bg-primary-hover"
         >
           <ShoppingCart size={18} /> Cart
           {count > 0 && (
