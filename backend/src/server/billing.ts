@@ -15,6 +15,7 @@
 
 import crypto from "node:crypto";
 import { accessDecision, extendAccess } from "./accessGate";
+import { noteLanded, takePayment, type MoneyKind } from "./payAccounts";
 import { detectNetwork, normalizeGhanaPhone } from "./payments";
 import {
   backToShare, billCreditUsed, billFor, billingCurrency, billTotal, coverage, EXTRAS, extendRouters, extraState, giveExtra, MIN_BILL, MONTH, monthlyPrice, monthlyPriceChosen, planOf, platformOwned, pricing, routerCount, routerDates, sameCurrency,
@@ -72,6 +73,8 @@ const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 export type Product = "subscription" | "siteblock" | ExtraKey;
 const KIND = { subscription: "hotspotpro-subscription", siteblock: "hotspotpro-siteblock", extra: "hotspotpro-extra" };
 const kindOf = (product: Product) => (product === "subscription" || product === "siteblock" ? KIND[product] : KIND.extra);
+/** Which receiving account it goes to (Super admin, Receive payments). */
+const moneyOf = (product: Product): MoneyKind => (product === "subscription" ? "subscription" : "extras");
 export const productOf = (raw: unknown): Product => (raw === "siteblock" || EXTRAS.some((e) => e.key === raw) ? (raw as Product) : "subscription");
 
 /** Work out what this payment must come to. */
@@ -188,16 +191,13 @@ export async function startPayment(tenantId: string, input: { months: number; au
   if ("error" in quote) return quote;
   const { months, total: amount } = quote;
   const reference = `HSP-${tenant.tag}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`.toUpperCase();
-  const result = await paystack("/transaction/initialize", {
-    method: "POST",
-    body: {
-      email: payerEmail(tenant),
-      amount: Math.round(amount * 100),
-      currency: billingCurrency(),
-      reference,
-      callback_url: input.callbackUrl,
-      metadata: { tenantId, months, autoRenew: product === "subscription" && input.autoRenew, kind: kindOf(product) },
-    },
+  const result = await takePayment("/transaction/initialize", moneyOf(product), {
+    email: payerEmail(tenant),
+    amount: Math.round(amount * 100),
+    currency: billingCurrency(),
+    reference,
+    callback_url: input.callbackUrl,
+    metadata: { tenantId, months, autoRenew: product === "subscription" && input.autoRenew, kind: kindOf(product) },
   });
   if (!result.ok || typeof result.data.authorization_url !== "string") return { error: result.message || "Could not start the payment." };
   keepQuote(tenantId, quote, reference);
@@ -231,6 +231,7 @@ export function applyPayment(tx: PaystackTransaction): { applied: boolean; tenan
   const kind = Object.values(KIND).includes(meta.kind ?? "") ? meta.kind : null;
   if (!kind || !meta.tenantId) return { applied: false, message: "Not a HotspotPro subscription payment." };
   const tenant = getTenant(meta.tenantId);
+  noteLanded(kind === KIND.subscription ? "subscription" : "extras", tx, tenant?.name ?? "Unknown business");
   if (!tenant) return { applied: false, message: "Unknown business." };
   const billing = billingOf(tenant);
   const quote = billing.quotes?.find((q) => q.reference === tx.reference);
@@ -369,16 +370,13 @@ export async function chargeSaved(tenantId: string, now = Date.now()) {
   const reference = `HSP-AUTO-${tenant.tag}-${now.toString(36)}`.toUpperCase();
   saveBilling(tenantId, { lastAttemptAt: new Date(now).toISOString() });
   keepQuote(tenantId, quote, reference);
-  const result = await paystack("/transaction/charge_authorization", {
-    method: "POST",
-    body: {
-      authorization_code: billing.authorization.code,
-      email: billing.authorization.email,
-      amount: Math.round(quote.total * 100),
-      currency: billingCurrency(),
-      reference,
-      metadata: { tenantId, months, autoRenew: true, auto: true, kind: "hotspotpro-subscription" },
-    },
+  const result = await takePayment("/transaction/charge_authorization", "subscription", {
+    authorization_code: billing.authorization.code,
+    email: billing.authorization.email,
+    amount: Math.round(quote.total * 100),
+    currency: billingCurrency(),
+    reference,
+    metadata: { tenantId, months, autoRenew: true, auto: true, kind: "hotspotpro-subscription" },
   });
   const tx = result.data as PaystackTransaction;
   if (result.ok && tx.status === "success") return applyPayment(tx);
@@ -462,16 +460,13 @@ export async function startMomoPayment(tenantId: string, input: { months: number
   if ("error" in quote) return quote;
   const { months } = quote;
   const reference = `HSP-${tenant.tag}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`.toUpperCase();
-  const result = await paystack("/charge", {
-    method: "POST",
-    body: {
-      email: payerEmail(tenant),
-      amount: Math.round(quote.total * 100),
-      currency: billingCurrency(),
-      reference,
-      mobile_money: { phone, provider },
-      metadata: { tenantId, months, autoRenew: product === "subscription" && input.autoRenew, kind: kindOf(product) },
-    },
+  const result = await takePayment("/charge", moneyOf(product), {
+    email: payerEmail(tenant),
+    amount: Math.round(quote.total * 100),
+    currency: billingCurrency(),
+    reference,
+    mobile_money: { phone, provider },
+    metadata: { tenantId, months, autoRenew: product === "subscription" && input.autoRenew, kind: kindOf(product) },
   });
   if (!result.ok && !result.data.status) return { error: result.message || "Could not send the payment prompt." };
   keepQuote(tenantId, quote, reference);

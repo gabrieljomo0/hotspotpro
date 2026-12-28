@@ -14,6 +14,7 @@
 import { siteAddress } from "./siteAddress";
 import crypto from "node:crypto";
 import { billingCurrency, metaOf, paystack, paystackEnabled, PROVIDERS, type PaystackTransaction } from "./billing";
+import { noteLanded, takePayment } from "./payAccounts";
 import { detectNetwork, normalizeGhanaPhone } from "./payments";
 import { sendSms } from "./sms";
 import {
@@ -217,12 +218,9 @@ export async function payByCard(sub: IspSubscriptionRecord, input: { months: num
   const ok = checkPay(sub, input.months);
   if ("error" in ok) return { error: ok.error };
   const { reference, price, pending } = startPending(sub, ok.months);
-  const result = await paystack("/transaction/initialize", {
-    method: "POST",
-    body: {
-      email: payerEmail(sub), amount: Math.round(price.total * 100), currency: billingCurrency(), reference,
-      callback_url: input.callbackUrl, metadata: meta(sub, ok.months, input.autoRenew),
-    },
+  const result = await takePayment("/transaction/initialize", "isp", {
+    email: payerEmail(sub), amount: Math.round(price.total * 100), currency: billingCurrency(), reference,
+    callback_url: input.callbackUrl, metadata: meta(sub, ok.months, input.autoRenew),
   });
   if (!result.ok || typeof result.data.authorization_url !== "string") return { error: result.message || "Could not open Paystack." };
   saveSub({ ...latest(sub, pending), months: ok.months, autoRenew: input.autoRenew });
@@ -251,12 +249,9 @@ export async function payByMomo(sub: IspSubscriptionRecord, input: { months: num
   const provider = PROVIDERS[detectNetwork(phone)];
   if (!provider) return { error: "Enter an MTN, Telecel or AirtelTigo Mobile Money number, like 0241234567." };
   const { reference, price, pending } = startPending(sub, ok.months);
-  const result = await paystack("/charge", {
-    method: "POST",
-    body: {
-      email: payerEmail(sub), amount: Math.round(price.total * 100), currency: billingCurrency(), reference,
-      mobile_money: { phone, provider }, metadata: meta(sub, ok.months, input.autoRenew),
-    },
+  const result = await takePayment("/charge", "isp", {
+    email: payerEmail(sub), amount: Math.round(price.total * 100), currency: billingCurrency(), reference,
+    mobile_money: { phone, provider }, metadata: meta(sub, ok.months, input.autoRenew),
   });
   if (!result.ok && !result.data.status) return { error: result.message || "Could not send the payment prompt." };
   saveSub({ ...latest(sub, pending), months: ok.months, autoRenew: input.autoRenew, momoPhone: phone });
@@ -303,6 +298,7 @@ export function applyIspPayment(tx: PaystackTransaction): { applied: boolean; su
   if (tx.status !== "success" || !tx.reference) return { applied: false, message: "The payment did not go through." };
   const m = metaOf(tx) as { ispId?: string; autoRenew?: boolean | string; auto?: boolean | string };
   const sub = subs().find((s) => s.id === m.ispId);
+  noteLanded("isp", tx, sub?.name ?? "Unknown subscription");
   if (!sub) return { applied: false, message: "Unknown subscription." };
   if (sub.payments.some((p) => p.reference === tx.reference)) return { applied: false, subId: sub.id, message: "Payment received." };
   const pend = (sub.pending ?? []).find((p) => p.reference === tx.reference);
@@ -379,9 +375,8 @@ async function chargeSaved(sub: IspSubscriptionRecord, now: number) {
   const months = Math.min(12, Math.max(1, sub.months || 1));
   const { reference, price, pending } = startPending(sub, months, true);
   saveSub({ ...sub, pending, lastAttemptAt: new Date(now).toISOString() });
-  const result = await paystack("/transaction/charge_authorization", {
-    method: "POST",
-    body: { authorization_code: sub.authorization!.code, email: sub.authorization!.email, amount: Math.round(price.total * 100), currency: billingCurrency(), reference, metadata: meta(sub, months, true, true) },
+  const result = await takePayment("/transaction/charge_authorization", "isp", {
+    authorization_code: sub.authorization!.code, email: sub.authorization!.email, amount: Math.round(price.total * 100), currency: billingCurrency(), reference, metadata: meta(sub, months, true, true),
   });
   const tx = result.data as PaystackTransaction;
   if (result.ok && tx.status === "success") return applyIspPayment(tx);

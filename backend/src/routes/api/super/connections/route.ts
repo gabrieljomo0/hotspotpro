@@ -6,6 +6,7 @@ import { CONTACT_KINDS, inviteLinks, WELCOME_TEXT, welcomeSettings } from "@/ser
 import { EXTRAS, pricing, setPricing } from "@/server/pricing";
 import { limited } from "@/server/limit";
 import { mailConfig, sendMailDetailed } from "@/server/mail";
+import { addPayAccount, payAccountsView, payoutBanks, recheckPayAccounts, removePayAccount, savePayRoutes, whoseAccount } from "@/server/payAccounts";
 import { checkPaystackKey } from "@/server/payments";
 import { SMS_GATEWAYS, arkeselBalance, senderMax, sendSms, type SmsSettings } from "@/server/sms";
 import { saveShopPay, shopPay } from "@/server/shop";
@@ -37,6 +38,7 @@ function view() {
     pricing: { ...pricing(), extraNames: EXTRAS },
     charging: siteView().charging,
     shopPay: shopPay(),
+    payAccounts: payAccountsView(),
     sms: {
       enabled: sms.enabled === true,
       gateway: sms.gateway && SMS_GATEWAYS[sms.gateway] ? sms.gateway : "",
@@ -90,6 +92,7 @@ export async function POST(request: Request) {
         return fail(`This Paystack account receives ${checked.currencies.join(", ")}, but HotspotPro charges in ${billingCurrency()}.`);
       }
       saveKey("paystack", key);
+      await recheckPayAccounts();
       log("connected a Paystack account to receive payments");
       break;
     }
@@ -106,6 +109,40 @@ export async function POST(request: Request) {
       const r = saveShopPay(body);
       if ("error" in r) return fail(r.error);
       log(`changed where shop buyers send money: ${[r.pay.momo && "MoMo", r.pay.bank && "bank"].filter(Boolean).join(" and ") || "nowhere"}`);
+      break;
+    }
+    // Receiving accounts: which networks and banks there are, whose account a number is, and adding, removing and choosing.
+    case "pay-banks": {
+      const r = await payoutBanks();
+      return "error" in r ? fail(r.error, 502) : NextResponse.json(r);
+    }
+    case "pay-check": {
+      if (limited(`pay-check|${guard.sub}`, 20, 10 * 60_000)) return fail("Too many checks. Wait a few minutes.", 429);
+      const r = await whoseAccount(body);
+      return "error" in r ? fail(r.error) : NextResponse.json(r);
+    }
+    case "pay-add": {
+      const no = passwordProblem(guard, body.password);
+      if (no) return no;
+      const r = await addPayAccount(body);
+      if ("error" in r) return fail(r.error);
+      log(`added the receiving account "${r.account.label}" (${r.account.bank}, ending ${r.account.number.slice(-4)})`);
+      break;
+    }
+    case "pay-remove": {
+      const no = passwordProblem(guard, body.password);
+      if (no) return no;
+      const r = removePayAccount(body.id);
+      if ("error" in r) return fail(r.error);
+      log(`removed the receiving account "${r.label}"`);
+      break;
+    }
+    case "pay-routes": {
+      const no = passwordProblem(guard, body.password);
+      if (no) return no;
+      const r = savePayRoutes(body.routes);
+      if ("error" in r) return fail(r.error);
+      log(`chose where money goes: ${r.words}`);
       break;
     }
     case "price": {

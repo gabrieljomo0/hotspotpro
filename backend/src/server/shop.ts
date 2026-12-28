@@ -9,6 +9,8 @@ import { addAudit, platformSettings, setPlatformSettings, type ShopOffer, type S
 import { SHOP_MODELS } from "./shopModels";
 import { siteView, saveSite, DATA_IMAGE, MAX_DATA_IMAGE } from "./siteSettings";
 import { billingCurrency, paystack, paystackEnabled } from "./billing";
+import { promptCode, promptPhone, promptReady, promptState, sendPrompt, standInEmail, type PromptOwner, type PromptState } from "./momoPrompt";
+import { noteLanded, takePayment } from "./payAccounts";
 import { readGps } from "./gps";
 import { CURRENCIES } from "./region";
 
@@ -88,6 +90,8 @@ export const shopCurrency = () => platformSettings().shopCurrency ?? billingCurr
 const SUGGESTED_IN = "GHS";
 /** Buyers can pay online when Paystack is connected and takes the Shop's currency. */
 const payOnline = () => paystackEnabled() && shopCurrency() === billingCurrency();
+/** ...and with a PIN prompt straight to their phone (Ghana's networks). */
+const payPrompt = () => payOnline() && promptReady();
 /** Where buyers can send the money themselves: the shop's own MoMo or bank account. */
 export const shopPay = (): ShopPay => platformSettings().shopPay ?? {};
 const WAYS = ["momo", "bank"] as const;
@@ -207,6 +211,8 @@ export function publicShop() {
     products: list,
     // Pay online at checkout (card or Mobile Money) when the platform's Paystack key is set.
     payOnline: payOnline(),
+    // The Mobile Money PIN prompt on the buyer's phone, without Paystack's page.
+    payPrompt: payPrompt(),
     // Sending the money themselves: which ways there are. The numbers are shown with the order (transferView).
     payTo: WAYS.filter((w) => shopPay()[w]),
     currency: shopCurrency(),
@@ -223,7 +229,21 @@ export function productPhoto(id: string): string | null {
 export function listProducts() {
   const all = products();
   const byId = mapOf(all);
-  return all.map((p) => { const n = left(p, byId); const price = p.starter && shopCurrency() !== SUGGESTED_IN ? 0 : p.price; return { ...p, price, photoUrl: photoOf(p), hasUpload: !!(p.photoUrl && DATA_IMAGE.test(p.photoUrl)), priceNow: priceNow(p), available: n === null || n > 0 }; });
+  // What was ordered of each item, and paid: for the item's own page.
+  const sold = new Map<string, { ordered: number; sold: number; income: number; last: string }>();
+  for (const o of platformSettings().shopOrders ?? []) {
+    if (o.status === "cancelled") continue;
+    // Income only in the currency the shop has now.
+    const paid = o.payment?.status === "paid", same = (o.currency ?? billingCurrency()) === shopCurrency();
+    for (const i of o.items) {
+      const s = sold.get(i.productId) ?? { ordered: 0, sold: 0, income: 0, last: "" };
+      s.ordered += i.qty;
+      if (paid) { s.sold += i.qty; if (same) s.income = Math.round((s.income + i.total) * 100) / 100; }
+      if (o.createdAt > s.last) s.last = o.createdAt;
+      sold.set(i.productId, s);
+    }
+  }
+  return all.map((p) => { const n = left(p, byId); const price = p.starter && shopCurrency() !== SUGGESTED_IN ? 0 : p.price; return { ...p, price, photoUrl: photoOf(p), hasUpload: !!(p.photoUrl && DATA_IMAGE.test(p.photoUrl)), priceNow: priceNow(p), available: n === null || n > 0, left: n, sales: sold.get(p.id) }; });
 }
 
 export function saveProduct(input: Record<string, unknown>): { product: ShopProductRecord } | { error: string } {
@@ -387,6 +407,11 @@ export function placeOrder(input: Record<string, unknown>, who?: { customerId: s
   const seq = (settings.shopOrderSeq ?? 0) + 1;
   const way = WAYS.find((w) => w === input.pay && shopPay()[w]);
   if (!way && WAYS.some((w) => w === input.pay)) return { error: "That way to pay was just switched off. Choose another." };
+  if (input.pay === "prompt") {
+    if (!payPrompt()) return { error: "That way to pay was just switched off. Choose another." };
+    const to = promptPhone(input.payPhone);
+    if ("error" in to) return to;
+  }
   const order: ShopOrderRecord = {
     id: `so_${crypto.randomBytes(5).toString("hex")}`,
     number: `ORD-${String(seq).padStart(4, "0")}`,
@@ -396,9 +421,9 @@ export function placeOrder(input: Record<string, unknown>, who?: { customerId: s
     ...(off > 0 ? { subtotal, discount: { label: offer!.label, percent: offer!.percent, amount: off } } : {}),
     currency: shopCurrency(),
     status: "new",
-    payment: way ? { method: "transfer", status: "pending", channel: way } : { method: input.pay === "online" && payOnline() ? "online" : "delivery", status: "pending" },
+    payment: way ? { method: "transfer", status: "pending", channel: way } : { method: input.pay === "prompt" || (input.pay === "online" && payOnline()) ? "online" : "delivery", status: "pending" },
   };
-  if (order.payment!.method === "online" && !email) return { error: "Enter your email to pay online. Paystack sends the receipt there." };
+  if (input.pay === "online" && order.payment!.method === "online" && !email) return { error: "Enter your email to pay online. Paystack sends the receipt there." };
   // Counted stock goes down when the order is placed (and back up if it is cancelled).
   const stockLeft = moveStock(list, items, -1);
   setPlatformSettings({ shopOrders: [...orders, order], shopOrderSeq: seq, shopProducts: toKeep(stockLeft) });
@@ -501,26 +526,69 @@ export async function startOrderPayment(orderId: string, callbackUrl: string): P
   const order = (platformSettings().shopOrders ?? []).find((o) => o.id === orderId);
   if (!order || order.payment?.method !== "online") return { error: "Unknown order." };
   if (order.payment.status === "paid") return { error: "This order is already paid." };
-  if (!order.email) return { error: "Enter your email to pay online." };
   const reference = `SHOP-${order.number}-${crypto.randomBytes(4).toString("hex")}`.toUpperCase();
   // Checkout could not start: the super admin is told, and calls the buyer.
-  const result = await paystack("/transaction/initialize", {
-    method: "POST",
-    body: {
-      email: order.email,
-      amount: Math.round(order.total * 100),
-      currency: order.currency ?? billingCurrency(),
-      reference,
-      callback_url: callbackUrl,
-      metadata: { kind: "hotspotpro-shop", orderId: order.id, order: order.number },
-    },
+  const result = await takePayment("/transaction/initialize", "shop", {
+    email: order.email || standInEmail(order.phone),
+    amount: Math.round(order.total * 100),
+    currency: order.currency ?? billingCurrency(),
+    reference,
+    callback_url: callbackUrl,
+    metadata: { kind: "hotspotpro-shop", orderId: order.id, order: order.number },
   });
+  // As it is now: an earlier prompt may have been approved while Paystack was answering.
+  const now = (platformSettings().shopOrders ?? []).find((o) => o.id === orderId);
+  if (now?.payment?.status === "paid") return { error: "This order is already paid." };
   if (!result.ok || typeof result.data.authorization_url !== "string") {
     saveOrder({ ...order, payment: { ...order.payment, status: "failed" } });
     return { error: result.message || "Could not start the payment." };
   }
-  saveOrder({ ...order, payment: { ...order.payment, status: "pending", reference } });
+  saveOrder(withTry(order, reference));
   return { url: result.data.authorization_url as string };
+}
+
+/** The order with a new try to pay it online; earlier tries are kept, in case one is approved late. */
+const withTry = (order: ShopOrderRecord, reference: string): ShopOrderRecord => ({
+  ...order, payment: { method: "online", status: "pending", reference, startedAt: new Date().toISOString(), tried: [order.payment?.reference, ...(order.payment?.tried ?? [])].filter((r): r is string => !!r).slice(0, 5) },
+});
+const ownerOf = (orderId: string): PromptOwner => ({ mine: (tx) => shopMeta(tx).orderId === orderId, paid: (tx) => { applyShopPayment(tx); return { message: "Payment received." }; } });
+
+/** Sends the Mobile Money PIN prompt for an order to the buyer's phone. */
+export async function promptOrder(orderId: string, phoneIn: unknown): Promise<PromptState | { error: string }> {
+  const order = listOrders().find((o) => o.id === orderId);
+  if (order?.payment?.method !== "online" || order.status === "cancelled") return { error: "Unknown order." };
+  if (!payPrompt() || (order.currency ?? billingCurrency()) !== billingCurrency()) return { error: "Mobile Money is not open right now. Choose another way to pay." };
+  const to = promptPhone(phoneIn);
+  if ("error" in to) return to;
+  // The try before this one may have been approved after all: nobody pays twice.
+  const before = order.payment.reference ? await orderPrompt(orderId) : null;
+  if (before && !("error" in before) && before.status === "paid") return before;
+  const reference = `SHOP-${order.number}-${crypto.randomBytes(4).toString("hex")}`.toUpperCase();
+  // Saved first, so the payment is known even when the answer from Paystack is lost.
+  const current = listOrders().find((o) => o.id === orderId)!;
+  saveOrder(withTry(current, reference));
+  const { started: _started, ...state } = await sendPrompt("shop", to, { email: order.email, amount: order.total, currency: order.currency ?? billingCurrency(), reference, metadata: { kind: "hotspotpro-shop", orderId: order.id, order: order.number } }, ownerOf(orderId));
+  return state;
+}
+/** How far the payment of an order is. */
+export async function orderPrompt(orderId: string): Promise<PromptState | { error: string }> {
+  const p = listOrders().find((o) => o.id === orderId)?.payment;
+  if (p?.status === "paid") return { status: "paid", message: "Payment received." };
+  if (p?.method !== "online" || !p.reference) return { error: "No payment was started for this order." };
+  return promptState(p.reference, ownerOf(orderId));
+}
+export async function orderCode(orderId: string, otp: unknown): Promise<PromptState | { error: string }> {
+  const p = listOrders().find((o) => o.id === orderId)?.payment;
+  return p?.method === "online" && p.reference ? promptCode(p.reference, otp, ownerOf(orderId)) : { error: "No payment was started for this order." };
+}
+/** The buyer pays when it arrives after all. A prompt approved late still marks the order paid. */
+export function payOnDelivery(orderId: string): { order: ShopOrderRecord } | { error: string } {
+  const order = listOrders().find((o) => o.id === orderId);
+  if (order?.payment?.method !== "online" || order.status === "cancelled") return { error: "Unknown order." };
+  if (order.payment.status === "paid") return { order };
+  const next: ShopOrderRecord = { ...order, updatedAt: new Date().toISOString(), payment: { method: "delivery", status: "pending", tried: [order.payment.reference, ...(order.payment.tried ?? [])].filter((r): r is string => !!r) } };
+  saveOrder(next);
+  return { order: next };
 }
 
 /** A successful Paystack payment for a shop order: mark it paid. Safe to call more than once. */
@@ -529,8 +597,12 @@ export function applyShopPayment(tx: Tx) {
   if (meta.kind !== "hotspotpro-shop" || !meta.orderId) return { applied: false, message: "Not a shop payment." };
   if (tx.status !== "success") return { applied: false, message: "The payment did not go through." };
   const order = (platformSettings().shopOrders ?? []).find((o) => o.id === meta.orderId);
+  const fresh = noteLanded("shop", tx, order ? `${order.number} ${order.name}` : "An order that was deleted");
   if (!order) return { applied: false, message: "The order no longer exists." };
-  if (order.payment?.status === "paid") return { applied: false, message: "Already paid." };
+  if (order.payment?.status === "paid") {
+    if (fresh && order.payment.reference !== tx.reference) addAudit({ type: "billing", text: `Shop order ${order.number} was paid a second time: ${tx.currency ?? ""} ${(tx.amount ?? 0) / 100}, reference ${tx.reference}. Send that payment back from Paystack.`, actor: "shop" });
+    return { applied: false, message: "Already paid." };
+  }
   const amount = (tx.amount ?? 0) / 100;
   saveOrder({
     ...order,
@@ -543,11 +615,11 @@ export function applyShopPayment(tx: Tx) {
 }
 
 /** After the buyer comes back from Paystack: ask Paystack what happened to this order's payment. */
-export async function verifyOrderPayment(orderId: string): Promise<{ ok: true; paid: boolean; number: string; message: string } | { error: string }> {
+export async function verifyOrderPayment(orderId: string, ref?: string): Promise<{ ok: true; paid: boolean; number: string; message: string } | { error: string }> {
   const order = (platformSettings().shopOrders ?? []).find((o) => o.id === orderId);
-  if (!order || order.payment?.method !== "online") return { error: "Unknown order." };
+  if (!order?.payment || (order.payment.method !== "online" && !ref)) return { error: "Unknown order." };
   if (order.payment.status === "paid") return { ok: true, paid: true, number: order.number, message: "Payment received." };
-  const reference = order.payment.reference ?? "";
+  const reference = ref ?? order.payment.reference ?? "";
   if (!paystackEnabled() || !/^[A-Za-z0-9_-]{6,100}$/.test(reference)) return { error: "No payment was started for this order." };
   const result = await paystack(`/transaction/verify/${encodeURIComponent(reference)}`);
   if (!result.ok) return { error: result.message };

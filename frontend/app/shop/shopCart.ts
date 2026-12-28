@@ -83,7 +83,7 @@ export function useCart() {
 }
 
 export function useShopProducts() {
-  const [state, setState] = useState<{ open: boolean; categories: string[]; products: ShopProduct[]; payOnline?: boolean; /** Sending the money themselves. */ payTo?: ("momo" | "bank")[]; planOpen?: boolean; currency?: string; offer?: ShopOffer } | null | undefined>(undefined);
+  const [state, setState] = useState<{ open: boolean; categories: string[]; products: ShopProduct[]; payOnline?: boolean; /** The Mobile Money PIN message on their phone. */ payPrompt?: boolean; /** Sending the money themselves. */ payTo?: ("momo" | "bank")[]; planOpen?: boolean; currency?: string; offer?: ShopOffer } | null | undefined>(undefined);
   useEffect(() => {
     let cancelled = false;
     fetch("/api/shop", { cache: "no-store" })

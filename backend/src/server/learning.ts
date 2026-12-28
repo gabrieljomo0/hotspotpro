@@ -4,14 +4,17 @@
 
 import crypto from "node:crypto";
 import { hashPassword, verifyPassword } from "./auth";
-import { billingCurrency, paystackEnabled, paystackKey } from "./billing";
+import { billingCurrency, paystack, paystackEnabled } from "./billing";
 import { allCourses } from "./courses";
+import { promptCode, promptPhone, promptReady, promptState, REFERENCE, sendPrompt, standInEmail, type PromptOwner, type PromptState } from "./momoPrompt";
+import { noteLanded, takePayment } from "./payAccounts";
+import { myDialCode } from "./shopAlerts";
+import { toInternational } from "./sms";
 import {
   addAudit, platformSettings, setPlatformSettings,
   type CourseRecord, type EnrolmentRecord, type LearnerRecord, type LessonRecord,
 } from "./store";
 
-const API = (process.env.PAYSTACK_API_URL || "https://api.paystack.co").replace(/\/+$/, "");
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -28,20 +31,42 @@ function saveLearner(next: LearnerRecord) {
   setPlatformSettings({ learners: list.some((l) => l.id === next.id) ? list.map((l) => (l.id === next.id ? next : l)) : [...list, next] });
 }
 
+/** A phone number the same way however it was typed: +233244123456. "" when it is not one. */
+function phoneKey(v: unknown): string {
+  const typed = text(v, 30);
+  if (!/^\+?[0-9][0-9 ()-]{7,19}$/.test(typed)) return "";
+  const phone = `+${toInternational(typed, myDialCode())}`;
+  return /^\+[1-9]\d{8,14}$/.test(phone) ? phone : "";
+}
+/** The accounts with this email or phone number (older accounts could share a number). */
+function byLogin(login: string) {
+  const email = login.toLowerCase();
+  if (email.includes("@")) return allLearners().filter((l) => l.email === email);
+  const phone = phoneKey(login);
+  return phone ? allLearners().filter((l) => l.phone && phoneKey(l.phone) === phone) : [];
+}
+const nameOf = (l: LearnerRecord) => l.email || l.phone || l.name;
+
 /** Public fields only (never the password hash). */
 export function learnerView(l: LearnerRecord) {
   return { id: l.id, name: l.name, email: l.email, phone: l.phone ?? "", language: l.language ?? "" };
 }
 
-export function registerLearner(input: { name?: unknown; email?: unknown; phone?: unknown; password?: unknown; language?: unknown }) {
+/** Opens a learning account. `login` is a phone number or an email; one of the two is enough. */
+export function registerLearner(input: { name?: unknown; login?: unknown; email?: unknown; phone?: unknown; password?: unknown; language?: unknown }) {
   const name = text(input.name, 80);
-  const email = text(input.email, 120).toLowerCase();
-  const phone = text(input.phone, 30);
+  const login = text(input.login, 120);
+  const email = (login.includes("@") ? login : text(input.email, 120)).toLowerCase();
+  const typed = login && !login.includes("@") ? login : text(input.phone, 30);
+  const phone = phoneKey(typed);
   const password = typeof input.password === "string" ? input.password : "";
   if (!name) return { error: "Enter your name." };
-  if (!EMAIL.test(email)) return { error: "Enter a valid email address." };
+  if (!email && !typed) return { error: "Enter your phone number or your email." };
+  if (email && !EMAIL.test(email)) return { error: "That email does not look right." };
+  if (typed && !phone) return { error: "That phone number does not look right. Type it like 0244 123 456, or with + and the country code." };
   if (password.length < 8) return { error: "Choose a password of at least 8 characters." };
-  if (allLearners().some((l) => l.email === email)) return { error: "There is already a learning account with this email. Sign in instead." };
+  if (email && byLogin(email).length) return { error: "There is already a learning account with this email. Sign in instead." };
+  if (phone && byLogin(phone).length) return { error: "There is already a learning account with this phone number. Sign in instead." };
   const learner: LearnerRecord = {
     id: `lr_${crypto.randomBytes(6).toString("hex")}`,
     name, email, phone: phone || undefined,
@@ -50,16 +75,13 @@ export function registerLearner(input: { name?: unknown; email?: unknown; phone?
     createdAt: new Date().toISOString(),
   };
   saveLearner(learner);
-  addAudit({ type: "learner", text: `New learner signed up: ${name}`, actor: email });
+  addAudit({ type: "learner", text: `New learner signed up: ${name}`, actor: nameOf(learner) });
   return { learner };
 }
 
-export function signInLearner(emailIn: unknown, password: unknown) {
-  const email = text(emailIn, 120).toLowerCase();
-  const learner = allLearners().find((l) => l.email === email);
-  if (!learner || typeof password !== "string" || !verifyPassword(password, learner.passwordHash)) {
-    return { error: "Wrong email or password." };
-  }
+export function signInLearner(login: unknown, password: unknown) {
+  const learner = typeof password === "string" ? byLogin(text(login, 120)).find((l) => verifyPassword(password, l.passwordHash)) : undefined;
+  if (!learner) return { error: "Wrong phone number, email or password." };
   if (learner.suspended) return { error: "This learning account has been switched off. Contact support." };
   saveLearner({ ...learner, lastSeenAt: new Date().toISOString() });
   return { learner };
@@ -71,6 +93,16 @@ export function setLearnerSuspended(id: string, suspended: boolean) {
   const next = { ...learner, suspended };
   saveLearner(next);
   return next;
+}
+
+/** Super admin: a new password for a learner who forgot theirs, shown once to give to them. */
+export function newLearnerPassword(id: string) {
+  const learner = findLearner(id);
+  if (!learner) return null;
+  const letters = "abcdefghjkmnpqrstuvwxyz23456789";
+  const password = Array.from(crypto.randomBytes(10), (b) => letters[b % letters.length]).join("");
+  saveLearner({ ...learner, passwordHash: hashPassword(password) });
+  return password;
 }
 
 // ---- enrolments -----------------------------------------------------------------
@@ -142,21 +174,10 @@ export function dashboardFor(learner: LearnerRecord) {
         platforms: open ? c.platforms ?? [] : (c.platforms ?? []).map((p) => ({ name: p.name })),
       };
     });
-  return { learner: learnerView(learner), courses, payOnline: paystackEnabled(), currency: billingCurrency() };
+  return { learner: learnerView(learner), courses, payOnline: paystackEnabled(), payPrompt: promptReady(), currency: billingCurrency() };
 }
 
 // ---- paying for a course on Paystack -----------------------------------------------
-
-async function paystack(path: string, init: { method?: string; body?: unknown } = {}) {
-  const response = await fetch(`${API}${path}`, {
-    method: init.method ?? "GET",
-    headers: { Authorization: `Bearer ${paystackKey()}`, "Content-Type": "application/json" },
-    body: init.body ? JSON.stringify(init.body) : undefined,
-    signal: AbortSignal.timeout(20000),
-  });
-  const json = (await response.json().catch(() => ({}))) as { status?: boolean; message?: string; data?: Record<string, unknown> };
-  return { ok: response.ok && json.status === true, message: json.message ?? `Paystack answered ${response.status}`, data: json.data ?? {} };
-}
 
 /** Enroll: a free course opens at once; a paid one returns Paystack's checkout link. */
 export async function enroll(learner: LearnerRecord, courseId: string, callbackUrl: string) {
@@ -166,28 +187,63 @@ export async function enroll(learner: LearnerRecord, courseId: string, callbackU
   if (found?.status === "active") return { active: true as const };
   if (!(c.price > 0)) {
     activate(learner.id, courseId, "free");
-    addAudit({ type: "learner", text: `${learner.name} enrolled in "${c.title}" (free)`, actor: learner.email });
+    addAudit({ type: "learner", text: `${learner.name} enrolled in "${c.title}" (free)`, actor: nameOf(learner) });
     return { active: true as const };
   }
   if (!paystackEnabled()) return { error: "Online payment is not set up yet. Contact support to join this course." };
   const reference = `HSC-${Date.now().toString(36)}-${crypto.randomBytes(4).toString("hex")}`.toUpperCase();
-  const result = await paystack("/transaction/initialize", {
-    method: "POST",
-    body: {
-      email: learner.email,
-      amount: Math.round(c.price * 100),
-      currency: billingCurrency(),
-      reference,
-      callback_url: callbackUrl,
-      metadata: { kind: "hotspotpro-course", learnerId: learner.id, courseId, price: c.price },
-    },
+  const result = await takePayment("/transaction/initialize", "course", {
+    email: learner.email || standInEmail(learner.phone ?? ""),
+    amount: Math.round(c.price * 100),
+    currency: billingCurrency(),
+    reference,
+    callback_url: callbackUrl,
+    metadata: { kind: "hotspotpro-course", learnerId: learner.id, courseId, price: c.price },
   });
   if (!result.ok || typeof result.data.authorization_url !== "string") return { error: result.message || "Could not start the payment." };
-  saveEnrolment({
-    id: found?.id ?? `en_${crypto.randomBytes(6).toString("hex")}`,
-    learnerId: learner.id, courseId, status: "pending", createdAt: found?.createdAt ?? new Date().toISOString(), reference, done: found?.done ?? [],
-  });
+  if (!savePending(learner.id, courseId, reference)) return { active: true as const };
   return { url: result.data.authorization_url as string, reference };
+}
+
+/** A place that waits for this payment. False when the course was opened in the meantime. */
+function savePending(learnerId: string, courseId: string, reference: string) {
+  const found = enrolmentOf(learnerId, courseId), now = new Date().toISOString();
+  if (found?.status === "active") return false;
+  saveEnrolment({
+    id: found?.id ?? `en_${crypto.randomBytes(6).toString("hex")}`, learnerId, courseId, status: "pending", createdAt: found?.createdAt ?? now, reference, startedAt: now,
+    tried: [found?.reference, ...(found?.tried ?? [])].filter((r): r is string => !!r).slice(0, 5), done: found?.done ?? [],
+  });
+  return true;
+}
+const ownerOf = (learnerId: string, courseId: string): PromptOwner => ({
+  mine: (tx) => courseMeta(tx).learnerId === learnerId && courseMeta(tx).courseId === courseId,
+  paid: (tx) => { applyCoursePayment(tx); return { message: "Payment received. The course is open." }; },
+});
+
+/** Sends the Mobile Money PIN prompt for a course to the learner's phone. */
+export async function promptCourse(learner: LearnerRecord, courseId: string, phoneIn: unknown): Promise<PromptState | { error: string }> {
+  const c = course(courseId);
+  if (!c || !c.published || !(c.price > 0)) return { error: "This course is not open for payment." };
+  if (!promptReady()) return { error: "Mobile Money is not open right now. Pay with a card instead." };
+  const to = promptPhone(phoneIn);
+  if ("error" in to) return to;
+  // The try before this one may have been approved after all: nobody pays twice.
+  const before = await coursePrompt(learner, courseId);
+  if (!("error" in before) && before.status === "paid") return before;
+  const reference = `HSC-${Date.now().toString(36)}-${crypto.randomBytes(4).toString("hex")}`.toUpperCase();
+  savePending(learner.id, courseId, reference);
+  const { started: _started, ...state } = await sendPrompt("course", to, { email: learner.email, amount: c.price, currency: billingCurrency(), reference, metadata: { kind: "hotspotpro-course", learnerId: learner.id, courseId, price: c.price } }, ownerOf(learner.id, courseId));
+  return state;
+}
+/** How far the payment of a course is. */
+export async function coursePrompt(learner: LearnerRecord, courseId: string): Promise<PromptState | { error: string }> {
+  const e = enrolmentOf(learner.id, courseId);
+  if (e?.status === "active") return { status: "paid", message: "The course is open." };
+  return e?.reference ? promptState(e.reference, ownerOf(learner.id, courseId)) : { error: "No payment was started for this course." };
+}
+export async function courseCode(learner: LearnerRecord, courseId: string, otp: unknown): Promise<PromptState | { error: string }> {
+  const e = enrolmentOf(learner.id, courseId);
+  return e?.reference ? promptCode(e.reference, otp, ownerOf(learner.id, courseId)) : { error: "No payment was started for this course." };
 }
 
 type Tx = { status?: string; reference?: string; amount?: number; currency?: string; metadata?: unknown };
@@ -206,19 +262,23 @@ export function applyCoursePayment(tx: Tx) {
   if (tx.status !== "success") return { applied: false, message: "The payment did not go through." };
   const c = course(meta.courseId);
   const learner = findLearner(meta.learnerId);
+  const fresh = noteLanded("course", tx, `${learner?.name ?? "A learner"}: ${c?.title ?? "a course that was deleted"}`);
   if (!c || !learner) return { applied: false, message: "The course or learner no longer exists." };
   // The amount was fixed by this server when checkout started, so a later price change is honoured as agreed.
   const paid = (tx.amount ?? 0) / 100;
   const before = enrolmentOf(learner.id, c.id);
-  if (before?.status === "active") return { applied: false, message: "Already open." };
+  if (before?.status === "active") {
+    if (fresh && before.reference !== tx.reference) addAudit({ type: "billing", text: `${learner.name} paid again for "${c.title}", which was already open: ${tx.currency ?? ""} ${paid}, reference ${tx.reference}. Send that payment back from Paystack.`, actor: "paystack" });
+    return { applied: false, message: "Already open." };
+  }
   activate(learner.id, c.id, "paystack", { amount: paid, reference: tx.reference });
-  addAudit({ type: "learner", text: `${learner.name} paid ${tx.currency ?? ""} ${paid} for "${c.title}"`, actor: learner.email });
+  addAudit({ type: "learner", text: `${learner.name} paid ${tx.currency ?? ""} ${paid} for "${c.title}"`, actor: nameOf(learner) });
   return { applied: true, message: "Payment received. The course is open." };
 }
 
 export async function verifyCoursePayment(learnerId: string, reference: string) {
   if (!paystackEnabled()) return { error: "Online payment is not set up." };
-  if (!/^[A-Za-z0-9_-]{6,100}$/.test(reference)) return { error: "Unknown payment." };
+  if (!REFERENCE.test(reference)) return { error: "Unknown payment." };
   const result = await paystack(`/transaction/verify/${encodeURIComponent(reference)}`);
   if (!result.ok) return { error: result.message };
   const tx = result.data as Tx;

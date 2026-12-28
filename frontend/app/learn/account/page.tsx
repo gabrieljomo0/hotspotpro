@@ -19,8 +19,7 @@ export default function LearnAccountPage() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [next, setNext] = useState("/learn/dashboard");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  const [login, setLogin] = useState("");
   const [language, setLanguage] = useState("English");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,7 +40,7 @@ export default function LearnAccountPage() {
       const response = await fetch(mode === "signup" ? "/api/learn/register" : "/api/learn/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(mode === "signup" ? { name, email, phone, password, language } : { email, password }),
+        body: JSON.stringify(mode === "signup" ? { name, login, password, language } : { login, password }),
       });
       const data = (await response.json().catch(() => ({}))) as { message?: string };
       if (!response.ok) {
@@ -82,15 +81,10 @@ export default function LearnAccountPage() {
               </label>
             )}
             <label className="block">
-              <span className="mb-1 block text-sm text-ink-2">Email</span>
-              <input type="email" className={field} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
+              <span className="mb-1 block text-sm text-ink-2">Phone number or email</span>
+              <input className={field} value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="0241234567 or you@example.com" maxLength={120} required data-testid="learn-login" />
+              {mode === "signup" && <span className="mt-1 block text-xs text-muted">You sign in with it next time. Outside Ghana, start with + and your country code.</span>}
             </label>
-            {mode === "signup" && (
-              <label className="block">
-                <span className="mb-1 block text-sm text-ink-2">Phone (optional)</span>
-                <input type="tel" className={field} value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" placeholder="024 123 4567" />
-              </label>
-            )}
             {mode === "signup" && (
               <fieldset>
                 <legend className="mb-1 block text-sm text-ink-2">I want to learn in</legend>
@@ -116,7 +110,7 @@ export default function LearnAccountPage() {
                 minLength={mode === "signup" ? 8 : undefined}
                 required
               />
-              {mode === "signup" && <span className="mt-1 block text-xs text-muted">At least 8 characters.</span>}
+              <span className="mt-1 block text-xs text-muted">{mode === "signup" ? "At least 8 characters." : "Forgot it? Contact support: they can give you a new one."}</span>
             </label>
             {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
             <button
@@ -136,7 +130,7 @@ export default function LearnAccountPage() {
           </p>
         </div>
         <p className="mt-4 text-center text-xs text-muted">
-          This is a learning account only. Running a hotspot business? <Link href="/login" className="underline">Sign in to HotspotPro</Link>.
+          For courses only. It is separate from a hotspot business account. Running a hotspot business? <Link href="/login" className="underline">Sign in to HotspotPro</Link>.
         </p>
       </div>
     </main>

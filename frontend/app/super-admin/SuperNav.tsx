@@ -8,7 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, UsersRound, BadgeCheck, BookUser, Building2, Calculator, ChevronDown, CloudUpload, CreditCard, Eraser, FlaskConical, Gift, Globe2, GraduationCap, Headset, Inbox, Landmark,
-  LayoutDashboard, LifeBuoy, Mail, Megaphone, MessageSquareText, MessagesSquare, Network, PanelTop, Plug, Router, Satellite, School, Search, Settings, ShoppingBag,
+  LayoutDashboard, LifeBuoy, Mail, Megaphone, MessageSquareText, MessagesSquare, Network, PanelTop, Plug, Router, Satellite, Search, Settings, ShoppingBag,
   Users, Wallet, Wifi, X,
 } from "lucide-react";
 
@@ -30,7 +30,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     { href: "/super-admin/installers", label: "Installers", icon: BadgeCheck, find: "certified applications approve reject" },
   ] },
   { title: "Money", items: [
-    { href: "/super-admin/receive-payments", label: "Receive payments", icon: Landmark, find: "connect paystack account secret key collect money subscription price bank momo webhook" },
+    { href: "/super-admin/receive-payments", label: "Receive payments", icon: Landmark, find: "connect paystack account secret key receiving accounts which account gets the money split collect money subscription price bank momo webhook" },
     { href: "/super-admin/earnings", label: "My earnings", icon: Wallet, find: "income revenue subscriptions paystack renewals" },
     { href: "/super-admin/payments", label: "Customer payments", icon: CreditCard, find: "voucher purchases mobile money momo card paid pending failed" },
     { href: "/super-admin/isp", label: "ISP subscriptions", icon: Satellite, find: "starlink bill fee reminders internet provider" },
@@ -46,8 +46,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   { title: "Shop & courses", items: [
     { href: "/super-admin/shop", label: "Shop", icon: ShoppingBag, find: "orders products items prices upload delivery gadgets" },
     { href: "/super-admin/hotspot-plans", label: "Hotspot plans", icon: Calculator, find: "ready-made setups invoices estimates quote" },
-    { href: "/super-admin/courses", label: "Courses", icon: GraduationCap, find: "learn lessons videos training" },
-    { href: "/super-admin/learners", label: "Learners", icon: School, find: "students enrolled" },
+    { href: "/super-admin/courses", label: "Courses & learners", icon: GraduationCap, find: "learn lessons videos training students enrolled sign up password" },
   ] },
   { title: "Website", items: [
     { href: "/super-admin/website", label: "Website", icon: Globe2, find: "pricing charge businesses free faq questions hotspot plan prices site blocking add-on" },
@@ -63,6 +62,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
 ];
 /** Lists inside the Businesses page that are worth reaching in one step. */
 const SHORTCUTS: NavItem[] = [
+  { href: "/super-admin/courses?tab=learners", label: "Learners", icon: GraduationCap, find: "students enrolled courses" },
   { href: "/super-admin/routers?show=unfinished", label: "Unfinished routers", icon: Router, find: "setup not finished adding router pending stuck" },
   { href: "/super-admin/businesses?filter=help", label: "Businesses that need help", icon: LifeBuoy, find: "stuck problem" },
   { href: "/super-admin/businesses?filter=norouter", label: "Businesses with no router yet", icon: Router, find: "not added empty account" },

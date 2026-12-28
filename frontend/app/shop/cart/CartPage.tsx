@@ -1,16 +1,20 @@
 "use client";
 
 // The Shop's cart and checkout: change quantities, then place the order with where to deliver.
-// The buyer pays online (Paystack: card or Mobile Money) when it is set up, or pays on delivery.
+// First choice: Mobile Money, with the PIN message straight to the buyer's phone (PayPrompt, ?pay=<order id>).
+// Or a card on Paystack's page, or on delivery.
 // The buyer can also send the money to the shop's own MoMo or bank account (SendMoney, ?send=<order id>).
 // Coming back from Paystack (?paid=<order id>), the page asks the server whether the order is paid.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CheckCircle2, CreditCard, Landmark, Loader2, Minus, Package, Plus, Smartphone, Trash2, Truck } from "lucide-react";
+import { CheckCircle2, CreditCard, Landmark, Loader2, Minus, Package, Plus, Send, Smartphone, Trash2, Truck } from "lucide-react";
 
 import { TowerLoading } from "@/components/TowerLoader";
 import { PlaceLocation, type Gps } from "../../hotspot-plan/PlaceLocation";
+import type { Prompt } from "@/components/pay/MomoPrompt";
+import { momoNetwork } from "@/components/pay/MomoPrompt";
+import { PayPrompt } from "./PayPrompt";
 import { SendInvoice } from "./SendInvoice";
 import { SendMoney, type Transfer } from "./SendMoney";
 import { ShopHeader } from "../ShopHeader";
@@ -21,10 +25,11 @@ const field = "h-12 w-full rounded-lg border border-line bg-surface px-4 text-sm
 type Order = { number: string; total: number; subtotal?: number; discount?: { label: string; percent: number; amount: number }; phone: string; items: { name: string; qty: number; total: number }[]; payment?: { method: "online" | "delivery"; status: string } };
 type Back = { state: "checking" } | { state: "paid" | "unpaid" | "error"; number?: string; message: string; whatsapp?: string };
 
-type Way = "online" | "momo" | "bank" | "delivery";
+type Way = "prompt" | "online" | "momo" | "bank" | "delivery";
 const WAYS: [Way, string, string, typeof Truck][] = [
-  ["online", "Pay now", "Mobile Money or card", CreditCard],
-  ["momo", "Send Mobile Money", "To our MoMo number", Smartphone],
+  ["prompt", "Mobile Money", "Enter your PIN on your phone", Smartphone],
+  ["online", "Card", "Visa, Mastercard and more", CreditCard],
+  ["momo", "Send it yourself", "To our MoMo number", Send],
   ["bank", "Bank transfer", "To our bank account", Landmark],
   ["delivery", "Pay on delivery", "We call to confirm", Truck],
 ];
@@ -44,12 +49,20 @@ export function CartPage() {
   const [picked, setPay] = useState<Way | null>(null);
   const [send, setSend] = useState<{ id: string; start?: Transfer } | null>(null);
   const [back, setBack] = useState<Back | null>(null);
-  const ways = WAYS.filter(([k]) => k === "delivery" || (k === "online" ? shop?.payOnline : shop?.payTo?.includes(k)));
+  const [prompt, setPrompt] = useState<{ id: string; number?: string; amount?: string; phone?: string; start?: Prompt } | null>(null);
+  const [payTyped, setPayPhone] = useState<string | null>(null);
+  // The number to pay with: the phone they gave, when it can pay with Mobile Money.
+  const payPhone = payTyped ?? (momoNetwork(form.phone) ? form.phone : "");
+  const ways = WAYS.filter(([k]) => k === "delivery" || (k === "prompt" ? shop?.payPrompt : k === "online" ? shop?.payOnline : shop?.payTo?.includes(k)));
   const pay = ways.some(([k]) => k === picked) ? picked! : ways[0][0];
   const payOnline = pay === "online";
 
-  // Opened again to send the money: ?send=<order id>.
-  useEffect(() => { const id = new URLSearchParams(window.location.search).get("send"); if (id) queueMicrotask(() => setSend({ id })); }, []);
+  // Opened again to send the money (?send=<order id>) or to go on with a Mobile Money payment (?pay=<order id>).
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search), id = q.get("send"), pay = q.get("pay");
+    if (id) queueMicrotask(() => setSend({ id }));
+    else if (pay) queueMicrotask(() => setPrompt({ id: pay }));
+  }, []);
 
   // Back from Paystack checkout: is the order paid?
   useEffect(() => {
@@ -82,17 +95,20 @@ export function CartPage() {
   const saved = Math.round((rows.reduce((s, r) => s + saving(r.product!) * r.line.qty, 0) + off) * 100) / 100;
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
+  const showOrder = (o: Order, link: string) => { setPrompt(null); setWhatsapp(link); setOrder(o); window.history.replaceState(null, "", "/shop/cart"); window.scrollTo({ top: 0 }); };
+
   async function placeOrder(event: React.FormEvent) {
     event.preventDefault();
+    if (pay === "prompt" && !momoNetwork(payPhone)) { setError("Enter the MTN, Telecel or AirtelTigo number you want to pay with, like 0241234567."); return; }
     setBusy(true);
     setError("");
     try {
       const r = await fetch("/api/shop/order", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...form, gps, pay, items: rows.map((r) => ({ productId: r.line.productId, qty: r.line.qty })) }),
+        body: JSON.stringify({ ...form, gps, pay, ...(pay === "prompt" ? { payPhone } : {}), items: rows.map((r) => ({ productId: r.line.productId, qty: r.line.qty })) }),
       });
-      const d = (await r.json().catch(() => ({}))) as { message?: string; order?: Order; payUrl?: string; payError?: string; whatsapp?: string; needAccount?: boolean; transfer?: Transfer };
+      const d = (await r.json().catch(() => ({}))) as { message?: string; order?: Order & { id: string }; prompt?: Prompt; payUrl?: string; payError?: string; whatsapp?: string; needAccount?: boolean; transfer?: Transfer };
       if (d.needAccount) { setAnswer({ customer: null, history: [] }); return; }
       if (!r.ok || !d.order) { setError(d.message || "Something went wrong. Try again."); return; }
       if (d.transfer) {
@@ -102,8 +118,15 @@ export function CartPage() {
         window.scrollTo({ top: 0 });
         return;
       }
+      if (d.prompt) {
+        clear();
+        window.history.replaceState(null, "", `/shop/cart?pay=${encodeURIComponent(d.order.id)}`);
+        setPrompt({ id: d.order.id, number: d.order.number, amount: money(d.order.total), phone: payPhone, start: d.prompt });
+        window.scrollTo({ top: 0 });
+        return;
+      }
       if (d.payUrl) {
-        // Paystack's own page takes the card or Mobile Money payment, then sends the buyer back here.
+        // Paystack's own page takes the payment, then sends the buyer back here.
         clear();
         window.location.assign(d.payUrl);
         return;
@@ -128,6 +151,10 @@ export function CartPage() {
           <div className="mx-auto max-w-xl rounded-2xl border border-line bg-surface p-5 text-center sm:p-8">
             <SendMoney id={send.id} start={send.start} />
             <Link href="/shop" className="mt-6 inline-block text-sm font-bold underline">Back to the shop</Link>
+          </div>
+        ) : prompt ? (
+          <div className="mx-auto max-w-md rounded-2xl border border-line bg-surface p-5 text-center sm:p-8" data-testid="pay-prompt">
+            <PayPrompt {...prompt} onPaid={(number, link) => { setPrompt(null); setBack({ state: "paid", number, message: "", whatsapp: link }); window.history.replaceState(null, "", "/shop/cart"); }} onDelivery={(o, link) => showOrder(o as Order, link)} />
           </div>
         ) : back ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-line bg-surface p-8 text-center" data-testid="pay-back">
@@ -256,6 +283,13 @@ export function CartPage() {
               <div className="mt-4 grid gap-3">
                 <input className={field} placeholder="Your name or business" value={form.name} onChange={set("name")} required data-testid="checkout-name" />
                 <input type="tel" className={field} placeholder="Phone / WhatsApp" value={form.phone} onChange={set("phone")} required data-testid="checkout-phone" />
+                {pay === "prompt" && (
+                  <label className="col-span-full block">
+                    <span className="mb-1 block text-sm font-semibold">Mobile Money number to pay with</span>
+                    <input type="tel" className={field} placeholder="0241234567" value={payPhone} onChange={(e) => setPayPhone(e.target.value)} required data-testid="checkout-pay-phone" />
+                    <span className="mt-1 block text-xs text-muted">{momoNetwork(payPhone) ? `${momoNetwork(payPhone)}. ` : ""}You enter your PIN on this phone, not here.</span>
+                  </label>
+                )}
                 <input type="email" className={field} placeholder={payOnline ? "Email (for the receipt)" : "Email (optional)"} value={form.email} onChange={set("email")} required={payOnline} data-testid="checkout-email" />
                 <input className={field} placeholder="Country and region or state" value={form.region} onChange={set("region")} required maxLength={60} data-testid="checkout-region" />
                 <input className={field} placeholder="City or town, street and a landmark" value={form.address} onChange={set("address")} required data-testid="checkout-address" />
@@ -263,7 +297,7 @@ export function CartPage() {
                 <textarea className="min-h-20 w-full rounded-lg border border-line bg-surface px-4 py-3 text-sm outline-none focus:border-focus" placeholder="Anything we should know (optional)" value={form.note} onChange={set("note")} maxLength={500} />
                 {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
                 <button type="submit" disabled={busy} data-testid="checkout-submit" className="h-12 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60">
-                  {busy ? "Please wait…" : payOnline ? `Pay ${money(total)}` : `Place order · ${money(total)}`}
+                  {busy ? "Please wait…" : payOnline || pay === "prompt" ? `Pay ${money(total)}` : `Place order · ${money(total)}`}
                 </button>
               </div>
             </form>}

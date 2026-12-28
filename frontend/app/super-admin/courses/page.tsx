@@ -1,15 +1,16 @@
 "use client";
 
-// Super admin → Courses. Add the courses shown on the public Learn page (/learn): title, what it
+// Super admin → Courses. Two tabs: the courses, and the learners who signed up (Learners.tsx). Add the courses shown on the public Learn page (/learn): title, what it
 // covers, level, format, length, price, start date, an enroll link and a picture. Hide, reorder,
 // edit or delete them any time.
 
 import { confirmThen } from "@/components/dashboard/shared/askConfirm";
-import { useState } from "react";
-import { ArrowDown, ArrowUp, BookOpen, GraduationCap, Pencil, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, BookOpen, GraduationCap, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 
-import { Badge, Card, Loading, api, dangerButton, inputClass, primaryButton, quietButton, scrollToTop, useApi, when } from "../ui";
+import { Badge, Card, Loading, PageInfo, api, dangerButton, inputClass, primaryButton, quietButton, scrollToTop, useApi, when } from "../ui";
+import { Learners } from "./Learners";
 import { LessonEditor, type Lesson } from "./LessonEditor";
 import { currencyLabel, platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 import { dayText } from "@/lib/dates";
@@ -43,6 +44,11 @@ const priceText = (n: number) => (n > 0 ? platformMoney(n, 0) : "Free");
 export default function CoursesPage() {
   usePlatformCurrency(); // re-render once the platform currency is known
   const { data, error, reload } = useApi<{ courses: Course[] }>("/api/super/courses", 30000);
+  const { data: people } = useApi<{ learners: { courses: { courseId: string; status: string }[] }[] }>("/api/super/learners", 60000);
+  const [tab, setTab] = useState<"courses" | "learners">("courses");
+  const [adding, setAdding] = useState(false);
+  // /super-admin/learners opens here on the Learners tab.
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("tab") === "learners") queueMicrotask(() => setTab("learners")); }, []);
   const [form, setForm] = useState<Form>(EMPTY);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -88,7 +94,7 @@ export default function CoursesPage() {
       },
       form.id ? "Saved." : "Added. It's on the Learn page now.",
     );
-    if (ok) setForm(EMPTY);
+    if (ok) { setForm(EMPTY); setAdding(false); }
   }
 
   function edit(c: Course) {
@@ -99,17 +105,33 @@ export default function CoursesPage() {
       language: c.language ?? "English", previewUrl: c.previewUrl ?? "", platforms: c.platforms ?? [],
     });
     setMessage(null);
+    setAdding(true);
     scrollToTop();
   }
 
   const list = data?.courses ?? [];
+  const enrolled = (id: string) => (people?.learners ?? []).filter((l) => l.courses.some((c) => c.courseId === id && c.status === "active")).length;
+  function open(t: "courses" | "learners") { setTab(t); setAdding(false); setForm(EMPTY); setMessage(null); window.history.replaceState(null, "", t === "learners" ? "?tab=learners" : window.location.pathname); }
 
   return (
+    <>
+      <PageInfo>
+        Courses appear on the public Learn page (/learn). People sign up there with a phone number or an email and a password: a learning account, separate from a hotspot business account, that never opens a business dashboard. Paid courses are paid with Mobile Money or a card, and open by themselves. Learners: everyone who signed up, the courses they are on and how far they are.
+      </PageInfo>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        {(["courses", "learners"] as const).map((t) => (
+          <button key={t} type="button" onClick={() => open(t)} aria-pressed={tab === t} data-testid={`courses-tab-${t}`}
+            className={`rounded-full border px-4 py-2 text-sm font-semibold ${tab === t ? "border-primary bg-tint ring-1 ring-primary" : "border-line bg-surface"}`}>
+            {t === "courses" ? `Courses${data ? ` · ${list.length}` : ""}` : `Learners${people ? ` · ${people.learners.length}` : ""}`}
+          </button>
+        ))}
+        <Link href="/learn" target="_blank" className="text-sm font-semibold underline">Open the Learn page</Link>
+        {tab === "courses" && !adding && <button type="button" onClick={() => { setForm(EMPTY); setMessage(null); setAdding(true); }} className={`${primaryButton} ml-auto inline-flex items-center gap-1.5`} data-testid="course-new"><Plus size={16} /> New course</button>}
+      </div>
+      {tab === "learners" ? <Learners /> : (
     <div className="space-y-6">
-      <Card
-        title={form.id ? "Edit course" : "New course"}
-        subtitle="Courses appear on the public Learn page (/learn). Learners sign up there, enroll (paid courses through Paystack) and open the lessons in their own learning dashboard."
-      >
+      {message && !adding && <p className={`rounded-lg px-4 py-3 text-sm ${message.ok ? "bg-tint text-ink" : "bg-red-50 text-red-700"}`} data-testid="course-message">{message.text}</p>}
+      {adding && <Card title={form.id ? "Edit course" : "New course"}>
         <div className="grid gap-4 lg:grid-cols-2">
           <label className="block text-sm font-semibold text-ink lg:col-span-2">
             Course title
@@ -204,24 +226,16 @@ export default function CoursesPage() {
           <button type="button" className={primaryButton} disabled={busy} onClick={save} data-testid="course-save">
             {form.id ? "Save changes" : "Add course"}
           </button>
-          {form.id && (
-            <button type="button" className={quietButton} disabled={busy} onClick={() => setForm(EMPTY)}>
-              Cancel editing
-            </button>
-          )}
+          <button type="button" className={quietButton} disabled={busy} onClick={() => { setForm(EMPTY); setAdding(false); setMessage(null); }}>Cancel</button>
           {message && <p className={`text-sm ${message.ok ? "text-ink" : "text-red-600"}`}>{message.text}</p>}
         </div>
-      </Card>
+      </Card>}
 
-      <Card
-        title="Your courses"
-        subtitle="In the order shown on the Learn page. Use the arrows to reorder."
-        action={<Link href="/super-admin/learners" className={quietButton}>See learners</Link>}
-      >
+      <Card title="Your courses" subtitle="In the order shown on the Learn page. Use the arrows to reorder.">
         {!data ? (
           <Loading error={error} />
         ) : list.length === 0 ? (
-          <p className="text-sm text-muted">No courses yet. The Learn page says courses are coming soon until you add one.</p>
+          <p className="text-sm text-muted">No courses yet. The Learn page says courses are coming soon until you press New course and add one.</p>
         ) : (
           <ul className="divide-y divide-line">
             {list.map((c, index) => (
@@ -243,7 +257,7 @@ export default function CoursesPage() {
                     <p className="mt-1 text-xs text-muted">
                       {[c.format, c.duration, c.startsAt ? `starts ${dayText(c.startsAt)}` : ""].filter(Boolean).join(" · ") || `Added ${when(c.createdAt)}`}
                     </p>
-                    <p className="mt-1 text-xs text-muted">{(c.lessons ?? []).length} lesson{(c.lessons ?? []).length === 1 ? "" : "s"}</p>
+                    <p className="mt-1 text-xs text-muted">{(c.lessons ?? []).length} lesson{(c.lessons ?? []).length === 1 ? "" : "s"} · {enrolled(c.id)} learner{enrolled(c.id) === 1 ? "" : "s"}</p>
                     {c.enrollUrl && <p className="mt-1 truncate text-xs text-link">{c.enrollLabel || "Open link"} → {c.enrollUrl}</p>}
                   </div>
                 </div>
@@ -290,5 +304,7 @@ export default function CoursesPage() {
         )}
       </Card>
     </div>
+      )}
+    </>
   );
 }

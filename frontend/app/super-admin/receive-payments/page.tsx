@@ -11,6 +11,7 @@ import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { PasswordInput } from "@/components/shared/PasswordInput";
 import { dateTimeText } from "@/lib/dates";
 import { CONNECTIONS, type Connections } from "../connections";
+import { PayAccountsCard } from "./PayAccountsCard";
 import { PricesCard } from "./PricesCard";
 import { ShopPayCard } from "./ShopPayCard";
 import { Badge, Card, Loading, PageInfo, api, dangerButton, inputClass, primaryButton, quietButton, useApi } from "../ui";
@@ -49,7 +50,7 @@ export default function ReceivePaymentsPage() {
     <>
       <PageInfo>
         Connect your own Paystack account. Everything people pay HotspotPro (subscriptions, courses, shop orders, site blocking, ISP bills) goes into it, and Paystack
-        sends it on to the bank or Mobile Money account you set there. Voucher sales are separate: they go to each business&apos;s own account.
+        sends it on to the bank or Mobile Money account you set there. Under Where the money goes you can add more numbers and bank accounts and choose one for each kind of money. Voucher sales are separate: they go to each business&apos;s own account.
       </PageInfo>
 
       <Card title="Your Paystack account" action={<Badge tone={p.connected ? "green" : "amber"}>{p.connected ? "Connected" : "Not connected"}</Badge>}>
@@ -128,6 +129,7 @@ export default function ReceivePaymentsPage() {
         </div>
       </Card>
 
+      <PayAccountsCard pay={data.payAccounts} onSaved={reload} />
       <ShopPayCard data={data} onSaved={reload} />
       <PricesCard data={data} onSaved={reload} />
     </>

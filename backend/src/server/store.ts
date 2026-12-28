@@ -332,6 +332,7 @@ export type CoursePlatformLink = { name: string; url: string };
 export type LearnerRecord = {
   id: string;
   name: string;
+  /** They sign in with the email or the phone number; "" when they gave only a number. */
   email: string;
   phone?: string;
   /** The course language they prefer: English or Twi. */
@@ -354,6 +355,9 @@ export type EnrolmentRecord = {
   via?: "free" | "paystack" | "admin";
   amount?: number;
   reference?: string;
+  /** When the payment with this reference was started, and earlier tries that were not seen as paid. */
+  startedAt?: string;
+  tried?: string[];
   /** Lesson ids the learner marked done. */
   done?: string[];
 };
@@ -579,6 +583,17 @@ export type ShopCustomerRecord = {
   lastTextAt?: string;
 };
 
+/** A Mobile Money number or bank account the platform's Paystack pays out to (payAccounts.ts). */
+export type PayAccountRecord = {
+  id: string; label: string; kind: "momo" | "bank"; bankCode: string; bank: string; number: string; name: string;
+  /** Paystack itself named the holder. */
+  checked?: boolean;
+  /** Paystack's code for it, and which Paystack account it belongs to. */
+  code: string; keyTag: string; createdAt: string;
+};
+/** A payment and the account it went to; "wanted" when that is not the one it was meant for. */
+export type PayLandedRecord = { reference: string; at: string; kind: string; what: string; amount: number; currency: string; account: string; wanted?: string };
+
 export type ShopPay = { momo?: { network: string; number: string; name: string }; bank?: { bank: string; account: string; name: string } };
 
 export type ShopOrderRecord = {
@@ -599,7 +614,7 @@ export type ShopOrderRecord = {
    * money to the shop's own MoMo or bank account and type the transaction ID (reference, at saidAt). The super admin
    * looks for the money and marks it paid, or failed when it is not there.
    */
-  payment?: { method: "online" | "delivery" | "transfer"; status: "pending" | "paid" | "failed"; reference?: string; amount?: number; channel?: string; paidAt?: string; saidAt?: string };
+  payment?: { method: "online" | "delivery" | "transfer"; status: "pending" | "paid" | "failed"; reference?: string; amount?: number; channel?: string; paidAt?: string; saidAt?: string; /** Online: when this try was started, and the references of earlier tries. */ startedAt?: string; tried?: string[] };
   /** Where to deliver, from the buyer's phone when they pressed "Use my location". */
   gps?: { lat: number; lng: number; accuracy?: number };
   /** When the super admin was told about it, and reminded that it is still to be delivered. */
@@ -758,6 +773,10 @@ type Root = {
     shopRemoved?: string[];
     /** The shop's own MoMo and bank account, which buyers send money to themselves. */
     shopPay?: ShopPay;
+    /** Receiving accounts, which one gets each kind of money, and where the latest payments went. */
+    payAccounts?: PayAccountRecord[];
+    payRoutes?: Record<string, string>;
+    payLanded?: PayLandedRecord[];
     /** Percent off every order placed on the site. */
     shopOffer?: ShopOffer;
     /** ISP subscriptions (Starlink by default): settings and the subscriptions people pay through HotspotPro. */

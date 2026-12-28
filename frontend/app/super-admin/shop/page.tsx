@@ -1,8 +1,8 @@
 "use client";
 
 // Super admin → Shop. The orders people place on the public Shop (/shop) and the items for sale there.
-// Orders: OrderCards.tsx, and the messages about them in OrderAlertCard.tsx. Items: ItemCards.tsx and the form here.
-// The Shop is opened and closed with the switch here (the same one as under Landing menu).
+// Tabs: Orders (OrderCards.tsx), Items (ItemCards.tsx, one item in ItemDetails.tsx, the form here), Promotions, Customers, and
+// Settings: open or closed (the same switch as under Landing menu), the currency, ways to pay and messages about orders.
 
 import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useMemo, useState } from "react";
@@ -15,14 +15,18 @@ import { ShopOfferCard, type Offer } from "./ShopOfferCard";
 import { BrandSelect } from "./BrandSelect";
 import { ItemCards, stateOf, type Product } from "./ItemCards";
 import { Customers } from "./Customers";
+import { ItemDetails } from "./ItemDetails";
 import { OrderAlertCard, type OrderAlerts } from "./OrderAlertCard";
 import { OrderCards, type Order } from "./OrderCards";
 import { Toggle } from "../Toggle";
-import { Loading, PageInfo, api, inputClass, primaryButton, quietButton, useApi } from "../ui";
+import { Badge, Card, Loading, PageInfo, Stat, api, inputClass, primaryButton, quietButton, scrollToTop, useApi } from "../ui";
 
 type Data = { open: boolean; pay: { paystack: boolean; momo?: string; bank?: string }; categories: string[]; products: Product[]; orders: Order[]; alerts: OrderAlerts; currency?: string; payCurrency?: string; currencies?: string[]; offer: Offer };
 
-/** The shop's currency, chosen above the items. */
+type Tab = "orders" | "products" | "promotions" | "customers" | "settings";
+const isState = (p: Product, id: string) => !id || (id === "out" ? stateOf(p) === "live" && !p.available : stateOf(p) === id);
+
+/** The shop's currency, chosen under Settings. */
 let currency = "GHS";
 const useCurrency = (c?: string) => { if (c && /^[A-Z]{3}$/.test(c)) currency = c; };
 const cedis = (n: number, c = currency) => money(n, c);
@@ -193,7 +197,8 @@ function ProductForm({ draft, categories, products, onClose, onSaved }: { draft:
 export default function SuperShopPage() {
   const { data, error, reload } = useApi<Data>("/api/super/shop", 30000);
   useCurrency(data?.currency);
-  const [tab, setTab] = useState<"orders" | "products" | "customers">("orders");
+  const [tab, setTab] = useState<Tab>("orders");
+  const [openItem, setOpenItem] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [query, setQuery] = useState("");
   // The link in the text and email about an order (?order=ORD-0001) opens that order.
@@ -214,7 +219,7 @@ export default function SuperShopPage() {
     return list.filter((p) => (!q || `${p.name} ${p.brand ?? ""} ${p.category}`.toLowerCase().includes(q))
       && (!category || p.category === category)
       && (!brand || p.brand === brand)
-      && (!only || (only === "promo" ? !p.starter && !!p.promoPrice : stateOf(p) === only)));
+      && isState(p, only));
   }, [data, query, only, category, brand]);
   const brands = useMemo(() => [...new Set((data?.products ?? []).map((p) => p.brand).filter(Boolean))].sort() as string[], [data]);
 
@@ -241,49 +246,60 @@ export default function SuperShopPage() {
 
   if (!data) return <Loading error={error} />;
   const fresh = data.orders.filter((o) => o.status === "new").length;
+  const item = openItem ? data.products.find((p) => p.id === openItem) : undefined;
+  const toCheck = data.orders.filter((o) => o.payment?.method === "transfer" && o.payment.status === "pending" && o.payment.saidAt && o.status !== "cancelled").length;
+  const live = data.products.filter((p) => stateOf(p) === "live");
+  const month = new Date().toISOString().slice(0, 7);
+  const paidNow = data.orders.filter((o) => o.payment?.status === "paid" && (o.payment.paidAt ?? "").startsWith(month) && (o.currency ?? currency) === currency).reduce((s, o) => s + (o.payment!.amount ?? o.total), 0);
+  const go = (t: Tab) => { setTab(t); setQuery(""); setOpenItem(null); setMessage(null); };
+  const pill = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm font-semibold ${on ? "border-primary bg-tint ring-1 ring-primary" : "border-line bg-surface"}`;
+  const TABS: [Tab, string][] = [["orders", `Orders${fresh ? ` · ${fresh} new` : ""}`], ["products", `Items · ${data.products.length}`], ["promotions", "Promotions"], ["customers", "Customers"], ["settings", "Settings"]];
+  const prompt = data.pay.paystack && data.payCurrency === currency;
+  const promos = data.products.filter((p) => !p.starter && !!p.promoPrice);
 
   return (
     <>
       <PageInfo>
-        Orders: people pay online (Mobile Money or card, through your Paystack account), send the money to your own MoMo or bank account, or pay on delivery. When someone says they sent it, look for the transaction ID on your phone or bank, then press Money received. Confirm, send it out, then mark it delivered. Send to rider opens WhatsApp with the whole invoice and the address.
-        Items: Live means people can buy it. No price means it shows as &quot;Price coming soon&quot; until you type a price. Archived means only you see it here. Tap a photo to change it and a name to change anything else. Suggested prices are accepted together under No price. The discount for buying online is under Promotions, where a promotion price replaces the price between its days. A bundle is sold as one item and takes its parts out of stock. Customers: people with a shop account (name and phone), asked before Hotspot Plan, an invoice or an order; you can text them or open WhatsApp. Promotion on a card sets a lower price: buyers see the old price crossed out and what they save. The switch opens and closes the shop for everybody.
+        Orders: people pay with Mobile Money (the PIN message comes to their phone) or a card through your Paystack account, send the money to your own MoMo or bank account, or pay on delivery. When someone says they sent it, look for the transaction ID on your phone or bank, then press Money received. Confirm, send it out, then mark it delivered.
+        Items: tap one to see everything about it and change it. Live means people can buy it. No price means it shows as &quot;Price coming soon&quot; until you type a price. Archived means only you see it here. A bundle is sold as one item and takes its parts out of stock. Promotions: a lower price for one item, or a discount on every online order. Customers: people with a shop account; you can text them or open WhatsApp. Settings: open or close the shop, the currency, and who is told about orders.
       </PageInfo>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        {(["orders", "products", "customers"] as const).map((t) => (
-          <button key={t} type="button" onClick={() => { setTab(t); setQuery(""); }} aria-pressed={tab === t} data-testid={`shop-tab-${t}`}
-            className={`rounded-full border px-4 py-2 text-sm font-semibold ${tab === t ? "border-primary bg-tint ring-1 ring-primary" : "border-line bg-surface"}`}>
-            {t === "orders" ? `Orders${fresh ? ` · ${fresh} new` : ""}` : t === "products" ? `Items · ${data.products.length}` : "Customers"}
-          </button>
+        {TABS.map(([t, name]) => (
+          <button key={t} type="button" onClick={() => go(t)} aria-pressed={tab === t} data-testid={`shop-tab-${t}`}
+            className={`rounded-full border px-4 py-2 text-sm font-semibold ${tab === t ? "border-primary bg-tint ring-1 ring-primary" : "border-line bg-surface"}`}>{name}</button>
         ))}
-        <span className="inline-flex items-center gap-2 text-sm font-semibold"><Toggle on={data.open} label="Shop open" testId="shop-open" onChange={(on) => (on ? void act({ action: "open", on }, "The shop is open. Everybody can see it.") : confirmThen("Close the shop? Nobody can see it or order until you open it again. Your items and orders stay here.", "Close the shop", () => act({ action: "open", on }, "The shop is closed.")))} /> {data.open ? "Shop is open" : "Shop is closed"}</span>
-        <Link href="/shop" target="_blank" className="text-sm font-semibold underline">Open the shop</Link>
-        <label className="ml-auto flex h-10 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm">
-          <Search size={15} className="text-faint" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "products" ? "Item name" : tab === "orders" ? "Order, name or phone" : "Name or phone"} className="w-44 bg-transparent outline-none" />
-        </label>
-        {tab === "products" && (
-          <button type="button" onClick={() => setDraft(emptyDraft(data.categories[0] ?? "Other"))} className={`${primaryButton} inline-flex items-center gap-1.5`} data-testid="shop-add-product">
-            <Plus size={16} /> Add item
-          </button>
-        )}
+        <span className="flex items-center gap-2 text-sm lg:ml-auto"><Badge tone={data.open ? "green" : "grey"}>{data.open ? "Shop is open" : "Shop is closed"}</Badge><Link href="/shop" target="_blank" className="font-semibold underline">See the shop</Link></span>
       </div>
-      {message && <p className={`mb-3 rounded-lg px-3 py-2 text-sm ${message.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>{message.text}</p>}
+      {message && <p className={`mb-3 rounded-lg px-3 py-2 text-sm ${message.ok ? "bg-tint text-ink" : "bg-red-50 text-red-700"}`} role="status" data-testid="shop-message">{message.text}</p>}
 
-      {tab === "products" && (
+      {(tab === "orders" || tab === "customers") && (
+        <label className="mb-4 flex h-11 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm sm:max-w-sm">
+          <Search size={15} className="text-faint" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "orders" ? "Order number, name or phone" : "Name or phone"} className="w-full bg-transparent outline-none" data-testid="shop-search" />
+        </label>
+      )}
+
+      {tab === "orders" && (
         <>
-          <div className="mb-3 flex flex-wrap gap-2">
-            {([["", "All"], ["live", "Live"], ["soon", "No price"], ["archived", "Archived"], ["promo", "Promotions"]] as const).map(([id, name]) => (
-              <button key={id} type="button" aria-pressed={only === id} onClick={() => setOnly(id)} data-testid={`shop-only-${id || "all"}`}
-                className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${only === id ? "border-primary bg-tint ring-1 ring-primary" : "border-line bg-surface"}`}>
-                {name} ({data.products.filter((p) => !id || (id === "promo" ? !p.starter && !!p.promoPrice : stateOf(p) === id)).length})
-              </button>
-            ))}
+          <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="shop-stats">
+            <Stat label="To deliver" value={data.orders.filter((o) => o.dueBy).length} />
+            <Stat label="Money to check" value={toCheck} />
+            <Stat label="Paid this month" value={cedis(paidNow)} />
+            <Stat label="Items on sale" value={live.length} hint={live.some((p) => !p.available) ? `${live.filter((p) => !p.available).length} out of stock` : undefined} />
           </div>
-          <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-[1fr_1fr_1fr_auto]">
-            <select aria-label="Prices are in" title="Prices are in" className={`${inputClass} col-span-2 lg:col-span-1`} value={currency} data-testid="shop-currency"
-              onChange={(e) => { const c = e.target.value; confirmThen(`Show every price in the shop in ${currencyName(c)}? The numbers stay the same, they are not converted.`, "Change currency", () => act({ action: "currency", currency: c }, `Prices are now in ${currencyName(c)}.`)); }}>
-              {[...(data.currencies ?? [currency])].sort((a, b) => Number(b === "GHS") - Number(a === "GHS") || currencyName(a).localeCompare(currencyName(b))).map((c) => <option key={c} value={c}>Prices in {currencyName(c)}</option>)}
-            </select>
+          <OrderCards orders={orders} cash={cedis} act={act} searching={!!query.trim()} />
+        </>
+      )}
+
+      {tab === "products" && (item ? (
+        <ItemDetails key={item.id} p={item} all={data.products} currency={currencyLabel(currency)} cash={cedis} act={act} onEdit={() => edit(item)} onPhoto={(f) => void changePhoto(item, f)} onBack={() => { setOpenItem(null); setMessage(null); }} />
+      ) : (
+        <>
+          <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
+            <label className="col-span-2 flex h-11 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 text-sm lg:col-span-1">
+              <Search size={15} className="text-faint" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search items" className="w-full bg-transparent outline-none" data-testid="shop-search" />
+            </label>
             <select aria-label="Category" className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="">Every category</option>
               {data.categories.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -292,29 +308,63 @@ export default function SuperShopPage() {
               <option value="">Every brand</option>
               {brands.map((b) => <option key={b} value={b}>{b} ({data.products.filter((p) => p.brand === b).length})</option>)}
             </select>
-            <button type="button" className={`${quietButton} col-span-2 lg:col-span-1`} data-testid="shop-add-bundle" onClick={() => setDraft({ ...emptyDraft("Bundles"), bundle: [{ productId: "", qty: "1" }] })}><Plus size={14} className="inline" /> Make a bundle</button>
+            <button type="button" className={`${quietButton} inline-flex items-center justify-center gap-1.5`} data-testid="shop-add-bundle" onClick={() => setDraft({ ...emptyDraft("Bundles"), bundle: [{ productId: "", qty: "1" }] })}><Plus size={14} /> Make a bundle</button>
+            <button type="button" onClick={() => setDraft(emptyDraft(data.categories[0] ?? "Other"))} className={`${primaryButton} inline-flex items-center justify-center gap-1.5`} data-testid="shop-add-product"><Plus size={16} /> Add item</button>
           </div>
+          <div className="mb-4 flex flex-wrap gap-2">
+            {([["", "All"], ["live", "Live"], ["soon", "No price"], ["out", "Out of stock"], ["archived", "Archived"]] as const).map(([id, name]) => (
+              <button key={id} type="button" aria-pressed={only === id} onClick={() => setOnly(id)} data-testid={`shop-only-${id || "all"}`} className={pill(only === id)}>
+                {name} ({data.products.filter((p) => isState(p, id)).length})
+              </button>
+            ))}
+          </div>
+          {only === "soon" && data.products.some((p) => p.show && p.starter && p.price > 0) && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-tint px-4 py-3 text-sm" data-testid="shop-starter">
+              <p><strong>{data.products.filter((p) => p.show && p.starter && p.price > 0).length} items have a suggested price.</strong> They are not on sale until you save each one with your price, or accept them all.</p>
+              <button type="button" className={primaryButton} onClick={() => confirmThen("Sell all these items at the suggested prices? People can order them straight away.", "Sell them", () => act({ action: "acceptPrices" }, "The items are on sale."))}>Accept all prices</button>
+            </div>
+          )}
+          <ItemCards key={`${only}|${category}|${brand}|${query}`} items={products} currency={currencyLabel(currency)} cash={cedis} onOpen={(p) => { setOpenItem(p.id); setMessage(null); scrollToTop(); }} act={act} />
         </>
-      )}
-      {tab === "products" && data.payCurrency && data.payCurrency !== currency && <p className="mb-4 rounded-xl border border-line bg-tint px-4 py-3 text-sm font-semibold" data-testid="shop-currency-note">Online payment works only in {currencyName(data.payCurrency)}. With prices in {currencyName(currency)}, buyers pay on delivery.</p>}
-      {tab === "products" && only === "promo" && <ShopOfferCard key={JSON.stringify(data.offer)} offer={data.offer} currency={currencyLabel(currency)} onSaved={async (text) => { setMessage({ ok: true, text }); await reload(); }} />}
-      {tab === "products" && only === "soon" && data.products.some((p) => p.show && p.starter && p.price > 0) && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-tint px-4 py-3 text-sm" data-testid="shop-starter">
-          <p><strong>{data.products.filter((p) => p.show && p.starter && p.price > 0).length} items have a suggested price.</strong> They are not on sale until you save each one with your price, or accept them all.</p>
-          <button type="button" className={primaryButton} onClick={() => confirmThen("Sell all these items at the suggested prices? People can order them straight away.", "Sell them", () => act({ action: "acceptPrices" }, "The items are on sale."))}>Accept all prices</button>
-        </div>
+      ))}
+
+      {tab === "promotions" && (
+        <>
+          <ShopOfferCard key={JSON.stringify(data.offer)} offer={data.offer} currency={currencyLabel(currency)} onSaved={async (text) => { setMessage({ ok: true, text }); await reload(); }} />
+          <h2 className="mb-1 font-bold text-ink">Items on promotion</h2>
+          {promos.length ? <ItemCards items={promos} currency={currencyLabel(currency)} cash={cedis} onOpen={(p) => { setTab("products"); setOpenItem(p.id); setMessage(null); scrollToTop(); }} act={act} />
+            : <p className="rounded-2xl border border-dashed border-line bg-surface px-5 py-12 text-center text-sm text-muted">No item is on promotion. Open an item under Items and press Promotion.</p>}
+        </>
       )}
 
-      {tab === "orders" ? (
+      {tab === "customers" && <Customers query={query} cash={cedis} />}
+
+      {tab === "settings" && (
         <>
-          <p className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="shop-ways"><strong>Buyers pay:</strong> {[data.pay.paystack && data.payCurrency === currency && "online with Mobile Money or card (Paystack)", data.pay.momo && `to your MoMo ${data.pay.momo}`, data.pay.bank && `to your bank account ${data.pay.bank}`, "on delivery"].filter(Boolean).join(", ")}. <Link href="/super-admin/receive-payments" className="font-semibold underline">{data.pay.momo || data.pay.bank ? "Change" : "Add your MoMo number"}</Link></p>
+          <Card title="The shop">
+            <div className="grid gap-5 text-sm lg:grid-cols-2">
+              <div className="flex items-center gap-3">
+                <Toggle on={data.open} label="Shop open" testId="shop-open" onChange={(on) => (on ? void act({ action: "open", on }, "The shop is open. Everybody can see it.") : confirmThen("Close the shop? Nobody can see it or order until you open it again. Your items and orders stay here.", "Close the shop", () => act({ action: "open", on }, "The shop is closed.")))} />
+                <span className="font-semibold">{data.open ? "The shop is open for everybody" : "The shop is closed. Only you see it here"}</span>
+              </div>
+              <label className="flex flex-wrap items-center gap-2 font-semibold">Prices are in
+                <select className={`${inputClass} w-full sm:w-72!`} value={currency} data-testid="shop-currency"
+                  onChange={(e) => { const c = e.target.value; confirmThen(`Show every price in the shop in ${currencyName(c)}? The numbers stay the same, they are not converted.`, "Change currency", () => act({ action: "currency", currency: c }, `Prices are now in ${currencyName(c)}.`)); }}>
+                  {[...(data.currencies ?? [currency])].sort((a, b) => Number(b === "GHS") - Number(a === "GHS") || currencyName(a).localeCompare(currencyName(b))).map((c) => <option key={c} value={c}>{currencyName(c)}</option>)}
+                </select>
+              </label>
+            </div>
+            {data.payCurrency && data.payCurrency !== currency && <p className="mt-4 rounded-xl border border-line bg-tint px-4 py-3 text-sm font-semibold" data-testid="shop-currency-note">Online payment works only in {currencyName(data.payCurrency)}. With prices in {currencyName(currency)}, buyers pay on delivery.</p>}
+          </Card>
+          <Card title="How buyers pay" action={<Link href="/super-admin/receive-payments" className={quietButton}>Change</Link>}>
+            <ul className="grid gap-2 text-sm sm:grid-cols-2" data-testid="shop-ways">
+              {([["Mobile Money, PIN on their phone", prompt && data.payCurrency === "GHS", "First choice at checkout"], ["Card", prompt, "On Paystack's page"], [`Send it to your MoMo${data.pay.momo ? ` ${data.pay.momo}` : ""}`, !!data.pay.momo, "You check it and press Money received"], [`Send it to your bank account${data.pay.bank ? ` ${data.pay.bank}` : ""}`, !!data.pay.bank, "You check it and press Money received"], ["On delivery", true, "You call to confirm"]] as [string, boolean, string][]).map(([name, on, sub]) => (
+                <li key={name} className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2"><span><strong className="block">{name}</strong><span className="text-xs text-muted">{sub}</span></span><Badge tone={on ? "green" : "grey"}>{on ? "On" : "Not set up"}</Badge></li>
+              ))}
+            </ul>
+          </Card>
           <OrderAlertCard alerts={data.alerts} reload={reload} />
-          <OrderCards orders={orders} cash={cedis} act={act} searching={!!query.trim()} />
         </>
-      ) : tab === "customers" ? (
-        <Customers query={query} cash={cedis} />
-      ) : (
-        <ItemCards key={`${only}|${category}|${brand}|${query}`} items={products} currency={currencyLabel(currency)} cash={cedis} onEdit={edit} onPhoto={(p, f) => void changePhoto(p, f)} act={act} />
       )}
 
       {draft && (

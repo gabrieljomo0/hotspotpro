@@ -1,18 +1,19 @@
 "use client";
 
 // The learning dashboard: a learner's own area, separate from the hotspot business dashboards.
-// My courses (with progress), courses to join (free at once, paid through Paystack), and the
+// My courses (with progress), courses to join (free at once, paid with a Mobile Money PIN message or a card), and the
 // lesson player: video, notes and "mark as done".
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle, Clock, ExternalLink,
-  GraduationCap, Languages, Lock, LogOut, MapPin, PlayCircle,
+  GraduationCap, Languages, Lock, LogOut, MapPin, PlayCircle, X,
 } from "lucide-react";
 
 import { TowerLoading } from "@/components/TowerLoader";
 import { LanguageTabs } from "@/components/site/CourseList";
+import { MomoPrompt } from "@/components/pay/MomoPrompt";
 import { VideoPlayer } from "@/components/site/VideoPlayer";
 import { NavArrows } from "@/components/dashboard/shared/NavArrows";
 import { platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
@@ -24,7 +25,7 @@ type Course = {
   lessons: Lesson[]; link: { url: string; label: string } | null;
   language: string; previewUrl?: string; platforms: { name: string; url?: string }[];
 };
-type Me = { learner: { id: string; name: string; email: string; language: string }; courses: Course[]; payOnline: boolean; currency: string };
+type Me = { learner: { id: string; name: string; email: string; phone?: string; language: string }; courses: Course[]; payOnline: boolean; payPrompt?: boolean; currency: string };
 
 const hasPreview = (c: Course) => !!c.previewUrl || c.lessons.some((l) => l.preview && !l.locked);
 
@@ -49,6 +50,7 @@ export default function LearnDashboard() {
   const [me, setMe] = useState<Me | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [paying, setPaying] = useState<Course | null>(null);
   const [openCourse, setOpenCourse] = useState<string | null>(null);
   const [lessonIndex, setLessonIndex] = useState(0);
   const [highlight, setHighlight] = useState<string | null>(null);
@@ -90,13 +92,15 @@ export default function LearnDashboard() {
     })();
   }, [load]);
 
-  async function enroll(course: Course) {
+  /** Free: at once. Paid: Mobile Money on this page first, a card on Paystack's page. */
+  async function enroll(course: Course, card = false) {
+    if (course.price > 0 && me?.payPrompt && !card) { setNotice(null); setPaying(course); return; }
     setBusy(course.id);
     setNotice(null);
     try {
       const r = await fetch("/api/learn/enroll", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ courseId: course.id }) });
       const d = (await r.json().catch(() => ({}))) as { message?: string; url?: string; active?: boolean };
-      if (!r.ok) return setNotice({ ok: false, text: d.message || "Could not enroll. Try again." });
+      if (!r.ok) { setPaying(null); setNotice({ ok: false, text: d.message || "Could not enroll. Try again." }); return; }
       if (d.url) {
         window.location.assign(d.url); // Paystack checkout; it brings the learner back here
         return;
@@ -155,6 +159,25 @@ export default function LearnDashboard() {
         </div>
       </header>
 
+      {paying && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div role="dialog" aria-label={`Pay for ${paying.title}`} className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-surface p-5 sm:p-6" data-testid="course-pay">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div><h2 className="text-lg font-black">{paying.title}</h2><p className="text-sm text-muted">{priceText(paying.price)}, paid once</p></div>
+              <button type="button" onClick={() => setPaying(null)} aria-label="Close" className="rounded-lg p-1 text-muted hover:bg-soft"><X size={18} /></button>
+            </div>
+            <MomoPrompt
+              key={paying.id}
+              url="/api/learn/pay" look={`/api/learn/pay?course=${encodeURIComponent(paying.id)}`} body={(v) => ({ courseId: paying.id, ...v })}
+              amount={priceText(paying.price)} phone={(me.learner.phone ?? "").replace(/^\+233/, "0")}
+              onPaid={() => { const id = paying.id, title = paying.title; setPaying(null); void load().then(() => { setNotice({ ok: true, text: `Payment received. "${title}" is open.` }); setOpenCourse(id); setLessonIndex(0); }); }}
+            >
+              <button type="button" disabled={!!busy} onClick={() => void enroll(paying, true)} className="w-full text-sm font-semibold text-muted underline disabled:opacity-60" data-testid="course-card">{busy ? "Opening…" : "Pay with a card instead"}</button>
+            </MomoPrompt>
+          </div>
+        </div>
+      )}
+
       <div className="mx-auto max-w-[1300px] px-5 py-8 lg:px-8">
         {notice && (
           <p className={`mb-6 rounded-lg px-4 py-3 text-sm ${notice.ok ? "bg-tint text-ink" : "bg-red-50 text-red-700"}`}>{notice.text}</p>
@@ -167,7 +190,7 @@ export default function LearnDashboard() {
             onIndex={setLessonIndex}
             onBack={() => setOpenCourse(null)}
             onToggle={toggleDone}
-            onEnroll={enroll}
+            onEnroll={(c) => void enroll(c)}
             enrolling={busy === current.id}
           />
         ) : (
@@ -256,7 +279,7 @@ export default function LearnDashboard() {
                         <button
                           type="button"
                           disabled={busy === c.id || (c.price > 0 && !me.payOnline)}
-                          onClick={() => enroll(c)}
+                          onClick={() => void enroll(c)}
                           className="mt-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60"
                           data-testid="enroll"
                         >

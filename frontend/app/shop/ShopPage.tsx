@@ -94,7 +94,7 @@ export function ShopPage() {
           <h1 className="mt-3 max-w-3xl text-4xl font-black leading-tight md:text-5xl">Networking gear for your hotspot</h1>
           <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
             Routers, access points, switches, cables and CCTV.{" "}
-            {shop?.products.some((p) => !p.soon) && `Add what you need to your cart, pay ${shop.payOnline || shop.payTo?.includes("momo") ? "with Mobile Money or " : shop.payTo?.length ? "by bank transfer or " : ""}on delivery, and we ship it to you.`}
+            {shop?.products.some((p) => !p.soon) && `Add what you need to your cart, pay ${shop.payPrompt || shop.payOnline || shop.payTo?.includes("momo") ? "with Mobile Money or " : shop.payTo?.length ? "by bank transfer or " : ""}on delivery, and we ship it to you.`}
           </p>
           {shop?.planOpen && (
             <Link href="/hotspot-plan" className="mt-5 inline-block text-sm font-bold underline">

@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { isDenied, requireSuper } from "@/server/superGuard";
 import { addAudit } from "@/server/store";
 import { allCourses } from "@/server/courses";
-import { activate, allEnrolments, allLearners, findLearner, learnerView, removeEnrolment, setLearnerSuspended } from "@/server/learning";
+import { activate, allEnrolments, allLearners, findLearner, learnerView, newLearnerPassword, removeEnrolment, setLearnerSuspended } from "@/server/learning";
 
 // Super admin → Courses → Learners. GET: every learner with their courses.
-// POST { action: "grant", learnerId, courseId } | { action: "remove", learnerId, courseId } | { action: "suspend", learnerId, suspended }
+// POST { action: "grant", learnerId, courseId } | { action: "remove", learnerId, courseId } | { action: "suspend", learnerId, suspended } | { action: "password", learnerId } (a new one, shown once)
 
 export async function GET(request: Request) {
   const guard = requireSuper(request);
@@ -52,6 +52,11 @@ export async function POST(request: Request) {
     setLearnerSuspended(learner.id, body.suspended === true);
     addAudit({ type: "learner", text: `${body.suspended ? "Switched off" : "Switched on"} learner ${learner.name}`, actor: guard.email });
     return NextResponse.json({ ok: true });
+  }
+  if (body.action === "password") {
+    const password = newLearnerPassword(learner.id);
+    addAudit({ type: "learner", text: `Made a new password for learner ${learner.name}`, actor: guard.email });
+    return NextResponse.json({ password }, { headers: { "cache-control": "no-store" } });
   }
   return NextResponse.json({ message: "Unknown action." }, { status: 400 });
 }

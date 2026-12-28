@@ -3,7 +3,7 @@ import { createLearnerToken, learnerCookie, recordFailedAttempt, tooManyAttempts
 import { clientIp } from "@/server/limit";
 import { registerLearner } from "@/server/learning";
 
-// POST { name, email, phone?, password }: open a learning account and sign in to it.
+// POST { name, login (a phone number or an email), password, language? }: open a learning account and sign in to it.
 export async function POST(request: Request) {
   const key = `learn-signup|${clientIp(request)}`;
   if (tooManyAttempts(key)) return NextResponse.json({ message: "Too many sign-ups from here. Try again in a few minutes." }, { status: 429 });
