@@ -11,6 +11,7 @@ import { MenuGroup, MenuIcon, MenuItem, menuItemClass } from "../shared/ActionMe
 import { askConfirm } from "../shared/askConfirm";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import type { Voucher } from "../shared/types";
+import { FreeVoucherItem } from "./freeVoucher";
 import { isUsedUp } from "./usedUp";
 import { voucherParts } from "./voucherLeft";
 
@@ -84,6 +85,8 @@ export function VoucherMenu({ voucher, inBatch = false, anchorRect, onClose, onD
             {voucher.soldByHandMs && !started && !unused && <MenuItem icon={Undo2} testId="menu-unsold" onClick={does(() => void voucherAction([voucher.code], "unsold"))}>Not sold after all</MenuItem>}
           </MenuGroup>
         )}
+
+        <MenuGroup><FreeVoucherItem voucher={voucher} onClose={onClose} /></MenuGroup>
 
         {canChange && pkg && (
           <MenuGroup>

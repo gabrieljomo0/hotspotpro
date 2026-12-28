@@ -15,6 +15,7 @@ import { sym } from "../shared/currency";
 import { InfoTip } from "../shared/InfoTip";
 import { revenueDate } from "../shared/revenueDay";
 import type { Voucher } from "../shared/types";
+import { askFree, canBeFree } from "../vouchers/freeVoucher";
 import { voucherState } from "../vouchers/usedUp";
 import { formatBytes, formatLeft, voucherLeft } from "../vouchers/voucherLeft";
 import { channelOf, saleTimeMs } from "./sales";
@@ -26,7 +27,7 @@ const total = (list: AgentSale[]) => list.reduce((sum, s) => sum + s.amount, 0);
 
 /** `sales`: the paid sales of the chosen dates (and site, router or agent). */
 export function SoldVouchers({ sales, label }: { sales: AgentSale[]; label: string }) {
-  const { agents, packages, voucherBatches, voucherTrash } = useDashboard();
+  const { agents, packages, voucherBatches, voucherTrash, voucherAction, currentAgent } = useDashboard();
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(PAGE);
   const [now] = useState(() => Date.now());
@@ -64,13 +65,18 @@ export function SoldVouchers({ sales, label }: { sales: AgentSale[]; label: stri
     const cell = "min-w-0 px-3 py-3 align-middle max-md:block max-md:p-0";
     const name = (text: string) => <span className="block text-xs text-muted md:hidden">{text}</span>;
     const small = "block text-xs text-muted";
+    const free = currentAgent.isDefault && canBeFree(v) && (
+      <button type="button" data-testid="sold-free" title="It was given for free: take it out of the revenue" onClick={() => void askFree([voucher]).then((ok) => { if (ok) void voucherAction([voucher.code], "free"); })} className="mt-0.5 whitespace-nowrap text-xs font-semibold text-muted underline-offset-2 hover:text-ink hover:underline print:hidden">
+        Given for free?
+      </button>
+    );
     return (
       <tr key={v.code} data-testid="sold-voucher" className="border-t border-line-soft hover:bg-soft/40 max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-3 max-md:px-4 max-md:py-3.5">
         <td className={`${cell} md:pl-5`}>
           <Link href={voucherUsageHref(v.addedTo ?? v.code)} title="See its details: times, data used, devices and sites" className="font-mono text-base font-bold text-ink hover:underline">{v.addedTo ?? v.code}</Link>
           <span className={small}>{[v.packageName, batch].filter(Boolean).join(" · ")}</span>
         </td>
-        <td className={`${cell} max-md:text-right md:hidden`}><b className="text-base text-ink">{money(amount)}</b></td>
+        <td className={`${cell} max-md:text-right md:hidden`}><b className="block text-base text-ink">{money(amount)}</b>{free}</td>
         <td className={cell}>
           {name("Bought")}
           <span className="block whitespace-nowrap text-sm font-semibold text-ink">{dateTimeText(saleTimeMs(v))}</span>
@@ -96,7 +102,7 @@ export function SoldVouchers({ sales, label }: { sales: AgentSale[]; label: stri
           <span className="flex items-center gap-1.5 text-sm font-semibold text-ink"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: state.color }} />{v.addedTo ? "Top-up" : state.label}</span>
           {where && <span className={`${small} md:pl-4`}>{where}</span>}
         </td>
-        <td className={`${cell} text-right font-bold text-ink max-md:hidden md:pr-5`}>{money(amount)}</td>
+        <td className={`${cell} text-right font-bold text-ink max-md:hidden md:pr-5`}><span className="block">{money(amount)}</span>{free}</td>
       </tr>
     );
   }
@@ -107,7 +113,7 @@ export function SoldVouchers({ sales, label }: { sales: AgentSale[]; label: stri
         <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
           {words(kept.length)} bought · {label}
           <InfoTip label="About this list">
-            Every paid voucher of these dates, by the time it was bought or first used. Giveaways and free trials are left out. A used voucher stays here
+            Every paid voucher of these dates, by the time it was bought or first used. Giveaways and free trials are left out. If you gave one for free, press Given for free? and it leaves the revenue; you find it again in Vouchers under Giveaway. A used voucher stays here
             after a clean-up, until you delete it and it leaves the Trash. The money it made always stays in your revenue.
           </InfoTip>
         </h3>

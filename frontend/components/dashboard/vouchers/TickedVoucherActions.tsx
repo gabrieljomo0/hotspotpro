@@ -5,7 +5,7 @@
 // and shows how many that is when it is not all of them.
 
 import { useCallback, useState } from "react";
-import { Ban, CalendarX, ChevronDown, Clock, Copy, Database, Download, Pause, Play, Printer, Repeat, RotateCcw, Send, Tag, Trash2, Undo2, Unlock, UserCheck, type LucideIcon } from "lucide-react";
+import { Ban, CalendarX, ChevronDown, Clock, Copy, Database, Download, Gift, Pause, Play, Printer, Repeat, RotateCcw, Send, Tag, Trash2, Undo2, Unlock, UserCheck, type LucideIcon } from "lucide-react";
 import { useDashboard } from "../context/DashboardContext";
 import { MenuGroup, MenuItem, type Tone } from "../shared/ActionMenu";
 import { askConfirm, makeConfirmCode } from "../shared/askConfirm";
@@ -13,6 +13,7 @@ import { localizeAmountString } from "../shared/currency";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import type { Voucher } from "../shared/types";
 import { Dialog, FIELD, MAIN, PLAIN } from "./UnusedVoucherDialogs";
+import { askFree, canBeFree, canCountAgain } from "./freeVoucher";
 import { isUsedUp } from "./usedUp";
 import { AddDialog } from "./VoucherAllowance";
 import { voucherPrice } from "./voucherFile";
@@ -53,6 +54,8 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
     package: [...(owner ? unused : []), ...running],
     sold: owner ? unused.filter((v) => !v.hold && v.saleType !== "Giveaway" && v.saleType !== "Free Trial") : [],
     unsold: owner ? ticked.filter((v) => v.soldByHandMs && !v.activatedAtMs && v.status === "Used") : [],
+    free: owner ? ticked.filter(canBeFree) : [],
+    paid: owner ? ticked.filter(canCountAgain) : [],
     agent: owner ? unused.filter((v) => !v.hold) : [],
     pause: running.filter((v) => !v.hold),
     resume: running.filter((v) => v.hold === "paused"),
@@ -124,6 +127,8 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
             <MenuGroup>
               {line(Tag, "green", "sold", fits.sold, "Mark as sold", asks(`Mark ${many(fits.sold.length)} as sold? They count in your revenue from now. They can still be used.`, "Mark as sold", () => voucherAction(codes(fits.sold), "sold"), "calm"))}
               {line(Undo2, "plain", "unsold", fits.unsold, "Not sold after all", does(() => { onDone(); void voucherAction(codes(fits.unsold), "unsold"); }))}
+              {line(Gift, "amber", "free", fits.free, "Given for free, not sold", does(() => void askFree(fits.free).then((ok) => { if (ok) { onDone(); void voucherAction(codes(fits.free), "free"); } })))}
+              {line(Undo2, "plain", "paid", fits.paid, "Not free, count again", does(() => { onDone(); void voucherAction(codes(fits.paid), "paid"); }))}
               {line(UserCheck, "plain", "agent", fits.agent, "Give to an agent", opens("agent", fits.agent))}
             </MenuGroup>
             <MenuGroup>

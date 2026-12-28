@@ -303,7 +303,7 @@ export function redactForRead(session: Session, key: string, value: unknown) {
 /** Keep stored passwords when a non-admin saves a list that contains them. */
 type Vouch = Row & { code?: string; activatedAtMs?: number; serverIssuedMs?: number; firstRouterIp?: string };
 
-/** Extra time and data, pause, block and "sold by hand" are set through /api/customers/action and /api/vouchers/action only; the end time moves with them. */
+/** Extra time and data, pause, block, "sold by hand" and "given for free" are set through /api/customers/action and /api/vouchers/action only; the end time moves with them. */
 function keepServerFields(row: Vouch, before: Vouch | undefined): Vouch {
   const out: Vouch = { ...row };
   for (const f of ["extraSeconds", "extraBytes", "hold", "secondsUsed", "lastSeenMs", "moveUntilMs", "moveAllowed", "moves", "lowTold", "autoRenew", "addedTo", "changes"] as const) {
@@ -318,6 +318,13 @@ function keepServerFields(row: Vouch, before: Vouch | undefined): Vouch {
   // A tab that has not heard yet that it was marked as sold (or put back) does not undo that.
   if (before && row.soldByHandMs !== before.soldByHandMs) {
     for (const f of ["soldByHandMs", "status", "usedAtMs", "saleType"] as const) {
+      if (before[f] !== undefined) out[f] = before[f];
+      else delete out[f];
+    }
+  }
+  // The same for one marked as given for free (or counted again): only the server changes that.
+  if (before && (before.freeByHand || row.freeByHand)) {
+    for (const f of ["freeByHand", "saleType"] as const) {
       if (before[f] !== undefined) out[f] = before[f];
       else delete out[f];
     }

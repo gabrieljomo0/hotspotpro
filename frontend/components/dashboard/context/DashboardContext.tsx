@@ -146,7 +146,7 @@ import { defaultPermissionsForRole } from "../agents/permissionSchema";
 /** What fits unused vouchers and ones customers are on alike (renew, pause and resume: customers only). */
 export type BatchDeleteMode = "full" | "keep" | "preserve";
 export type VouchersAction = "extend" | "topup" | "renew" | "package" | "pause" | "resume" | "block" | "unblock";
-export type UnusedVoucherAction = "block" | "unblock" | "sold" | "unsold" | "extend" | "topup" | "agent";
+export type UnusedVoucherAction = "block" | "unblock" | "sold" | "unsold" | "free" | "paid" | "extend" | "topup" | "agent";
 type DashboardContextValue = {
   // sidebar / theme
   mobileSidebarOpen: boolean;
@@ -2612,7 +2612,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       }
       const n = data.changed.length;
       const them = n === 1 ? `Voucher ${data.changed[0]}` : `${n} vouchers`;
-      const done = { block: "blocked", unblock: "unblocked", sold: "marked as sold", unsold: "put back to not sold", extend: "extended", topup: "got more data", agent: "given to the agent" }[action];
+      const done = { block: "blocked", unblock: "unblocked", sold: "marked as sold", unsold: "put back to not sold", free: "marked as free and out of the revenue", paid: "counted as sold again", extend: "extended", topup: "got more data", agent: "given to the agent" }[action];
       showToast(`${them} ${done}.${data.skipped ? ` Not changed: ${data.skipped}.` : ""}`);
       // The routers keep a copy of the vouchers: these change what is on it.
       if (action === "block" || action === "unblock" || action === "extend" || action === "topup") {

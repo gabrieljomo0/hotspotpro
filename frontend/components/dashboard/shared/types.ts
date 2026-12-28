@@ -211,6 +211,8 @@ export type Voucher = {
   autoRenew?: { ref: string };
   /** Marked as sold by hand, before anyone signed in with it (set by the server). */
   soldByHandMs?: number;
+  /** Given for free by the owner, so it is no sale: when, and the kind of sale it was before (set by the server). */
+  freeByHand?: { at: number; was: string };
   /** On a past sale whose voucher was deleted: what was kept of its batch. */
   soldBatch?: { id: string; reference: string; routerIps: string[]; assignedAgentIds: string[]; walletCharged: number };
   /** The same: its details on the day it left the list, that day, and when the owner deleted it for good. */

@@ -468,6 +468,7 @@ export const DOCUMENTATION: DocCategory[] = [
           "The Revenue menu has Revenue Overview, Router & Agent Revenue, Payment, Transactions, Reports and Referrals. Each router also has Data Usage and Reports tabs.",
         points: [
           "A sale is a voucher somebody has used. Giveaway and free trial vouchers are never counted as sales.",
+          "Gave a voucher to someone for free? Open its three dots and press Given for free, not sold. It leaves your revenue and the seller's sales, and its internet keeps working. Not free, count it again undoes it. One paid online stays counted.",
           "Packages, in Revenue Overview (and in Reports), shows how well each package does: its share of the sales, growth, how many of the vouchers made have sold, and how much of their data customers really use.",
           "Vouchers bought, in Revenue Overview, lists every voucher bought in the days you pick, with the money of each day.",
         ],

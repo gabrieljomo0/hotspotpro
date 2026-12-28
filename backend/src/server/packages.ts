@@ -92,6 +92,8 @@ export type Vch = {
   hold?: "paused" | "blocked";
   /** The owner marked it as sold by hand, before anyone signed in with it. */
   soldByHandMs?: number;
+  /** The owner gave it for free, so it is no sale: when, and the kind of sale it was before. */
+  freeByHand?: { at: number; was: string };
   /** What it was sold for, written by the server when it is used (see saleRecords.ts). */
   soldPrice?: number;
 };

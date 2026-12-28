@@ -7,17 +7,18 @@ import { setState } from "@/server/store";
 import { whoDid, withChange } from "@/server/voucherHistory";
 
 // What the owner does with vouchers nobody has signed in with yet: one, a few, or all of a batch, in one save.
-//   POST { codes: [...], action: "block" | "unblock" | "sold" | "unsold" }
+//   POST { codes: [...], action: "block" | "unblock" | "sold" | "unsold" | "free" | "paid" }
 //        { codes, action: "extend", minutes } | { codes, action: "topup", gb } | { codes, action: "agent", agentId }
-// Vouchers a customer is on are left alone (they have /api/customers/action); the answer says how many changed.
+// "free": it was given away, so it leaves the revenue ("paid" counts it again); also for one a customer is on.
+// For the rest, vouchers a customer is on are left alone (they have /api/customers/action); the answer says how many changed.
 const no = (message: string, status: number) => NextResponse.json({ message }, { status });
-const ACTIONS = ["block", "unblock", "sold", "unsold", "extend", "topup", "agent"] as const;
+const ACTIONS = ["block", "unblock", "sold", "unsold", "free", "paid", "extend", "topup", "agent"] as const;
 type Action = (typeof ACTIONS)[number];
 type Agent = { id: string; name?: string; status?: string; isDefault?: boolean; routerIp?: string | null; routerIps?: string[] };
 type Batch = { id: string; routerIps?: string[]; assignedAgentIds?: string[]; walletCharged?: number };
 
 const DONE: Record<Action, string> = {
-  block: "Blocked", unblock: "Unblocked", sold: "Marked as sold", unsold: "Put back to not sold", extend: "Extended", topup: "Added data to", agent: "Gave to an agent",
+  block: "Blocked", unblock: "Unblocked", sold: "Marked as sold", unsold: "Put back to not sold", free: "Given for free, out of the revenue", paid: "Counted as a sale again", extend: "Extended", topup: "Added data to", agent: "Gave to an agent",
 };
 
 export async function POST(request: Request) {
@@ -52,6 +53,15 @@ export async function POST(request: Request) {
         ? { ...v, status: "Available", usedAtMs: undefined, soldByHandMs: undefined, soldPrice: undefined, ...(v.saleType === "Counter Sale" ? { saleType: "Unassigned" } : {}) }
         : "not marked as sold by hand, or already used";
     }
+    if (action === "free") {
+      if (v.saleType === "Giveaway" || v.saleType === "Free Trial") return "already free";
+      if (v.saleType === "Online" || v.addedTo) return "paid online";
+      if (v.status === "Expired" && !v.activatedAtMs && !v.usedAtMs) return "expired without being used";
+      // Marked as sold by hand and not used yet: that was no sale, so it is an unused voucher again.
+      const waiting = v.soldByHandMs && !v.activatedAtMs && v.status === "Used";
+      return { ...v, saleType: "Giveaway", freeByHand: { at: now, was: waiting && v.saleType === "Counter Sale" ? "Unassigned" : v.saleType }, ...(waiting ? { status: "Available" as const, usedAtMs: undefined, soldByHandMs: undefined, soldPrice: undefined } : {}) };
+    }
+    if (action === "paid") return v.freeByHand ? { ...v, saleType: v.freeByHand.was, freeByHand: undefined } : "not marked as free by hand";
     if (v.activatedAtMs || v.status !== "Available") return "already used, sold or expired";
     if (action === "block") return v.hold ? "already blocked" : { ...v, hold: "blocked" };
     if (action === "unblock") return v.hold ? { ...v, hold: undefined } : "not blocked";
@@ -86,7 +96,7 @@ export async function POST(request: Request) {
   const skipped = [...why].map(([reason, n]) => `${n} ${reason}`).join(", ");
   if (!changed.length) return no(skipped ? `Nothing was changed: ${skipped}.` : "Those vouchers are no longer in the list.", 409);
   setState("vouchers", next, "server");
-  const what = changed.length === 1 ? `voucher ${changed[0]}` : `${changed.length} unused vouchers`;
+  const what = changed.length === 1 ? `voucher ${changed[0]}` : `${changed.length} ${action === "free" || action === "paid" ? "" : "unused "}vouchers`;
   logActivity(`${DONE[action]}: ${what}${agent ? ` (${agent.name ?? agent.id})` : action === "extend" ? ` (${lengthText(minutes)})` : action === "topup" ? ` (${gb} GB)` : ""}.`, "Voucher", null, now);
   return NextResponse.json({ ok: true, changed, skipped });
 }

@@ -5,6 +5,7 @@ import { Ban, BarChart3, Clock, Copy, Database, Info, KeyRound, Layers, Pause, R
 import { MenuGroup, MenuItem, type Tone } from "../shared/ActionMenu";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import { useDashboard } from "../context/DashboardContext";
+import { FreeVoucherItem } from "../vouchers/freeVoucher";
 import { voucherParts } from "../vouchers/voucherLeft";
 import { useUserRoutes, type UserAction } from "./userRoutes";
 
@@ -59,14 +60,15 @@ export function ActiveUserActionsMenu({
     { action: "block", label: "Block / unblock", icon: Ban, tone: "red", group: 3 },
     { action: "delete", label: "Delete user", icon: Trash2, tone: "red", group: 3 },
   ];
-  const parts = useVoucherParts(useDashboard().findUser(userId)?.voucherUsername);
+  const { findUser, findVoucher } = useDashboard();
+  const parts = useVoucherParts(findUser(userId)?.voucherUsername);
   const items = allItems.filter((item) => can(item.action) && (item.action !== "extend-access" || parts.time) && (item.action !== "topup-data" || parts.data));
 
   return (
     <DropdownMenuPortal anchorRect={anchorRect} onClose={onClose} width={236} minSpace={400}>
       {[0, 1, 2, 3].map((group) => {
         const own = items.filter((item) => item.group === group);
-        if (!own.length && !(group === 0 && usageCode) && !(group === 1 && onRenew)) return null;
+        if (!own.length && !(group === 0 && usageCode) && !(group === 1 && (onRenew || usageCode))) return null;
         return (
           <MenuGroup key={group}>
             {group === 0 && usageCode && <MenuItem icon={BarChart3} href={voucherUsageHref(usageCode)} onClick={onClose}>Details, data &amp; sites</MenuItem>}
@@ -77,6 +79,7 @@ export function ActiveUserActionsMenu({
               return <MenuItem key={item.action} icon={item.icon} tone={item.tone} href={href(item.action)} onClick={onClose}>{item.label}</MenuItem>;
             })}
             {group === 0 && usageCode && batchId && <MenuItem icon={Layers} href={voucherBatchHref(batchId, usageCode)} onClick={onClose}>Open its batch</MenuItem>}
+            {group === 1 && usageCode && <FreeVoucherItem voucher={findVoucher(usageCode)} onClose={onClose} />}
           </MenuGroup>
         );
       })}

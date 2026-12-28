@@ -139,7 +139,25 @@ try {
     check("unused: not for strangers, unknown agents or another business", (await bulk(all, "block", {}, "")).status === 401 && (await bulk(["UN2"], "agent", { agentId: "nobody" })).status === 400);
     const other = (await call("POST", "/api/auth/register", { name: "Esi", businessName: "Esi Net", email: "esi-unused@x.test", password: "esi-password-1" })).cookie;
     check("unused: another business cannot reach them", (await bulk(["UN2"], "block", {}, other)).status === 409 && !(await find("UN2")).hold);
-    await patch("vouchers", { by: "code", remove: all });
+    // Given to someone for free: out of the revenue, and back when that was a mistake.
+    u = await bulk(["UNUSED", "UN2"], "free");
+    const gift = await find("UNUSED");
+    check("free: one a customer is on and an unused one are no sales any more", u.body.changed?.length === 2 && gift.saleType === "Giveaway" && gift.status === "Used" && gift.activatedAtMs === now && (await find("UN2")).status === "Available", [u, gift]);
+    const was = gift.freeByHand?.was;
+    await patch("vouchers", { by: "code", set: { UNUSED: { saleType: was } }, unset: { UNUSED: ["freeByHand"] } });
+    check("free: an older screen does not make it a sale again", (await find("UNUSED")).saleType === "Giveaway" && !!(await find("UNUSED")).freeByHand);
+    check("free: it still signs in", (await login("UN2")).status === 200 && (await find("UN2")).saleType === "Giveaway" && (await find("UN2")).soldPrice === undefined, await find("UN2"));
+    check("free: not twice, and only the owner", (await bulk(["UNUSED"], "free")).status === 409 && (await bulk(["UN3"], "free", {}, "")).status === 401 && (await bulk(["UN3"], "paid")).status === 409);
+    await bulk(["UNUSED", "UN2"], "paid");
+    const again = await find("UNUSED");
+    check("free: counted again, at the price it was sold at", again.saleType === was && !again.freeByHand && again.soldPrice === gift.soldPrice && (await find("UN2")).saleType !== "Giveaway" && !(await find("UN2")).freeByHand, [again, await find("UN2")]);
+    await bulk(["UN3"], "sold"); await bulk(["UN3"], "free");
+    const waits = await find("UN3");
+    check("free: one only marked as sold is unused again, and free", waits.status === "Available" && waits.saleType === "Giveaway" && !waits.soldByHandMs && waits.soldPrice === undefined && waits.freeByHand.was === "Unassigned", waits);
+    await patch("vouchers", { by: "code", add: [{ row: v("PAIDON", { ...used, saleType: "Online" }), front: true }] });
+    u = await bulk(["PAIDON"], "free");
+    check("free: not one that was paid online", u.status === 409 && /paid online/.test(u.body.message), u);
+    await patch("vouchers", { by: "code", remove: [...all, "PAIDON"] });
   }
 
   // ---- loyalty and clean-up settings ----
