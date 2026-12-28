@@ -6,7 +6,8 @@ import { routeTable, type RouteEntry } from "./routeTable";
 import { sessionFromRequest } from "../server/auth";
 import { tenantForRequest } from "../server/tenancy";
 import { clientBlock, installerBlock, isHandedOverClient } from "../server/installerAccess";
-import { getTenant, withTenant } from "../server/store";
+import { actorOf, noteAction } from "../server/activity";
+import { getTenant, withActor, withTenant } from "../server/store";
 import { staffBlock, staffOf, staffQueryRouterBlock } from "../server/staff";
 
 /** Routes that work on one business's data, so a business must be identified first. */
@@ -112,6 +113,7 @@ export async function handleHttp(req: IncomingMessage, res: ServerResponse): Pro
     const tenant = tenantId ? getTenant(tenantId) : null;
     const session = sessionFromRequest(request);
     const isSuper = !!session?.sup;
+    const actor = actorOf(session, url.pathname);
     // An installer inside a client's business: some parts are never theirs, and view-only access changes nothing.
     const installerRefusal =
       session?.via === "installer"
@@ -144,11 +146,12 @@ export async function handleHttp(req: IncomingMessage, res: ServerResponse): Pro
           const why = staffBlock(staff, method, url.pathname, body ? safeJson(body) : undefined) ?? staffQueryRouterBlock(staff, url);
           if (why) return Response.json({ message: why, staff: true }, { status: 403 });
         }
-        return handler(request, { params: Promise.resolve(found.params) });
+        return withActor(actor, () => handler(request, { params: Promise.resolve(found.params) }));
       });
     } else {
-      response = await handler(request, { params: Promise.resolve(found.params) });
+      response = await withActor(actor, () => handler(request, { params: Promise.resolve(found.params) }));
     }
+    if (actor && response.ok) noteAction(actor, method, url.pathname, body ? safeJson(body) : undefined, tenantId);
   } catch (error) {
     console.error(`[hotspotpro] ${method} ${url.pathname} failed:`, error);
     json(res, 500, { message: "Something went wrong on the server." });

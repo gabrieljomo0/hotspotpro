@@ -44,22 +44,27 @@ export async function api<T = Record<string, unknown>>(url: string, init?: Reque
 export function useApi<T>(url: string, everyMs = 15000) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const wanted = useRef(url);
   const load = useCallback(async () => {
     try {
-      setData(await api<T>(url));
+      const next = await api<T>(url);
+      // A slow answer to an earlier choice does not replace the one asked for now.
+      if (wanted.current !== url) return;
+      setData(next);
       setError(null);
     } catch (e) {
-      setError((e as Error).message);
+      if (wanted.current === url) setError((e as Error).message);
     }
   }, [url]);
   useEffect(() => {
+    wanted.current = url;
     void load();
     if (!everyMs) return;
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void load();
     }, everyMs);
     return () => clearInterval(timer);
-  }, [load, everyMs]);
+  }, [load, url, everyMs]);
   return { data, error, reload: load };
 }
 

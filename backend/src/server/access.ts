@@ -376,11 +376,19 @@ function keepWallets(incoming: unknown, stored: unknown): unknown {
 /** New activity entries get who did them, so a system user with some routers sees only theirs and their agents'. */
 function stampActivity(session: Session, incoming: unknown, stored: unknown): unknown {
   if (!Array.isArray(incoming)) return incoming;
-  const old = new Set((Array.isArray(stored) ? (stored as Row[]) : []).map((r) => String(r?.id ?? "")));
-  const by = session.st ? `staff:${session.sub}` : session.role === "agent" ? `agent:${session.sub}` : "owner";
-  const stamped = (incoming as Row[]).map((r) => (r && !r.by && !old.has(String(r.id ?? "")) ? { ...r, by } : r));
+  const old = new Map((Array.isArray(stored) ? (stored as Row[]) : []).map((r) => [String(r?.id ?? ""), r]));
+  const by = session.sup ? "super" : session.via === "installer" ? "installer" : session.st ? `staff:${session.sub}` : session.role === "agent" ? `agent:${session.sub}` : "owner";
+  const stamped = (incoming as Row[]).map((r) => {
+    if (!r || r.by) return r;
+    // A screen that sends its whole list does not know who the older ones were by: that stays as saved.
+    const saved = old.get(String(r.id ?? ""));
+    return !saved ? { ...r, by } : saved.by ? { ...r, by: saved.by } : r;
+  });
   // Entries the server wrote (voucher logins) that this copy has not seen yet are kept, unless the log is being cleared.
-  if (stamped.length === 0) return stamped;
+  if (stamped.length === 0) {
+    if (old.size > 0) addAudit({ type: "log-cleared", text: `Cleared the activity log (${old.size} ${old.size === 1 ? "entry" : "entries"})`, actor: session.email });
+    return stamped;
+  }
   const have = new Set(stamped.map((r) => String(r?.id ?? "")));
   const missed = (Array.isArray(stored) ? (stored as Row[]) : []).filter((r) => r?.by === "system" && !have.has(String(r.id ?? "")));
   if (missed.length === 0) return stamped;

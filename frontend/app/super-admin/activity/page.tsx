@@ -2,18 +2,17 @@
 
 import { useState } from "react";
 
-import { newPeriod, parseWhen, selBounds, within, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
+import { newPeriod, parseWhen, selBounds, selLabel, within, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 
 import { DateBar } from "../DateBar";
+import { ActivityLog } from "./ActivityLog";
 import { Badge, Card, Loading, Table, Td, useApi, when, PageInfo } from "../ui";
 
-type Entry = { id: string; at: string; type: string; text: string; actor?: string | null; ip?: string | null; tenantId?: string | null };
 type Evt = { id: string; source: string; receivedAt: string; verified: boolean; business: string | null; body: unknown };
 type Sms = { id: string; business: string; to: string; text: string; gateway: string; status: string; detail: string; createdAt: string };
 
 export default function ActivityPage() {
   const [tab, setTab] = useState<"log" | "webhooks" | "sms">("log");
-  const log = useApi<{ entries: Entry[] }>("/api/super/activity?limit=1000");
   const events = useApi<{ events: Evt[] }>("/api/super/events?limit=1000");
   const sms = useApi<{ sms: Sms[] }>("/api/super/sms?limit=1000");
   // One period for all three lists (this week to start).
@@ -21,28 +20,19 @@ export default function ActivityPage() {
   const [nowMs] = useState(() => Date.now());
   const range = selBounds(period, nowMs, 0);
   const inP = (s: string) => within(parseWhen(s), range.start, range.end, period.id === "all");
-  const entries = (log.data?.entries ?? []).filter((e) => inP(e.at));
   const evts = (events.data?.events ?? []).filter((e) => inP(e.receivedAt));
   const texts = (sms.data?.sms ?? []).filter((m) => inP(m.createdAt));
   const tabs = [["log", "Activity log"], ["webhooks", "Webhook callbacks"], ["sms", "SMS sent"]] as const;
   return (
     <>
-      <PageInfo>What the platform and its businesses have been doing: sign-ups and sign-ins, super admin actions, payment callbacks and SMS. The latest 1,000 of each kind are kept here.</PageInfo>
+      <PageInfo>Everything done on the platform: by the businesses and their system users, by agents, by you as super admin (also while viewing a business), and by customers or the system itself. A business that clears its own activity log also takes those lines out of here, and the clearing itself is noted. Webhook callbacks and SMS show the latest 1,000.</PageInfo>
       <DateBar value={period} onChange={setPeriod} nowMs={nowMs} testId="super-activity-period">
         {tabs.map(([key, label]) => (
-          <button key={key} type="button" onClick={() => setTab(key)} className={`rounded-lg px-4 py-2 text-sm font-bold ${tab === key ? "bg-primary text-on-primary" : "border border-line-strong bg-surface text-ink-2 hover:bg-soft"}`}>{label}{key === "log" ? log.data && ` (${entries.length})` : key === "webhooks" ? events.data && ` (${evts.length})` : sms.data && ` (${texts.length})`}</button>
+          <button key={key} type="button" onClick={() => setTab(key)} className={`rounded-lg px-4 py-2 text-sm font-bold ${tab === key ? "bg-primary text-on-primary" : "border border-line-strong bg-surface text-ink-2 hover:bg-soft"}`}>{label}{key === "log" ? null : key === "webhooks" ? events.data && ` (${evts.length})` : sms.data && ` (${texts.length})`}</button>
         ))}
       </DateBar>
 
-      {tab === "log" && (log.data ? (
-        <Card>
-          <Table head={["When", "Type", "What happened", "By", "From"]} empty={entries.length ? undefined : "Nothing in this period."}>
-            {entries.map((e) => (
-              <tr key={e.id}><Td className="whitespace-nowrap">{when(e.at)}</Td><Td><Badge tone={e.type.includes("suspend") || e.type === "deleted" || e.type.includes("blocked") ? "red" : e.type === "signup" ? "green" : "blue"}>{e.type}</Badge></Td><Td>{e.text}</Td><Td>{e.actor ?? "—"}</Td><Td className="font-mono text-xs">{e.ip ?? "—"}</Td></tr>
-            ))}
-          </Table>
-        </Card>
-      ) : <Loading error={log.error} />)}
+      {tab === "log" && <ActivityLog from={range.start} to={period.id === "all" ? null : range.end} label={selLabel(period, nowMs)} />}
 
       {tab === "webhooks" && (events.data ? (
         <Card>

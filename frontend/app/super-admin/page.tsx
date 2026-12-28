@@ -8,9 +8,10 @@ import { LifeBuoy } from "lucide-react";
 
 import { newPeriod, periodBars, selBounds, selLabel, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { DateBar } from "./DateBar";
+import { GroupBadge, type Entry } from "./activity/ActivityLog";
 import { dayMs, firstDay, sumDays, type SalesDays } from "./period";
 
-import { Badge, Card, ContactLinks, Loading, Stat, SubscriptionBadge, Table, Td, ago, bytes, money, useApi, PageInfo } from "./ui";
+import { Card, ContactLinks, Loading, Stat, SubscriptionBadge, Table, Td, ago, bytes, money, useApi, PageInfo } from "./ui";
 import type { TenantRow } from "./businesses/page";
 import type { Earnings } from "./earnings/page";
 import type { Requests } from "./requests/page";
@@ -29,7 +30,6 @@ type Overview = {
   dataDays?: Record<string, number>;
 };
 
-type Entry = Overview["recentActivity"][number];
 
 const total = (m: Record<string, number>) => Object.values(m).reduce((a, b) => a + b, 0);
 const addMoney = (into: Record<string, number>, from: Record<string, number>) => {
@@ -50,7 +50,9 @@ export default function SuperAdminOverview() {
   const tenants = useApi<{ tenants: TenantRow[] }>("/api/super/tenants").data?.tenants ?? [];
   const earnings = useApi<Earnings>("/api/super/earnings", 60000).data;
   const requests = useApi<Requests>("/api/super/requests", 60000).data;
-  const activity = useApi<{ entries: Entry[] }>("/api/super/activity?limit=1000", 30000).data;
+  const span = selBounds(period, nowMs, 0);
+  // "All time" ends now: left out, so the address (and the list) does not change every minute.
+  const activity = useApi<{ entries: Entry[] }>(`/api/super/activity?view=all&limit=12&from=${span.start}${period.id === "all" ? "" : `&to=${span.end}`}`, 30000).data;
   if (!data) return <Loading error={error} />;
   const t = data.totals;
   const byBusiness = data.salesByBusiness ?? [];
@@ -81,7 +83,7 @@ export default function SuperAdminOverview() {
   const signupBars = periodBars(period, nowMs, oldest).map((b) => ({ label: b.label, count: joined.filter((ms) => ms >= b.start && ms < b.end).length }));
   const ending = (earnings?.endings ?? []).filter((s) => inRange(s.untilMs));
   const asked = (requests?.items ?? []).filter((r) => inRange(Date.parse(r.at))).length;
-  const entries = (activity?.entries ?? []).filter((e) => inRange(Date.parse(e.at)));
+  const entries = activity?.entries ?? [];
 
   const waiting = (requests?.items ?? []).filter((r) => r.waiting).length;
   const live = tenants.filter((b) => b.status === "active");
@@ -143,10 +145,10 @@ export default function SuperAdminOverview() {
 
       <Card title="Activity" subtitle={label} action={<Link href="/super-admin/activity" className="text-sm font-semibold text-ink">Full log</Link>}>
         <Table head={["When", "What happened"]} empty={entries.length || !activity ? undefined : "Nothing happened in this period."}>
-          {entries.slice(0, 12).map((e) => (
+          {entries.map((e) => (
             <tr key={e.id}>
               <Td className="whitespace-nowrap">{ago(e.at)}</Td>
-              <Td><Badge tone={e.type.includes("suspend") || e.type === "deleted" ? "red" : e.type === "signup" ? "green" : "blue"}>{e.type}</Badge> <span className="ml-2">{e.text}</span></Td>
+              <Td><GroupBadge group={e.group} /> <span className="ml-2">{e.text}</span>{e.business && <span className="text-muted"> · {e.business}</span>}</Td>
             </tr>
           ))}
         </Table>

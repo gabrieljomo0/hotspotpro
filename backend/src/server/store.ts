@@ -133,7 +133,11 @@ export type AuditEntry = {
   tenantId?: string | null;
   actor?: string | null;
   ip?: string | null;
+  /** Who did it: a business, an agent or the super admin (older entries: worked out from the actor). */
+  who?: Actor["who"];
 };
+/** The signed-in person behind the request being answered. noted: something was already written down for it. */
+export type Actor = { who: "super" | "business" | "agent"; by: string; noted: boolean };
 export type WebhookEvent = {
   id: string;
   source: "hubtel" | "whatsapp" | "other";
@@ -824,8 +828,9 @@ const MAX_EVENTS = 1000;
 const MAX_EVENT_BODY = 10_000;
 
 type Holder = { db: Root; timer: ReturnType<typeof setTimeout> | null; hooked: boolean };
-const g = globalThis as unknown as { __hotspotproDb?: Holder; __hotspotproTenant?: AsyncLocalStorage<string> };
+const g = globalThis as unknown as { __hotspotproDb?: Holder; __hotspotproTenant?: AsyncLocalStorage<string>; __hotspotproActor?: AsyncLocalStorage<Actor> };
 const tenantStore = (g.__hotspotproTenant ??= new AsyncLocalStorage<string>());
+const actorStore = (g.__hotspotproActor ??= new AsyncLocalStorage<Actor>());
 
 function emptyTenantDb(): TenantDb {
   return { payments: {}, smsLog: [], radiusSessions: {}, usage: {}, nas: {}, nasLinks: {}, beats: {}, outages: {}, provisioning: {}, seq: 0, state: {} };
@@ -901,6 +906,10 @@ function holder(): Holder {
 /** Run something as one business. Everything inside (including awaits) sees only that business's data. */
 export function withTenant<T>(tenantId: string, fn: () => T): T {
   return tenantStore.run(tenantId, fn);
+}
+/** Run something as the work of one person: what it logs is marked as theirs. */
+export function withActor<T>(actor: Actor | null, fn: () => T): T {
+  return actor ? actorStore.run(actor, fn) : fn();
 }
 export function currentTenantId(): string | null {
   return tenantStore.getStore() ?? null;
@@ -1021,7 +1030,12 @@ export function setPlatformSettings(patch: Partial<Root["platform"]>) {
 }
 export function addAudit(entry: Omit<AuditEntry, "id" | "at">) {
   const { db } = holder();
-  db.audit.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), ...entry });
+  const actor = actorStore.getStore();
+  if (actor) actor.noted = true;
+  // Only what this person did themselves (not what the system or a payment company did meanwhile).
+  const theirs = !!actor && !!entry.actor && entry.actor === actor.by;
+  const tenantId = entry.tenantId ?? tenantStore.getStore() ?? null;
+  db.audit.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), ...(theirs ? { who: actor.who } : {}), ...entry, tenantId });
   if (db.audit.length > 5000) db.audit.length = 5000;
   scheduleSave();
 }
