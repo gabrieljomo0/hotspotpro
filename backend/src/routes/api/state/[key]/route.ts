@@ -6,6 +6,7 @@ import { keepUnpaidRouters } from "@/server/accessGate";
 import { keepPaidExtras } from "@/server/pricing";
 import { noteRouters } from "@/server/routerSubs";
 import { currentTenantId, getState, setState, withTenant } from "@/server/store";
+import { tellNewPackages } from "@/server/ownerTexts";
 import { applyPatch } from "@/server/statePatch";
 import { noteAgentSave } from "@/server/agentActivity";
 import { agentMadeVouchers } from "@/server/bellAlerts";
@@ -50,6 +51,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ key:
   const merged = mergeForWrite(session, key, value, before);
   const doc = setState(key, key === "routers" ? keepPaidExtras(currentTenantId(), before, keepUnpaidRouters(before, merged)) : merged, `${session.role}:${session.sub}`);
   if (key === "routers") noteRouters(currentTenantId());
+  if (key === "packages") tellNewPackages(before, doc.value);
   // A new agent or installer gets their WhatsApp group link by text (never stops the save).
   try {
     inviteNewStaff(currentTenantId() ?? "", key, before, doc.value);

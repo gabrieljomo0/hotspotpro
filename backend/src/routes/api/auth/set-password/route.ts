@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { tellPasswordChanged } from "@/server/ownerTexts";
 import { clientIp } from "@/server/limit";
 import { createSessionToken, hashPassword, recordFailedAttempt, sessionCookie, tooManyAttempts } from "@/server/auth";
 import { addAudit, findAccountByEmail, getTenant, listAccounts, saveAccount } from "@/server/store";
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
   saveAccount({ ...rest, email, ...(password ? { passwordHash: hashPassword(password), signedOutAt } : {}), lastLoginAt: new Date().toISOString() });
   const changed = [email !== account.email ? `email to ${email}` : "", password ? "password" : ""].filter(Boolean).join(" and ");
   addAudit({ type: "owner-password-set", text: `${account.phone || email} ${changed ? `changed their ${changed}` : "used their link"} and signed in`, tenantId: account.tenantId, actor: account.phone || email });
+  if (password && !account.passwordPending) tellPasswordChanged(account.tenantId);
   const isSuper = account.role === "superadmin";
   const response = NextResponse.json({ success: true, role: "admin", super: isSuper, redirect: isSuper ? "/super-admin" : "/dashboards" });
   response.cookies.set(sessionCookie(createSessionToken({ sub: account.id, role: "admin", email: email || account.phone || "", tid: account.tenantId, sup: isSuper || undefined })));

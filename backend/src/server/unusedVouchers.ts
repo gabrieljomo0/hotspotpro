@@ -4,10 +4,9 @@
 
 import { ringOwner } from "./bellAlerts";
 import { list, logActivity, type Vch } from "./packages";
-import { platformSms } from "./installers";
-import { ownSmsReady, sendSms, toInternational } from "./sms";
+import { said, tellOwner } from "./ownerTexts";
 import { region } from "./region";
-import { currentTenantId, getState, getTenant, listAccounts, setState } from "./store";
+import { currentTenantId, getState, getTenant, setState } from "./store";
 
 const DAY_MS = 86_400_000;
 export const UNUSED_MS = 90 * DAY_MS;
@@ -75,13 +74,7 @@ export function checkUnusedVouchers(now = Date.now(), force = false) {
   setState(KEY, { ...n, count: old.length, noticedAtMs: now, deleteAtMs }, "server");
   ringOwner("unusedVouchers", `${words(old.length)} not used for 3 months will be deleted on ${day(deleteAtMs)}. Press Keep on the dashboard if you still need ${old.length === 1 ? "it" : "them"}.`, now);
   const business = getTenant(tenant);
-  const owner = listAccounts().find((a) => a.id === business?.ownerAccountId);
-  const phone = owner?.phone || owner?.whatsapp || "";
-  if (phone) {
-    const text = `HotspotPro: ${business?.name ?? "Your business"} has ${words(old.length)} not used for 3 months. ${old.length === 1 ? "It" : "They"} will be deleted on ${day(deleteAtMs)}. To keep ${old.length === 1 ? "it" : "them"}, open your dashboard and press Keep.`;
-    void (async () => { if (!ownSmsReady() || !(await sendSms(phone, text)).ok) await platformSms(`+${toInternational(phone)}`, text); })()
-      .catch((error) => console.warn("[unused vouchers] not texted:", error instanceof Error ? error.message : error));
-  }
+  tellOwner("unused", `HotspotPro: ${said(business?.name) || "Your business"} has ${words(old.length)} not used for 3 months. ${old.length === 1 ? "It" : "They"} will be deleted on ${day(deleteAtMs)}. To keep ${old.length === 1 ? "it" : "them"}, open your dashboard and press Keep.`);
 }
 
 /** The owner's answer. Returns how many vouchers it was about. */

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { said, tellOwner } from "@/server/ownerTexts";
 import { clientIp, limited } from "@/server/limit";
 import { randomBytes } from "node:crypto";
 import { sendSms } from "@/server/sms";
@@ -223,5 +224,6 @@ export async function POST(request: Request) {
     actor: email,
   });
 
+  tellOwner("agentApplied", `HotspotPro: ${said(name)} wants to be your agent. Open Agents on your dashboard to approve or refuse.`);
   return NextResponse.json({ ok: true, agentId: id, status: "Pending" });
 }

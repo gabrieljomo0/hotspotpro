@@ -2,14 +2,16 @@
 //
 // Every minute, for each business: a router whose check-in has been silent for OFFLINE_AFTER_MS is
 // reported once by SMS (Settings → SMS) and email, to the router's own notification contacts or, if it
-// has none, the business's "MikroTik status" contacts, plus (if chosen) the agents who work on that router;
+// has none, the business's "MikroTik status" contacts or else the owner's own phone, plus (if chosen) the agents who work on that router;
 // when it checks in again, a "back online" follows.
 // The first look at a router only records its state, so an old outage never sends a late alert.
 
 import { syncRouterPresenceFromBeats } from "./control";
 import { sendMail } from "./mail";
 import { sendSms } from "./sms";
-import { addAudit, beatOf, forEachTenant, getState, listTenants, pruneOrphanRouterRecords, setState, withTenant } from "./store";
+import { checkSubscriptionTexts, ownerPhone, said, tellOwner, textOwner } from "./ownerTexts";
+import { platformTenant } from "./sms";
+import { addAudit, beatOf, currentTenantId, forEachTenant, getState, listTenants, pruneOrphanRouterRecords, setState, withTenant } from "./store";
 import { logActivity } from "./packages";
 import { runAgentSummaries } from "./agentSummary";
 import { checkPendingPayouts } from "./payouts";
@@ -50,20 +52,23 @@ function contactsFor(row: Row): { phones: string[]; emails: string[] } | null {
   if (account.mikrotikStatusEnabled === false) return null;
   const phones = split(account.mikrotikNotificationPhones);
   const emails = split(account.mikrotikNotificationEmails).filter((e) => e.includes("@"));
+  // Nobody chosen: the owner. (The super admin already gets the platform's own message about every router.)
+  if (!phones.length && !emails.length && currentTenantId() !== platformTenant()) phones.push(...[ownerPhone()].filter(Boolean));
   return phones.length || emails.length ? { phones, emails } : null;
 }
 
 async function notify(row: Row, offline: boolean, since: string) {
   const who = contactsFor(row);
-  const name = (row.name ?? row.ip ?? "A router").split(" (")[0];
+  const name = said((row.name ?? row.ip ?? "A router").split(" (")[0]) || "A router";
   const when = new Date(since).toISOString().slice(11, 16);
   const text = offline
     ? `HotspotPro: ${name} is OFFLINE (no check-in since ${when} UTC). Customers there may have no internet. Check its power and internet.`
     : `HotspotPro: ${name} is back ONLINE.`;
   addAudit({ type: offline ? "router-offline" : "router-online", text: `${name} ${offline ? "went offline" : "is back online"}`, actor: "system" });
   const agentPhones = agentPhonesFor(row);
-  const phones = [...new Set([...(who?.phones ?? []).slice(0, 5), ...agentPhones.slice(0, 10)])];
-  for (const phone of phones) await sendSms(phone, text);
+  const phones = [...new Set((who?.phones ?? []).slice(0, 5))];
+  if (phones.length) await textOwner("routers", text, phones);
+  for (const phone of new Set(agentPhones.slice(0, 10))) if (!phones.includes(phone)) await sendSms(phone, text);
   for (const email of (who?.emails ?? []).slice(0, 5)) await sendMail(email, offline ? `${name} is offline` : `${name} is back online`, text);
 }
 
@@ -79,7 +84,7 @@ async function notifyDevice(c: DeviceChange) {
   const text = c.off
     ? `HotspotPro: ${what} on ${at}${c.port ? `, port ${c.port},` : ""} is OFF. Check its power and cable.`
     : `HotspotPro: ${what} on ${at} is back ON.`;
-  for (const phone of who.phones.slice(0, 5)) await sendSms(phone, text);
+  if (who.phones.length) await textOwner("routers", text, who.phones.slice(0, 5));
   for (const email of who.emails.slice(0, 5)) await sendMail(email, c.off ? `${c.name} is off` : `${c.name} is back on`, text);
 }
 
@@ -104,7 +109,10 @@ export async function checkRouterAlerts(now = Date.now()) {
       state[token] = nowState;
       changed = true;
       // First look only records the state, so an outage from before this started is not reported late.
-      if (!was) continue;
+      if (!was) {
+        if (nowState === "online") tellOwner("routerAdded", `HotspotPro: the router ${said((row.name ?? row.ip ?? "").split(" (")[0])} is connected.`);
+        continue;
+      }
       const tenantId = tenant.id;
       queuePlatformChange({ key: `${tenantId}|${token}`, business: tenant.name, what: `router ${(row.name ?? row.ip ?? "").split(" (")[0]}`, off: nowState === "offline" });
       pending.push(() => import("./store").then(({ withTenant }) => withTenant(tenantId, () => notify(row, nowState === "offline", beat))));
@@ -171,7 +179,7 @@ export function startRouterAlerts() {
     keeping = true;
     let n = 0;
     for (const tenant of listTenants()) {
-      for (const job of [runDueCleanups, checkStock, checkUnusedVouchers, sendHolidayTexts]) {
+      for (const job of [runDueCleanups, checkStock, checkUnusedVouchers, sendHolidayTexts, checkSubscriptionTexts]) {
         try {
           withTenant(tenant.id, () => job());
         } catch (error) {

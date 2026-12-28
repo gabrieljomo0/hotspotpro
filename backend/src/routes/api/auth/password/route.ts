@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSessionToken, hashPassword, sessionCookie, sessionFromRequest, verifyPassword } from "@/server/auth";
+import { tellPasswordChanged } from "@/server/ownerTexts";
 import { listAccounts, saveAccount } from "@/server/store";
 
 // The owner sets or changes their own password: { currentPassword, newPassword }.
@@ -22,6 +23,7 @@ export async function POST(request: Request) {
   // Every other browser is signed out (to the second, like a sign-in's own time); this one gets a fresh sign-in.
   const signedOutAt = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();
   saveAccount({ ...account, passwordHash: hashPassword(body.newPassword), passwordPending: undefined, signedOutAt });
+  if (account.passwordHash) tellPasswordChanged(account.tenantId);
   const response = NextResponse.json({ success: true });
   response.cookies.set(sessionCookie(createSessionToken({
     sub: account.id, role: "admin", email: account.email || account.phone || "", tid: account.tenantId,

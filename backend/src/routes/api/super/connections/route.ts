@@ -11,6 +11,7 @@ import { checkPaystackKey } from "@/server/payments";
 import { SMS_GATEWAYS, arkeselBalance, senderMax, sendSms, type SmsSettings } from "@/server/sms";
 import { giveSms, saveSmsBundles, smsBundles, smsHolders } from "@/server/smsCredit";
 import { ORG_ID, saveWhatsApp, sendWhatsApp, whatsappInboxes, whatsappSettings, whatsappTemplates, WHATSAPP_USES, type WhatsAppUse } from "@/server/whatsappSend";
+import { isOwnerText, PLATFORM_DAILY, platformTextsView, setPlatformText } from "@/server/ownerTexts";
 import { saveShopPay, shopPay } from "@/server/shop";
 import { siteView } from "@/server/siteSettings";
 import { addAudit, getState, listAccounts, listTenants, platformSettings, setPlatformSettings, setState, withTenant } from "@/server/store";
@@ -63,6 +64,7 @@ function view() {
     groups: inviteGroups(),
     // Who the platform texts besides new accounts, and the SMS it sells to businesses.
     textBuyers: !platformSettings().textBuyersOff,
+    ownerTexts: { daily: PLATFORM_DAILY, texts: platformTextsView() },
     smsSale: { bundles: smsBundles(), holders: smsHolders(), currency: billingCurrency(), businesses: listTenants().filter((t) => t.id !== superAccount()?.tenantId).map((t) => ({ id: t.id, name: t.name })) },
     whatsapp: { ...keyInfo("whatsapp", false), ...whatsappSettings(), uses: WHATSAPP_USES },
   };
@@ -269,6 +271,11 @@ export async function POST(request: Request) {
     case "text-buyers":
       setPlatformSettings({ textBuyersOff: body.on === true ? undefined : true });
       log(`switched texts to online voucher buyers ${body.on === true ? "on" : "off"}`);
+      break;
+    case "owner-text":
+      if (!isOwnerText(body.key)) return fail("Unknown text.");
+      setPlatformText(body.key, body.on === true);
+      log(`switched the text to business owners "${body.key}" ${body.on === true ? "on" : "off"}`);
       break;
     case "sms-bundles": {
       const r = saveSmsBundles(body.bundles);

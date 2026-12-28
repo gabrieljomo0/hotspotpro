@@ -167,6 +167,35 @@ function WelcomeBox({ kind, data, reload }: { kind: Kind; data: Connections; rel
   );
 }
 
+function OwnersCard({ data, reload }: { data: Connections; reload: () => Promise<void> }) {
+  const { busy, note, run } = useAction(reload);
+  return (
+    <Card
+      title="Sent to business owners"
+      action={
+        <InfoTip label="Who gets these and who pays">
+          The owner of the business is texted when one of these happens. If the business has its own SMS company switched on, that one is used. If not, it goes from your account, at most{" "}
+          {data.ownerTexts.daily} of each kind a day for one business. Switched off here, only businesses with their own SMS company or bought SMS get it. Every owner can also switch each
+          one off for themself.
+        </InfoTip>
+      }
+    >
+      <div className="grid gap-x-10 md:grid-cols-2 xl:grid-cols-3" data-testid="owner-texts">
+        {data.ownerTexts.texts.map((t) => (
+          <div key={t.key} className="flex items-center justify-between gap-3 border-b border-line-soft py-3">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-ink">{t.label}</p>
+              <p className="text-xs text-muted">{t.about}</p>
+            </div>
+            <Toggle on={t.on} onChange={(on) => !busy && void run({ action: "owner-text", key: t.key, on }, on ? `On: ${t.label.toLowerCase()}.` : `Off: ${t.label.toLowerCase()}.`)} label={t.label} testId={`owner-text-${t.key}`} />
+          </div>
+        ))}
+      </div>
+      {note && <p className="mt-3 text-sm font-semibold text-ink" role="status">{note}</p>}
+    </Card>
+  );
+}
+
 function BuyersCard({ data, reload }: { data: Connections; reload: () => Promise<void> }) {
   const { busy, note, run } = useAction(reload);
   const smsReady = data.sms.enabled && !!data.sms.saved[data.sms.gateway]?.last4;
@@ -196,6 +225,7 @@ export default function MessageSetupPage() {
       <WhatsAppCard data={data} reload={reload} />
       <EmailCard data={data} reload={reload} />
       <BuyersCard data={data} reload={reload} />
+      <OwnersCard data={data} reload={reload} />
       <Card
         title="Sent when an account is created"
         action={

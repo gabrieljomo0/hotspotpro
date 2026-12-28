@@ -7,6 +7,7 @@ import { list, type Vch } from "./packages";
 import { region } from "./region";
 import { sendMailDetailed } from "./mail";
 import { sendSms } from "./sms";
+import { said, tellOwner } from "./ownerTexts";
 import { currentTenantId, getState, setState } from "./store";
 
 type RuleType = "voucherStockLow" | "voucherStockEmpty" | "voucherGenerated" | "agentStockLow";
@@ -71,8 +72,9 @@ export function checkStock(now = Date.now()) {
     if (was === undefined || left >= was) continue;
     const empty = left === 0 ? ruleFor("voucherStockEmpty") : null;
     const low = ruleFor("voucherStockLow");
-    if (empty) ring(empty, `"${name}" vouchers are finished. None left to sell.`, {}, now);
-    else if (left > 0 && low && left <= (low.thresholdValue ?? 20) && was > (low.thresholdValue ?? 20)) ring(low, `"${name}" vouchers are running low: ${left} left.`, {}, now);
+    const text = (words: string) => tellOwner("stock", `HotspotPro: ${said(name, 30)} vouchers are ${words}`);
+    if (empty) { ring(empty, `"${name}" vouchers are finished. None left to sell.`, {}, now); text("finished. None left to sell."); }
+    else if (left > 0 && low && left <= (low.thresholdValue ?? 20) && was > (low.thresholdValue ?? 20)) { ring(low, `"${name}" vouchers are running low: ${left} left.`, {}, now); text(`running low: ${left} left.`); }
   }
   for (const [id, left] of Object.entries(stock.agent)) {
     const was = last.agent?.[id];

@@ -12,6 +12,7 @@ import { useDashboard } from "../context/DashboardContext";
 import { usePersistedState } from "../context/usePersistedState";
 import { Toggle } from "./SettingsFormControls";
 import { InfoTip } from "../shared/InfoTip";
+import { useOwnerTexts } from "./OwnerTextsCard";
 import type { SmsState } from "./SmsSettingsPanel";
 
 const input = "h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-focus";
@@ -21,6 +22,7 @@ const list = (text: string) => text.split(/[,;\s]+/).map((s) => s.trim()).filter
 export function NotificationsSettingsPanel() {
   const { notificationSettings, updateNotificationSettings, routers, agents } = useDashboard();
   const [sms] = usePersistedState<SmsState | null>("smsSettings", null);
+  const { data: texts } = useOwnerTexts();
   const initial = () => ({
     on: notificationSettings.mikrotikStatusEnabled,
     agents: notificationSettings.mikrotikNotifyAgents === true,
@@ -55,7 +57,8 @@ export function NotificationsSettingsPanel() {
             <BellRing size={18} /> When a router goes off
             <InfoTip label="How router alerts work">
               Every minute the server checks when each router last checked in. If one is silent for 5 minutes a text goes out once, and another when
-              it comes back. Texts use the SMS gateway above; emails go out when email sending is set up for the platform.
+              it comes back. With no phone here, the owner&apos;s own phone gets it. Texts use your SMS gateway above. Without one, HotspotPro
+              texts the first phone for you, and the others need SMS you bought. Emails go out when email sending is set up for the platform.
             </InfoTip>
           </h3>
           <Toggle label="When a router goes off" checked={form.on} onChange={() => setForm((f) => ({ ...f, on: !f.on }))} />
@@ -66,7 +69,7 @@ export function NotificationsSettingsPanel() {
             <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink-2">
               <Phone size={14} /> Phones
             </span>
-            <input data-testid="alert-phones" value={form.phones} disabled={!form.on} onChange={(e) => setForm((f) => ({ ...f, phones: e.target.value }))} placeholder="0244123456, 0201234567" className={input} />
+            <input data-testid="alert-phones" value={form.phones} disabled={!form.on} onChange={(e) => setForm((f) => ({ ...f, phones: e.target.value }))} placeholder={texts?.phone ? `${texts.phone} (yours)` : "0244123456, 0201234567"} className={input} />
           </label>
           <label className="block">
             <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink-2">
@@ -87,7 +90,7 @@ export function NotificationsSettingsPanel() {
           <Toggle label="Also text the agents on that router" checked={form.agents && form.on} onChange={() => form.on && setForm((f) => ({ ...f, agents: !f.agents }))} />
         </div>
         {badEmail && <p className="mt-1 text-xs font-semibold text-red-600">&quot;{badEmail}&quot; is not an email address.</p>}
-        {form.on && !sms?.enabled && (list(form.phones).length > 0 || form.agents) && (
+        {form.on && !sms?.enabled && !texts?.routersFree && !texts?.canBuy && (list(form.phones).length > 0 || form.agents) && (
           <p className="mt-1 text-xs font-semibold text-amber-700">SMS sending is off, so nobody gets these texts until you turn on Send texts above.</p>
         )}
 

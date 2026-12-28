@@ -31,6 +31,8 @@ export type Connections = {
   /** Is there a WhatsApp group link; null = this kind has no group. */
   groups: Record<Kind, boolean | null>;
   textBuyers: boolean;
+  /** Texts to business owners the platform sends when a business has no SMS company of its own. */
+  ownerTexts: { daily: number; texts: { key: string; label: string; about: string; on: boolean }[] };
   smsSale: {
     bundles: { id: string; sms: number; price: number }[]; holders: { id: string; name: string; left: number; added: number }[];
     currency: string; businesses: { id: string; name: string }[];

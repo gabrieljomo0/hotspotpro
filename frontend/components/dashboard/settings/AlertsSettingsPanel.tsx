@@ -65,8 +65,8 @@ export function AlertsSettingsPanel() {
       <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
         <Bell size={18} /> Alerts in the bell
         <InfoTip label="About these alerts">
-          These show in the bell at the top of your dashboard (and of an agent&apos;s portal when the agent gets them). They are not texted. Router
-          offline alerts are texted and emailed instead: set who gets them under &ldquo;When a router goes off&rdquo; above.
+          These show in the bell at the top of your dashboard (and of an agent&apos;s portal when the agent gets them). What is texted to you is under
+          &ldquo;Texts to you&rdquo; above. Router offline alerts are texted and emailed instead: set who gets them under &ldquo;When a router goes off&rdquo; above.
         </InfoTip>
       </h3>
 

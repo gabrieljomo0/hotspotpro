@@ -732,6 +732,8 @@ type Root = {
     welcome?: Record<string, { sms: boolean; email: boolean; text: string }>;
     /** Texts with the code to people who buy a voucher online, from the platform's own account. Missing = on. */
     textBuyersOff?: boolean;
+    /** Texts to business owners the platform does not send (ownerTexts.ts). Missing = all are sent. */
+    ownerTextsOff?: string[];
     /** SMS sold to businesses that have no SMS company of their own. */
     smsBundles?: { id: string; sms: number; price: number }[];
     /** WhatsApp through Arkesel KOVA IQ (see whatsappSend.ts); the token is in the vault. */
