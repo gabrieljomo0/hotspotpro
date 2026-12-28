@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { clientIp, limited } from "@/server/limit";
 import { placeOrder, startOrderPayment } from "@/server/shop";
+import { shopperOf } from "@/server/shopCustomers";
 import { invoiceLink, sendOrderAlerts } from "@/server/shopAlerts";
 import { addAudit } from "@/server/store";
 import { portalOrigin, publicOrigin } from "@/server/provision";
@@ -13,7 +14,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Too many orders from here. Wait a few minutes." }, { status: 429 });
   }
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-  const result = placeOrder(body);
+  // A shop account (name and phone) comes first.
+  const who = shopperOf(request);
+  if (!who) return NextResponse.json({ message: "Enter your name and phone number first.", needAccount: true }, { status: 401 });
+  const result = placeOrder(body, { customerId: who.customer.id, device: who.device });
   if ("error" in result) return NextResponse.json({ message: result.error }, { status: 400 });
   addAudit({ type: "site", text: `New shop order ${result.order.number} from ${result.order.name}`, actor: "shop" });
   // The super admin is told straight away; the buyer does not wait for it.

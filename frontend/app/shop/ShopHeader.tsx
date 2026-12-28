@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ShoppingCart, Wifi } from "lucide-react";
+import { ArrowLeft, ShoppingCart, UserRound, Wifi } from "lucide-react";
 
 import { useCart } from "./shopCart";
 
@@ -21,10 +21,13 @@ export function ShopHeader() {
         <Link href="/" className="ml-auto hidden items-center gap-2 text-sm font-medium text-muted hover:underline sm:flex">
           <ArrowLeft size={16} /> Back to home
         </Link>
+        <Link href="/shop/account" aria-label="My shop account" className="ml-auto inline-flex items-center gap-2 rounded-xl border border-line px-3 py-2.5 text-sm font-semibold hover:bg-soft sm:ml-2" data-testid="shop-account-link">
+          <UserRound size={18} /> <span className="hidden sm:inline">Account</span>
+        </Link>
         <Link
           href="/shop/cart"
           data-testid="shop-cart-link"
-          className="relative ml-auto inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover sm:ml-2"
+          className="relative inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
         >
           <ShoppingCart size={18} /> Cart
           {count > 0 && (

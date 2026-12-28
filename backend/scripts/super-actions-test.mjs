@@ -55,7 +55,8 @@ try {
   let s = await site();
   check("menu switches reach the landing page", r.status === 200 && [s.nav.shop, s.nav.installers, s.nav.team, s.nav.plan, s.nav.schoolghana].every((x) => x === false) && s.nav.pricing === true, s.nav);
   check("an extra menu item shows, a hidden one does not", s.customNav.length === 1 && s.customNav[0].label === "Book us" && s.customNav[0].comingSoon === true, s.customNav);
-  check("a page that is off takes no orders, invoices or applications", (await call("POST", "/api/shop/order", { items: [] })).status === 400 && (await call("POST", "/api/plan/estimate", {})).body.message?.includes("closed") && (await call("POST", "/api/installers/apply", {}, ama)).body.message?.includes("closed"));
+  const buyer = (await call("POST", "/api/shop/account", { name: "Buyer", phone: "0241112223", reach: "sms" })).cookie;
+  check("a page that is off takes no orders, invoices or applications", (await call("POST", "/api/shop/order", { items: [] }, buyer)).status === 400 && (await call("POST", "/api/plan/estimate", {}, buyer)).body.message?.includes("closed") && (await call("POST", "/api/installers/apply", {}, ama)).body.message?.includes("closed"));
   check("a menu address that is no address is refused", (await sup("POST", "site", { action: "save", customNav: [{ label: "Bad", url: "javascript:alert(1)" }] })).status === 400);
   await sup("POST", "site", { action: "save", nav: s0.nav, customNav: [] });
   r = await sup("POST", "site", {
@@ -121,7 +122,7 @@ try {
 
   // ---- shop ----
   const item = (await sup("POST", "shop", { action: "save", product: { name: "Test AP", category: "Access points", price: 100, stock: 5 } })).body.product;
-  const order = (qty) => call("POST", "/api/shop/order", { items: [{ productId: item.id, qty }], name: "Buyer", phone: "0241112223", region: "Accra", address: "Street 1" });
+  const order = (qty) => call("POST", "/api/shop/order", { items: [{ productId: item.id, qty }], name: "Buyer", phone: "0241112223", region: "Accra", address: "Street 1" }, buyer);
   const stock = async () => (await sup("GET", "shop")).body.products.find((p) => p.id === item.id)?.stock;
   const o1 = (await order(2)).body.order;
   check("an order takes stock and has the right total", o1?.total === 200 && (await stock()) === 3 && (await order(9)).status === 400, o1);
@@ -140,7 +141,7 @@ try {
   r = await sup("POST", "site", { action: "save", planPrices: { ...s0.planPrices, router: 2000 } });
   const plan = (await call("GET", "/api/plan")).body;
   check("a plan price reaches the public page", r.status === 200 && JSON.stringify(plan).includes("2000"), r.body);
-  const est = (await call("POST", "/api/plan/estimate", { typeId: "pt_shop", users: 20, name: "Kofi", phone: "0241112223", location: "Accra", region: "Ghana" })).body.estimate;
+  const est = (await call("POST", "/api/plan/estimate", { typeId: "pt_shop", users: 20, name: "Kofi", phone: "0241112223", location: "Accra", region: "Ghana" }, buyer)).body.estimate;
   check("an invoice reaches the super admin with the sum of its lines", !!est && (await sup("GET", "estimates")).body.estimates.some((e) => e.id === est.id && Math.abs(e.lines.reduce((n, l) => n + l.total, 0) - e.total) < 0.01), est);
   await sup("POST", "estimates", { action: "remove", id: est?.id });
   check("…and can be removed", !(await sup("GET", "estimates")).body.estimates.length);

@@ -441,6 +441,8 @@ export type PlanChoices = {
 export type PlanType = { id: string; name: string; description: string; usersPerAp: number; defaultUsers: number };
 /** One invoice (estimate) someone got from the Hotspot Plan page. */
 export type EstimateRecord = {
+  /** The shop account and browser it was made with. */
+  customerId?: string; device?: string;
   id: string; number: string; createdAt: string; validUntil: string;
   name: string; phone: string; email?: string; location?: string;
   /** The region of Ghana the hotspot is in. */
@@ -556,7 +558,17 @@ export type ShopProductRecord = {
 export type ShopOffer = { on: boolean; percent: number; minTotal: number; until?: string; label: string };
 
 /** An order someone placed in the public Shop. Paid on delivery or by arrangement: no money moves here. */
+/** Someone with a shop account: no password, the phone number is what they typed. */
+export type ShopCustomerRecord = {
+  id: string; name: string; phone: string; createdAt: string; seenAt: string;
+  /** How they want to be reached, and whether (and since when) they agreed to offers. */
+  reach: "both" | "sms" | "whatsapp"; offers: boolean; offersAt?: string;
+  lastTextAt?: string;
+};
+
 export type ShopOrderRecord = {
+  /** The shop account and browser it was made with. */
+  customerId?: string; device?: string;
   id: string; number: string; createdAt: string;
   name: string; phone: string; email?: string; region: string; address: string; note?: string;
   items: Array<{ productId: string; name: string; price: number; qty: number; total: number; parts?: Array<{ productId: string; qty: number }> }>;
@@ -721,6 +733,7 @@ type Root = {
     /** The public Shop: items for sale and the orders people placed. */
     shopProducts?: ShopProductRecord[];
     shopOrders?: ShopOrderRecord[];
+    shopCustomers?: ShopCustomerRecord[];
     shopOrderSeq?: number;
     /** Built-in models (shopModels.ts) the super admin removed, so they do not come back. */
     shopRemoved?: string[];

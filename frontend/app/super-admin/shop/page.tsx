@@ -13,6 +13,7 @@ import { money } from "@/app/shop/shopCart";
 import { currencyLabel } from "@/lib/platformMoney";
 import { ShopOfferCard, type Offer } from "./ShopOfferCard";
 import { ItemCards, stateOf, type Product } from "./ItemCards";
+import { Customers } from "./Customers";
 import { OrderAlertCard, type OrderAlerts } from "./OrderAlertCard";
 import { OrderCards, type Order } from "./OrderCards";
 import { Badge, Loading, PageInfo, api, inputClass, primaryButton, quietButton, useApi } from "../ui";
@@ -190,7 +191,7 @@ function ProductForm({ draft, categories, products, onClose, onSaved }: { draft:
 export default function SuperShopPage() {
   const { data, error, reload } = useApi<Data>("/api/super/shop", 30000);
   useCurrency(data?.currency);
-  const [tab, setTab] = useState<"orders" | "products">("orders");
+  const [tab, setTab] = useState<"orders" | "products" | "customers">("orders");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [query, setQuery] = useState("");
   // The link in the text and email about an order (?order=ORD-0001) opens that order.
@@ -243,20 +244,20 @@ export default function SuperShopPage() {
     <>
       <PageInfo>
         Orders: people pay online (card or Mobile Money, through the platform&apos;s Paystack key) or on delivery. Confirm, send it out, then mark it delivered. Send to rider opens WhatsApp with the whole invoice and the address.
-        Items: Live means people can buy it. No price means it shows as &quot;Price coming soon&quot; until you type a price. Archived means only you see it here. Tap a photo to change it and a name to change anything else. Suggested prices are accepted together under No price. The discount for buying online is under Promotions, where a promotion price replaces the price between its days. A bundle is sold as one item and takes its parts out of stock. Switch the Shop on or off under Landing menu.
+        Items: Live means people can buy it. No price means it shows as &quot;Price coming soon&quot; until you type a price. Archived means only you see it here. Tap a photo to change it and a name to change anything else. Suggested prices are accepted together under No price. The discount for buying online is under Promotions, where a promotion price replaces the price between its days. A bundle is sold as one item and takes its parts out of stock. Customers: people with a shop account (name and phone), asked before Hotspot Plan, an invoice or an order; you can text them or open WhatsApp. Switch the Shop on or off under Landing menu.
       </PageInfo>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        {(["orders", "products"] as const).map((t) => (
+        {(["orders", "products", "customers"] as const).map((t) => (
           <button key={t} type="button" onClick={() => { setTab(t); setQuery(""); }} aria-pressed={tab === t} data-testid={`shop-tab-${t}`}
             className={`rounded-full border px-4 py-2 text-sm font-semibold ${tab === t ? "border-primary bg-tint ring-1 ring-primary" : "border-line bg-surface"}`}>
-            {t === "orders" ? `Orders${fresh ? ` · ${fresh} new` : ""}` : `Items · ${data.products.length}`}
+            {t === "orders" ? `Orders${fresh ? ` · ${fresh} new` : ""}` : t === "products" ? `Items · ${data.products.length}` : "Customers"}
           </button>
         ))}
         <Badge tone={data.open ? "green" : "grey"}>{data.open ? "Shop is open" : "Shop is switched off"}</Badge>
         <Link href="/shop" target="_blank" className="text-sm font-semibold underline">Open the shop</Link>
         <label className="ml-auto flex h-10 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm">
           <Search size={15} className="text-faint" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "orders" ? "Order, name or phone" : "Item name"} className="w-44 bg-transparent outline-none" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "products" ? "Item name" : tab === "orders" ? "Order, name or phone" : "Name or phone"} className="w-44 bg-transparent outline-none" />
         </label>
         {tab === "products" && (
           <button type="button" onClick={() => setDraft(emptyDraft(data.categories[0] ?? "Other"))} className={`${primaryButton} inline-flex items-center gap-1.5`} data-testid="shop-add-product">
@@ -307,6 +308,8 @@ export default function SuperShopPage() {
           <OrderAlertCard alerts={data.alerts} reload={reload} />
           <OrderCards orders={orders} cash={cedis} act={act} searching={!!query.trim()} />
         </>
+      ) : tab === "customers" ? (
+        <Customers query={query} cash={cedis} />
       ) : (
         <ItemCards key={`${only}|${category}|${brand}|${query}`} items={products} currency={currencyLabel(currency)} cash={cedis} onEdit={edit} onPhoto={(p, f) => void changePhoto(p, f)} act={act} />
       )}

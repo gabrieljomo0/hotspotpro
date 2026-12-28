@@ -26,7 +26,7 @@ export function orderAlertSettings() {
 }
 
 /** The super admin's own country, for a number typed without its country code. */
-function myDialCode() {
+export function myDialCode() {
   const me = listAccounts().find((a) => a.role === "superadmin");
   return me && getTenant(me.tenantId) ? withTenant(me.tenantId, () => region().dialCode) : DEFAULT_REGION.dialCode;
 }

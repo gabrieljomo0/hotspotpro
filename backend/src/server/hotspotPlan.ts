@@ -143,7 +143,7 @@ export function estimateLines(type: PlanType, users: number, p: PlanPrices, dist
   };
 }
 
-export function createEstimate(input: Record<string, unknown>) {
+export function createEstimate(input: Record<string, unknown>, who?: { customerId: string; device: string }) {
   const site = siteView();
   if (!site.nav.plan) return { error: "Hotspot Plan is closed right now." };
   const mode = input.mode === "package" || input.mode === "custom" ? input.mode : "calculator";
@@ -195,7 +195,7 @@ export function createEstimate(input: Record<string, unknown>) {
     number: `EST-${String(seq).padStart(4, "0")}`,
     createdAt: new Date(now).toISOString(),
     validUntil: new Date(now + site.planPrices.validDays * DAY).toISOString(),
-    name, phone, email: email || undefined, location, region,
+    name, phone, email: email || undefined, location, region, ...who,
     mode, ...made,
   };
   setPlatformSettings({ estimates: [...list, record], estimateSeq: seq });

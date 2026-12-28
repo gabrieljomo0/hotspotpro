@@ -9,7 +9,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Building2, Calculator, Church, Coffee, Download, Home, ListChecks, Package, Printer, School, Wifi, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, UserRound, Building2, Calculator, Church, Coffee, Download, Home, ListChecks, Package, Printer, School, Wifi, X, type LucideIcon } from "lucide-react";
 
 import { TowerLoading } from "@/components/TowerLoader";
 import { MeasureDistance, PlaceLocation, type Gps } from "./PlaceLocation";
@@ -17,6 +17,7 @@ import { SetupCover, SetupGallery, SetupVideo } from "./SetupMedia";
 import { BUSINESS_LOCATION } from "@/lib/siteContact";
 import { downloadEstimatePdf } from "@/lib/estimatePdf";
 import { currencyLabel, platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
+import { ShopAccountForm, useShopper } from "@/app/shop/shopAccount";
 import { useCart } from "@/app/shop/shopCart";
 
 type Prices = {
@@ -375,8 +376,11 @@ export function HotspotPlan() {
   const [typeId, setTypeId] = useState("");
   const [users, setUsers] = useState(20);
   const [distance, setDistance] = useState(0);
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  const { shopper, setAnswer } = useShopper();
+  // Name and phone start as in the shop account; they can be changed for this invoice.
+  const [typedName, setName] = useState<string | null>(null);
+  const [typedPhone, setPhone] = useState<string | null>(null);
+  const name = typedName ?? shopper?.name ?? "", phone = typedPhone ?? shopper?.phone ?? "";
   const [email, setEmail] = useState("");
   const [location, setLocation] = useState("");
   const [region, setRegion] = useState("");
@@ -516,7 +520,8 @@ export function HotspotPlan() {
               : { typeId, users, distance, choices }),
         }),
       });
-      const d = (await r.json().catch(() => ({}))) as { message?: string; estimate?: Estimate };
+      const d = (await r.json().catch(() => ({}))) as { message?: string; estimate?: Estimate; needAccount?: boolean };
+      if (d.needAccount) { setAnswer({ customer: null, history: [] }); window.scrollTo({ top: 0 }); return; }
       if (!r.ok || !d.estimate) { setError(d.message || "Something went wrong. Try again."); return; }
       setInvoice(d.estimate);
       window.scrollTo({ top: 0 });
@@ -537,8 +542,11 @@ export function HotspotPlan() {
             <span className="mt-1 block text-xs text-muted">Hotspot Plan</span>
           </span>
         </Link>
-        <Link href="/" className="ml-auto flex items-center gap-2 text-sm font-medium text-muted hover:underline">
+        <Link href="/" className="ml-auto hidden items-center gap-2 text-sm font-medium text-muted hover:underline sm:flex">
           <ArrowLeft size={16} /> Back to home
+        </Link>
+        <Link href="/shop/account" aria-label="My shop account" className="ml-auto inline-flex items-center gap-2 rounded-xl border border-line px-3 py-2.5 text-sm font-semibold hover:bg-soft sm:ml-2">
+          <UserRound size={18} /> <span className="hidden sm:inline">Account</span>
         </Link>
       </div>
     </header>
@@ -630,10 +638,14 @@ export function HotspotPlan() {
         </div>
       </section>
 
-      {plan === undefined ? (
+      {plan === undefined || (plan && shopper === undefined) ? (
         <div className="py-16"><TowerLoading label="Loading" /></div>
       ) : plan === null || !current ? (
         <p className="py-16 text-center text-muted">Hotspot Plan is not available right now.</p>
+      ) : !shopper ? (
+        <div className="mx-auto max-w-lg px-4 py-10 sm:px-5">
+          <ShopAccountForm title="First, your name and number" hint="Then you can see the setups and prices and get your invoice. No password needed." button="See the plans" onDone={setAnswer} />
+        </div>
       ) : (
         <div className="mx-auto grid max-w-[1300px] gap-10 px-5 py-12 [&>*]:min-w-0 lg:grid-cols-[3fr_2fr] lg:px-8">
           <div>

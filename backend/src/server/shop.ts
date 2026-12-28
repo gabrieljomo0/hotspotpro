@@ -308,7 +308,7 @@ export function removeProduct(id: string): { ok: true } | { error: string } {
 }
 
 /** Public: place an order from the cart. Prices are taken from the product list here. */
-export function placeOrder(input: Record<string, unknown>): { order: ShopOrderRecord } | { error: string } {
+export function placeOrder(input: Record<string, unknown>, who?: { customerId: string; device: string }): { order: ShopOrderRecord } | { error: string } {
   if (!shopOpen()) return { error: "The shop is closed right now." };
   const name = text(input.name, 80);
   const phone = text(input.phone, 30).replace(/[^0-9+]/g, "");
@@ -351,7 +351,7 @@ export function placeOrder(input: Record<string, unknown>): { order: ShopOrderRe
   const order: ShopOrderRecord = {
     id: `so_${crypto.randomBytes(5).toString("hex")}`,
     number: `ORD-${String(seq).padStart(4, "0")}`,
-    createdAt: new Date().toISOString(),
+    createdAt: new Date().toISOString(), ...who,
     name, phone, email: email || undefined, region, address, gps: readGps(input.gps), note: text(input.note, 500) || undefined,
     items, total: Math.round((subtotal - off) * 100) / 100,
     ...(off > 0 ? { subtotal, discount: { label: offer!.label, percent: offer!.percent, amount: off } } : {}),

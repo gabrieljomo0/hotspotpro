@@ -239,6 +239,27 @@ export function learnerCookie(token: string, maxAge = LEARNER_SECONDS) {
   return { ...sessionCookie(token, maxAge), name: LEARNER_COOKIE };
 }
 
+// ---- shop accounts (name and phone, no password) ------------------------------
+
+const SHOPPER_SECONDS = 60 * 60 * 24 * 180;
+export function createShopperToken(id: string, device: string): string {
+  const payload = Buffer.from(JSON.stringify({ sub: id, dev: device, exp: Math.floor(Date.now() / 1000) + SHOPPER_SECONDS })).toString("base64url");
+  return `${payload}.${sign(`shopper:${payload}`)}`;
+}
+export function shopperFromRequest(request: Request): { id: string; device: string } | null {
+  const [payload, signature] = (cookieFrom(request.headers.get("cookie"), "hotspotpro_shopper") ?? "").split(".");
+  if (!payload || !signature) return null;
+  const a = Buffer.from(signature), b = Buffer.from(sign(`shopper:${payload}`));
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const d = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { sub?: string; dev?: string; exp?: number };
+    return d.sub && d.dev && d.exp && d.exp > Date.now() / 1000 ? { id: d.sub, device: d.dev } : null;
+  } catch {
+    return null;
+  }
+}
+export const shopperCookie = (token: string, maxAge = SHOPPER_SECONDS) => ({ ...sessionCookie(token, maxAge), name: "hotspotpro_shopper" });
+
 export function readSessionToken(token: string | undefined | null, allowIdle = false): Session | null {
   if (!token) return null;
   const [payload, signature] = token.split(".");
