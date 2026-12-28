@@ -1,11 +1,10 @@
 // Equipment the Shop starts with besides the first suggestions in shop.ts: MikroTik, Ruijie Reyee and Cudy models
 // (names, facts and photos from each maker's own product page), cables and tools, and a few bundles.
+// The other makers, and further models of these three, are in shopCatalog.ts.
 // None has a price: the super admin types one under Super admin → Shop, and only then is it on sale.
 
+import { AP, CABLE, GRANDSTREAM, LINK, MORE_CUDY, MORE_MIKROTIK, MORE_RUIJIE, MOUNT, POWER, R, STARLINK, SW, TENDA, TPLINK, UBIQUITI, type Model } from "./shopCatalog";
 import type { ShopProductRecord } from "./store";
-
-type Model = [photo: string, name: string, category: string, description: string];
-const R = "Routers", AP = "Access points", SW = "Switches", LINK = "CPE & wireless bridges", POWER = "Power & UPS", CABLE = "Cables & accessories", MOUNT = "Mounts & poles";
 
 const MIKROTIK: Model[] = [
   ["mt-hap-ax-s", "MikroTik hAP ax S", R, "Dual-band WiFi 6 router with a triple-chain 5 GHz radio and 5 gigabit ports."],
@@ -143,8 +142,13 @@ export const SHOP_MODELS: ShopProductRecord[] = [
     [["sp_start_hex", 1], ["sp_m_cu-gs1005p-3-0", 1], ["sp_m_rj-rg-rap2200e", 4], ["sp_start_cat6-305", 1], ["sp_start_rj45-100", 1]]),
   bundle("outdoor", "Community outdoor bundle", "A router and 2 outdoor access points on poles, joined by a wireless bridge.", "/shop/rj-rap52od.webp",
     [["sp_start_hex", 1], ["sp_m_rj-rap52od", 2], ["sp_m_rj-rg-est310v2", 1], ["sp_m_pole-for-an-outdoor-access-point", 2], ["sp_start_cat6-305", 1]]),
-  ...rows(MIKROTIK, "MikroTik"),
-  ...rows(RUIJIE, "Ruijie Reyee"),
-  ...rows(CUDY, "Cudy"),
+  ...rows([...MIKROTIK, ...MORE_MIKROTIK], "MikroTik"),
+  ...rows([...RUIJIE, ...MORE_RUIJIE], "Ruijie Reyee"),
+  ...rows([...CUDY, ...MORE_CUDY], "Cudy"),
+  ...rows(UBIQUITI, "Ubiquiti"),
+  ...rows(STARLINK, "Starlink"),
+  ...rows(TPLINK, "TP-Link"),
+  ...rows(TENDA, "Tenda"),
+  ...rows(GRANDSTREAM, "Grandstream"),
   ...rows(OTHER),
 ];

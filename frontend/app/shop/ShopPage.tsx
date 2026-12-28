@@ -47,6 +47,9 @@ const OffTag = ({ p }: { p: ShopProduct }) => percentOff(p) > 0 ? (
   <span className="absolute left-4 top-4 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white" data-testid="shop-off">{p.promo ? "Offer " : ""}-{percentOff(p)}%</span>
 ) : null;
 
+/** Items shown at first, and added by each "Show more". */
+const PER_PAGE = 48;
+
 export function ShopPage() {
   const shop = useShopProducts();
   const { lines, add } = useCart();
@@ -56,6 +59,7 @@ export function ShopPage() {
   const [brand, setBrand] = useState("");
   const [offers, setOffers] = useState(false);
   const [open, setOpen] = useState<ShopProduct | null>(null);
+  const [limit, setLimit] = useState(PER_PAGE);
   const [added, setAdded] = useState<string | null>(null);
 
   const shown = useMemo(() => {
@@ -117,7 +121,7 @@ export function ShopPage() {
                 type="button"
                 data-testid="shop-category"
                 aria-pressed={category === c}
-                onClick={() => setCategory(c)}
+                onClick={() => { setCategory(c); setLimit(PER_PAGE); }}
                 className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${category === c ? "border-primary bg-tint text-ink ring-1 ring-primary" : "border-line text-ink-2 hover:border-line-strong"}`}
               >
                 {c} {c !== "All" && <span className="text-xs text-muted">{countIn(c)}</span>}
@@ -127,7 +131,7 @@ export function ShopPage() {
               <button type="button" aria-pressed={offers} onClick={() => setOffers(!offers)} data-testid="shop-offers" className={`rounded-full border px-4 py-2 text-sm font-semibold ${offers ? "border-primary bg-tint ring-1 ring-primary" : "border-line text-ink-2 hover:border-line-strong"}`}>On offer</button>
             )}
             {brands.length > 1 && (
-              <select aria-label="Brand" value={brand} onChange={(e) => setBrand(e.target.value)} data-testid="shop-brand" className="h-10 rounded-lg border border-line bg-surface px-3 text-sm font-semibold sm:ml-auto">
+              <select aria-label="Brand" value={brand} onChange={(e) => { setBrand(e.target.value); setLimit(PER_PAGE); }} data-testid="shop-brand" className="h-10 rounded-lg border border-line bg-surface px-3 text-sm font-semibold sm:ml-auto">
                 <option value="">Every brand</option>
                 {brands.map((b) => <option key={b} value={b}>{b}</option>)}
               </select>
@@ -144,7 +148,7 @@ export function ShopPage() {
             </p>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-testid="shop-grid">
-              {shown.map((p) => (
+              {shown.slice(0, limit).map((p) => (
                 <article key={p.id} data-testid="shop-product" className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface p-3 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
                   <button type="button" onClick={() => setOpen(p)} className="flex h-52 items-center justify-center rounded-xl bg-white p-2" aria-label={`See ${p.name}`}>
                     <Photo p={p} />
@@ -185,6 +189,13 @@ export function ShopPage() {
                   </div>
                 </article>
               ))}
+            </div>
+          )}
+          {shown.length > limit && (
+            <div className="mt-8 text-center">
+              <button type="button" onClick={() => setLimit(limit + PER_PAGE)} className="h-11 rounded-lg border border-line-strong px-6 text-sm font-bold hover:bg-soft" data-testid="shop-show-more">
+                Show more ({shown.length - limit} left)
+              </button>
             </div>
           )}
         </div>

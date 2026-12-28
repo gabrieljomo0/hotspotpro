@@ -26,12 +26,17 @@ const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(
   check("every id is different", new Set(ids).size === ids.length);
   check("every photo is on the site", shop.listProducts().every((p) => !p.photoUrl || fs.existsSync(path.join("../frontend/public", p.photoUrl))), shop.listProducts().filter((p) => p.photoUrl && !fs.existsSync(path.join("../frontend/public", p.photoUrl))).map((p) => p.photoUrl));
   check("every bundle is made of items that exist", SHOP_MODELS.every((m) => (m.bundle ?? []).every((b) => ids.includes(b.productId))));
-  check("MikroTik, Ruijie and Cudy are all there, without a price", ["MikroTik", "Ruijie Reyee", "Cudy"].every((b) => SHOP_MODELS.filter((m) => m.brand === b).length >= 20) && SHOP_MODELS.every((m) => m.price === 0 && m.starter));
+  check("every maker is there, without a price", ["MikroTik", "Ruijie Reyee", "Cudy", "Ubiquiti", "Starlink", "TP-Link", "Tenda", "Grandstream"].every((b) => SHOP_MODELS.filter((m) => m.brand === b).length >= 20) && SHOP_MODELS.every((m) => m.price === 0 && m.starter));
   const ap = "sp_m_cu-ap3000-2-0", router = "sp_m_cu-wr3000-3-0";
   check("a model with no price cannot be ordered", "error" in order([ap, 1]));
   edit(ap, { keepStarter: true, show: false });
   check("a model with no price can be hidden", !seen(ap));
   edit(ap, { keepStarter: true, show: true });
+  const place = shop.listProducts().findIndex((p) => p.id === ap);
+  edit(ap, { keepStarter: true, name: "Cudy AP3000 (new name)", description: "My words" });
+  check("a model can be corrected before it has a price", get(ap).name === "Cudy AP3000 (new name)" && !!get(ap).starter && !seen(ap).inStock && seen(ap).description === "My words");
+  check("an edited model keeps its place in the list", shop.listProducts().findIndex((p) => p.id === ap) === place);
+  check("models nobody edited are not stored", !platformSettings().shopProducts!.some((p) => p.id === router) && platformSettings().shopProducts!.length < 40);
   check("typing a price puts it on sale", "product" in shop.setPrice(ap, 1000) && seen(ap).inStock && seen(ap).price === 1000);
   check("a price of 0 is refused", "error" in shop.setPrice(ap, 0));
   shop.setPrice(router, "500");

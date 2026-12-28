@@ -8,7 +8,7 @@
 import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
-import { Eye, EyeOff, Package, Pencil, Phone, Plus, Search, Trash2, X } from "lucide-react";
+import { Camera, Eye, EyeOff, Package, Pencil, Phone, Plus, Search, Trash2, X } from "lucide-react";
 
 import { money } from "@/app/shop/shopCart";
 import { dayText } from "@/lib/dates";
@@ -70,7 +70,7 @@ async function shrink(file: File): Promise<string> {
   }
 }
 
-type Draft = { id?: string; name: string; brand: string; category: string; price: string; oldPrice: string; stock: string; description: string; photoUrl: string; show: boolean; promoPrice: string; promoFrom: string; promoUntil: string; bundle: { productId: string; qty: string }[] };
+type Draft = { id?: string; starter?: boolean; name: string; brand: string; category: string; price: string; oldPrice: string; stock: string; description: string; photoUrl: string; show: boolean; promoPrice: string; promoFrom: string; promoUntil: string; bundle: { productId: string; qty: string }[] };
 const emptyDraft = (category: string): Draft => ({ name: "", brand: "", category, price: "", oldPrice: "", stock: "", description: "", photoUrl: "", show: true, promoPrice: "", promoFrom: "", promoUntil: "", bundle: [] });
 
 function ProductForm({ draft, categories, products, onClose, onSaved }: { draft: Draft; categories: string[]; products: Product[]; onClose: () => void; onSaved: (text: string) => void }) {
@@ -86,13 +86,16 @@ function ProductForm({ draft, categories, products, onClose, onSaved }: { draft:
   const noPrice = d.bundle.filter((b) => products.find((p) => p.id === b.productId)?.starter).length;
   const set = (k: Exclude<keyof Draft, "bundle">) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setD((x) => ({ ...x, [k]: e.target.value }));
 
+  // A suggested item can be corrected first and priced later.
+  const noPriceYet = !!d.starter && !(Number(d.price) > 0);
+
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
     try {
-      await api("/api/super/shop", { method: "POST", body: JSON.stringify({ action: "save", product: d }) });
-      onSaved(d.id ? "Saved." : `${d.name} added to the shop.`);
+      await api("/api/super/shop", { method: "POST", body: JSON.stringify({ action: "save", product: { ...d, keepStarter: noPriceYet } }) });
+      onSaved(noPriceYet ? `${d.name} saved. It goes on sale when you give it a price.` : d.id ? "Saved." : `${d.name} added to the shop.`);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -147,7 +150,7 @@ function ProductForm({ draft, categories, products, onClose, onSaved }: { draft:
               </label>
             </div>
             <div className="grid grid-cols-3 gap-3">
-              <label className="text-sm font-semibold">Price ({currency})<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.price} onChange={set("price")} required data-testid="shop-form-price" /></label>
+              <label className="text-sm font-semibold">Price ({currency})<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.price} onChange={set("price")} required={!d.starter} placeholder={d.starter ? "add later" : ""} data-testid="shop-form-price" /></label>
               <label className="text-sm font-semibold">Old price<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.oldPrice} onChange={set("oldPrice")} placeholder="optional" /></label>
               <label className="text-sm font-semibold">In stock<input type="number" min={0} step={1} className={`${inputClass} mt-1`} value={d.stock} onChange={set("stock")} placeholder="not counted" data-testid="shop-form-stock" /></label>
             </div>
@@ -208,6 +211,23 @@ function PriceBox({ p, onSave }: { p: Product; onSave: (price: string) => void }
   );
 }
 
+/** The item's photo in the list. Tap it to choose another picture, saved straight away. */
+function PhotoBox({ p, onPick }: { p: Product; onPick: (file: File) => void }) {
+  return (
+    <label title="Change the photo" className="group relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-line bg-white p-1 focus-within:border-focus hover:border-line-strong">
+      {p.photoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={p.photoUrl} alt="" loading="lazy" className="h-full w-full object-contain" />
+      ) : <Package size={20} className="text-faint" />}
+      <span className="absolute bottom-0 right-0 grid h-5 w-5 place-items-center rounded-tl-md bg-soft text-muted group-hover:text-ink"><Camera size={12} /></span>
+      <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label={`Change the photo of ${p.name}`} data-testid="shop-row-photo"
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onPick(f); }} />
+    </label>
+  );
+}
+
+const PER_PAGE = 60;
+
 export default function SuperShopPage() {
   const { data, error, reload } = useApi<Data>("/api/super/shop", 30000);
   useCurrency(data?.currency);
@@ -216,6 +236,8 @@ export default function SuperShopPage() {
   const [query, setQuery] = useState("");
   const [only, setOnly] = useState("");
   const [category, setCategory] = useState("");
+  const [brand, setBrand] = useState("");
+  const [limit, setLimit] = useState(PER_PAGE);
   const [openOrder, setOpenOrder] = useState<string | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -229,14 +251,27 @@ export default function SuperShopPage() {
     const list = data?.products ?? [];
     return list.filter((p) => (!q || `${p.name} ${p.brand ?? ""} ${p.category}`.toLowerCase().includes(q))
       && (!category || p.category === category)
+      && (!brand || p.brand === brand)
       && (only === "" || (only === "sale" ? !p.starter : only === "unpriced" ? !!p.starter : only === "promo" ? !p.starter && !!p.promoPrice : !p.show)));
-  }, [data, query, only, category]);
+  }, [data, query, only, category, brand]);
+  const brands = useMemo(() => [...new Set((data?.products ?? []).map((p) => p.brand).filter(Boolean))].sort() as string[], [data]);
 
   async function act(body: Record<string, unknown>, text: string) {
     try {
       await api("/api/super/shop", { method: "POST", body: JSON.stringify(body) });
       setMessage({ ok: true, text });
       await reload();
+    } catch (err) {
+      setMessage({ ok: false, text: (err as Error).message });
+    }
+  }
+
+  /** The form, filled with an item. A suggestion without a price starts empty. */
+  const edit = (p: Product) => setDraft({ id: p.id, starter: p.starter, name: p.name, brand: p.brand ?? "", category: p.category, price: p.price > 0 ? String(p.price) : "", promoPrice: p.promoPrice ? String(p.promoPrice) : "", promoFrom: p.promoFrom ?? "", promoUntil: p.promoUntil ?? "", bundle: (p.bundle ?? []).map((b) => ({ productId: b.productId, qty: String(b.qty) })), oldPrice: p.oldPrice ? String(p.oldPrice) : "", stock: p.stock === null ? "" : String(p.stock), description: p.description, photoUrl: p.photoUrl, show: p.show });
+  async function changePhoto(p: Product, file: File) {
+    try {
+      const photoUrl = await shrink(file);
+      await act({ action: "save", product: { ...p, photoUrl, keepStarter: true } }, `${p.name} has a new photo.`);
     } catch (err) {
       setMessage({ ok: false, text: (err as Error).message });
     }
@@ -250,7 +285,7 @@ export default function SuperShopPage() {
       <PageInfo>
         The items for sale on the public Shop and the orders people place there. Buyers pay online (card or Mobile Money, through
         the platform&apos;s Paystack key) or on delivery; the Payment column shows which. Confirm, ship, then move the order along.
-        Items without a price show as &quot;Price coming soon&quot;. Type a price in the list and the item is on sale straight away. A promotion price replaces the price between its days, then the price comes back by itself. A bundle is sold as one item and takes its parts out of stock. Switch the Shop on or off under Landing menu.
+        Items without a price show as &quot;Price coming soon&quot;. Type a price in the list and the item is on sale straight away. Tap a photo to change it, or a name to change anything else; an item can be corrected first and priced later. A promotion price replaces the price between its days, then the price comes back by itself. A bundle is sold as one item and takes its parts out of stock. Switch the Shop on or off under Landing menu.
       </PageInfo>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {(["orders", "products"] as const).map((t) => (
@@ -276,17 +311,21 @@ export default function SuperShopPage() {
       {tab === "products" && (
         <>
           <ShopOfferCard key={JSON.stringify(data.offer)} offer={data.offer} currency={currency} onSaved={async (text) => { setMessage({ ok: true, text }); await reload(); }} />
-          <div className="mb-4 flex flex-wrap gap-2">
-            <select aria-label="Show" className={`${inputClass} w-auto`} value={only} onChange={(e) => setOnly(e.target.value)} data-testid="shop-only">
+          <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
+            <select aria-label="Show" className={inputClass} value={only} onChange={(e) => setOnly(e.target.value)} data-testid="shop-only">
               <option value="">Every item</option>
               <option value="sale">On sale</option>
               <option value="unpriced">Needs a price</option>
               <option value="promo">With a promotion</option>
               <option value="hidden">Hidden</option>
             </select>
-            <select aria-label="Category" className={`${inputClass} w-auto`} value={category} onChange={(e) => setCategory(e.target.value)}>
+            <select aria-label="Category" className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="">Every category</option>
               {data.categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <select aria-label="Brand" className={inputClass} value={brand} onChange={(e) => { setBrand(e.target.value); setLimit(PER_PAGE); }} data-testid="shop-brand">
+              <option value="">Every brand</option>
+              {brands.map((b) => <option key={b} value={b}>{b} ({data.products.filter((p) => p.brand === b).length})</option>)}
             </select>
             <button type="button" className={quietButton} data-testid="shop-add-bundle" onClick={() => setDraft({ ...emptyDraft("Bundles"), bundle: [{ productId: "", qty: "1" }] })}><Plus size={14} className="inline" /> Make a bundle</button>
           </div>
@@ -347,17 +386,15 @@ export default function SuperShopPage() {
       ) : (
         <Card flush>
           <Table head={["Item", "Category", "Price", "In stock", "Shown", ""]} empty={products.length ? undefined : "No items yet. Add the routers, access points and switches you sell."}>
-            {products.map((p) => (
+            {products.slice(0, limit).map((p) => (
               <tr key={p.id} data-testid="shop-product-row">
                 <Td>
                   <span className="flex items-center gap-3">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-white p-1">
-                      {p.photoUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={p.photoUrl} alt="" className="h-full w-full object-contain" />
-                      ) : <Package size={18} className="text-faint" />}
+                    <PhotoBox p={p} onPick={(f) => void changePhoto(p, f)} />
+                    <span className="min-w-0">
+                      <button type="button" onClick={() => edit(p)} className="text-left font-semibold text-ink hover:underline" data-testid="shop-row-name">{p.name}</button>
+                      {p.description && <span className="mt-0.5 line-clamp-2 block max-w-md text-xs text-muted">{p.description}</span>}
                     </span>
-                    <span className="font-semibold text-ink">{p.name}</span>
                   </span>
                 </Td>
                 <Td>{p.category}</Td>
@@ -375,13 +412,19 @@ export default function SuperShopPage() {
                 </Td>
                 <Td>
                   <span className="flex gap-1">
-                    <button type="button" aria-label={`Edit ${p.name}`} onClick={() => setDraft({ id: p.id, name: p.name, brand: p.brand ?? "", category: p.category, price: p.price > 0 ? String(p.price) : "", promoPrice: p.promoPrice ? String(p.promoPrice) : "", promoFrom: p.promoFrom ?? "", promoUntil: p.promoUntil ?? "", bundle: (p.bundle ?? []).map((b) => ({ productId: b.productId, qty: String(b.qty) })), oldPrice: p.oldPrice ? String(p.oldPrice) : "", stock: p.stock === null ? "" : String(p.stock), description: p.description, photoUrl: p.photoUrl, show: p.show })} className="rounded-lg p-1.5 text-muted hover:bg-soft"><Pencil size={15} /></button>
+                    <button type="button" aria-label={`Edit ${p.name}`} onClick={() => edit(p)} className="rounded-lg p-1.5 text-muted hover:bg-soft"><Pencil size={15} /></button>
                     <button type="button" aria-label={`Remove ${p.name}`} onClick={() => { confirmThen(`Remove ${p.name} from the shop?`, "Remove", () => act({ action: "remove", id: p.id }, `${p.name} removed.`)); }} className={`${dangerButton} px-2 py-1.5`}><Trash2 size={14} /></button>
                   </span>
                 </Td>
               </tr>
             ))}
           </Table>
+          {products.length > limit && (
+            <div className="flex flex-wrap items-center justify-center gap-3 border-t border-line-soft p-4 text-sm text-muted">
+              Showing {limit} of {products.length}
+              <button type="button" className={quietButton} onClick={() => setLimit(limit + PER_PAGE)} data-testid="shop-show-more">Show more</button>
+            </div>
+          )}
         </Card>
       )}
 

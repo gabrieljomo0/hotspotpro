@@ -63,13 +63,18 @@ const STARTER_PRODUCTS: ShopProductRecord[] = STARTER.map(([id, name, category, 
   photoUrl: photo ? `${photo.startsWith("/") ? "" : "/routers/"}${photo}.webp` : undefined, stock: null, starter: true, show: true, createdAt: "2026-12-22T00:00:00.000Z",
 }));
 
-/** The items: the saved list (or the first suggestions), plus the built-in models not saved or removed yet. */
+const mapOf = (list: ShopProductRecord[]) => new Map(list.map((p) => [p.id, p]));
+const MODEL_IDS = new Set(SHOP_MODELS.map((p) => p.id));
+const UNTOUCHED = new Set<ShopProductRecord>(SHOP_MODELS);
+/** The items: the saved ones (or the first suggestions), then the built-in models in their own order, as edited here, without the removed ones. */
 const products = (): ShopProductRecord[] => {
   const s = platformSettings();
   const list = s.shopProducts ?? STARTER_PRODUCTS;
-  const skip = new Set([...list.map((p) => p.id), ...(s.shopRemoved ?? [])]);
-  return [...list, ...SHOP_MODELS.filter((p) => !skip.has(p.id))];
+  const saved = mapOf(list), gone = new Set(s.shopRemoved ?? []);
+  return [...list.filter((p) => !MODEL_IDS.has(p.id)), ...SHOP_MODELS.flatMap((p) => saved.get(p.id) ?? (gone.has(p.id) ? [] : p))];
 };
+/** What is kept: built-in models nobody edited are left out, so they stay small and get later corrections. */
+const toKeep = (list: ShopProductRecord[]) => list.filter((p) => !UNTOUCHED.has(p));
 
 const today = () => new Date().toISOString().slice(0, 10);
 const inDates = (from?: string, until?: string) => (!from || from <= today()) && (!until || until >= today());
@@ -84,7 +89,6 @@ function left(p: ShopProductRecord, byId: Map<string, ShopProductRecord>): numbe
   })].filter((n): n is number => n !== null);
   return counts.length ? Math.min(...counts) : null;
 }
-const mapOf = (list: ShopProductRecord[]) => new Map(list.map((p) => [p.id, p]));
 
 /** How many of each product an order takes out of stock, counting what is inside bundles. */
 function takes(items: ShopOrderRecord["items"]) {
@@ -244,7 +248,7 @@ export function saveProduct(input: Record<string, unknown>): { product: ShopProd
     updatedAt: existing ? now : undefined,
   };
   if (!existing && list.length >= MAX_PRODUCTS) return { error: "The shop is full." };
-  setPlatformSettings({ shopProducts: existing ? list.map((p) => (p.id === product.id ? product : p)) : [...list, product] });
+  setPlatformSettings({ shopProducts: toKeep(existing ? list.map((p) => (p.id === product.id ? product : p)) : [...list, product]) });
   return { product };
 }
 
@@ -261,7 +265,7 @@ export function setPrice(id: string, value: unknown): { product: ShopProductReco
 export function acceptStarterPrices(): number {
   const list = products();
   const n = list.filter((p) => p.starter && p.price > 0).length;
-  if (n) setPlatformSettings({ shopProducts: list.map((p) => (p.starter && p.price > 0 ? { ...p, starter: undefined, updatedAt: new Date().toISOString() } : p)) });
+  if (n) setPlatformSettings({ shopProducts: toKeep(list.map((p) => (p.starter && p.price > 0 ? { ...p, starter: undefined, updatedAt: new Date().toISOString() } : p))) });
   return n;
 }
 
@@ -271,7 +275,7 @@ export function removeProduct(id: string): { ok: true } | { error: string } {
   if (next.length === list.length) return { error: "Not found." };
   const inside = next.find((p) => p.bundle?.some((b) => b.productId === id));
   if (inside) return { error: `It is in the bundle "${inside.name}". Take it out of the bundle first.` };
-  setPlatformSettings({ shopProducts: next, shopRemoved: SHOP_MODELS.some((p) => p.id === id) ? [...(platformSettings().shopRemoved ?? []), id] : platformSettings().shopRemoved });
+  setPlatformSettings({ shopProducts: toKeep(next), shopRemoved: SHOP_MODELS.some((p) => p.id === id) ? [...(platformSettings().shopRemoved ?? []), id] : platformSettings().shopRemoved });
   return { ok: true };
 }
 
@@ -329,7 +333,7 @@ export function placeOrder(input: Record<string, unknown>): { order: ShopOrderRe
   if (order.payment!.method === "online" && !email) return { error: "Enter your email to pay online. Paystack sends the receipt there." };
   // Counted stock goes down when the order is placed (and back up if it is cancelled).
   const stockLeft = moveStock(list, items, -1);
-  setPlatformSettings({ shopOrders: [...orders, order], shopOrderSeq: seq, shopProducts: stockLeft });
+  setPlatformSettings({ shopOrders: [...orders, order], shopOrderSeq: seq, shopProducts: toKeep(stockLeft) });
   return { order };
 }
 
@@ -347,7 +351,7 @@ export function setOrderStatus(id: string, status: unknown): ShopOrderRecord | {
   let list = products();
   const delta = order.status !== "cancelled" && next.status === "cancelled" ? 1 : order.status === "cancelled" && next.status !== "cancelled" ? -1 : 0;
   if (delta) list = moveStock(list, order.items, delta);
-  setPlatformSettings({ shopOrders: orders.map((o) => (o.id === id ? next : o)), shopProducts: list });
+  setPlatformSettings({ shopOrders: orders.map((o) => (o.id === id ? next : o)), shopProducts: toKeep(list) });
   return next;
 }
 
