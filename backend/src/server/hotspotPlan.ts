@@ -6,13 +6,14 @@ import { readGps } from "./gps";
 import crypto from "node:crypto";
 import { platformSettings, setPlatformSettings, type EstimateRecord, type PlanChoices, type PlanPrices, type PlanType } from "./store";
 import { examplePlanPrices, siteView } from "./siteSettings";
-import { LINK_KEY, LINK_TYPES, SEPARATE, counts, customLines, packageLines, planCatalog, planPackages, publishedPackages, type Picks } from "./planPackages";
+import { LINK_KEY, LINK_TYPES, SEPARATE, counts, customLines, packageLines, planCatalog, planPackages, planParts, publishedPackages, setupMakes, type Picks } from "./planPackages";
 import { PLAN_VIDEO_PATH, supabaseEnabled } from "./supabaseRemote";
 import { listProducts, shopCurrency } from "./shop";
 import { billingCurrency } from "./pricing";
 
-/** Public: what the Hotspot Plan page needs (prices, kinds of hotspot, ready-made setups, items to pick). */
-export function publicPlan() {
+/** Public: what the Hotspot Plan page needs (prices, kinds of hotspot, ready-made setups, items to pick).
+ *  withParts adds the long list for "Build my own setup"; the landing page does without it. */
+export function publicPlan(withParts = false) {
   const site = siteView();
   if (!site.nav.plan) return { open: false as const };
   return {
@@ -25,6 +26,8 @@ export function publicPlan() {
     examplePrices: examplePlanPrices(),
     catalog: planCatalog(site.planPrices),
     subscriptions: site.planSubs,
+    makes: setupMakes(site.planPrices),
+    parts: withParts ? planParts(site.planPrices) : undefined,
     // Charges the invoice leaves out: people agree them with their installer.
     separate: SEPARATE,
     installers: !!site.nav.installers,
@@ -161,7 +164,13 @@ export function createEstimate(input: Record<string, unknown>, who?: { customerI
     const r = customLines(input.items, site.planPrices);
     if ("error" in r) return r;
     const c = readChoices(input.choices);
-    made = { typeId: "custom", typeName: "Own selection", users: 0, lines: r.lines, total: r.total, choices: c.gps || c.landmark ? { ...DEFAULT_CHOICES, gps: c.gps, landmark: c.landmark } : undefined };
+    const users = Math.round(Number(input.users)) || 0;
+    if (!(users >= 0 && users <= 100000)) return { error: "Users must be 1 to 100,000, or empty." };
+    const make = setupMakes(site.planPrices).find((m) => m === input.make);
+    made = {
+      typeId: "custom", typeName: make ? `Own ${make} setup` : "Own setup", users, lines: r.lines, total: r.total,
+      choices: { ...DEFAULT_CHOICES, place: c.place, gps: c.gps, landmark: c.landmark, notes: c.notes, when: c.when, budget: c.budget },
+    };
   } else {
     const type = site.planTypes.find((t) => t.id === input.typeId);
     if (!type) return { error: "Choose the kind of hotspot." };

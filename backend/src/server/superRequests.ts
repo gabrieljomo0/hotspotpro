@@ -50,7 +50,7 @@ export function requestItems(now = Date.now()): RequestItem[] {
     out.push({
       key, kind: "estimate", id: e.id, at: e.createdAt, from: e.name, contact: person(e.name, e.phone, e.email),
       what: `Wants a hotspot set up · ${e.number}`, detail: [e.typeName, e.users > 0 ? `${e.users} users` : "", [e.location, e.region].filter(Boolean).join(", ")].filter(Boolean).join(" · "),
-      amount: e.total, waiting: !done && !over, state: done ? "Done" : over ? "Expired" : "Waiting",
+      amount: e.total || null, waiting: !done && !over, state: done ? "Done" : over ? "Expired" : "Waiting",
     });
   }
   for (const a of listInstallerApps()) out.push({

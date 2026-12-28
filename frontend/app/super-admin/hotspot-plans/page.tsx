@@ -27,11 +27,11 @@ type Estimate = {
 const WHEN: Record<string, string> = { now: "as soon as possible", month: "within a month", later: "later this year", checking: "just checking prices" };
 const LINK: Record<string, string> = { p2p: "point-to-point", p2mp: "point-to-multipoint", sector: "120° sector", omni: "360° omni" };
 function answers(c: NonNullable<Estimate["choices"]>, mode?: string) {
-  if (mode === "package" || mode === "custom") return c.linkType ? `links: ${LINK[c.linkType] ?? c.linkType}` : "";
+  if (mode === "package") return c.linkType ? `links: ${LINK[c.linkType] ?? c.linkType}` : "";
   return [
     c.place === "outdoor" ? "Outdoors" : c.place === "both" ? "Indoors and outdoors" : c.place ? "Indoors" : "",
     c.buildings ? `${c.buildings} building(s)${c.floors ? `, ${c.floors} floor(s)` : ""}` : "",
-    c.internet === "want" ? `wants Starlink (${c.starlink === "auto" ? "chosen for them" : c.starlink})` : c.internet === "have" ? "has internet" : "",
+    mode === "custom" ? "" : c.internet === "want" ? `wants Starlink (${c.starlink === "auto" ? "chosen for them" : c.starlink})` : c.internet === "have" ? "has internet" : "",
     c.power === "cuts" ? "frequent power cuts" : "",
     c.poles ? "needs poles" : "",
     c.linkType ? `links: ${LINK[c.linkType] ?? c.linkType}` : "",
@@ -112,7 +112,7 @@ export default function HotspotPlansPage() {
                   <p className="text-xs text-muted">{e.typeName}{e.users > 0 ? ` · ${e.users.toLocaleString(undefined)} users` : ""} · {ago(e.createdAt)}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-lg font-black">{cedis(e.total)}</span>
+                  <span className="text-right text-lg font-black">{e.total > 0 ? cedis(e.total) : "To price"}{e.total > 0 && e.lines.some((l) => !(l.price > 0)) && <span className="block text-xs font-semibold text-muted">some items to price</span>}</span>
                   <button type="button" className={quietButton} onClick={() => setOpen(open === e.id ? null : e.id)}>
                     {open === e.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Items
                   </button>
@@ -144,8 +144,8 @@ export default function HotspotPlansPage() {
                       <tr key={l.item} className="border-t border-line">
                         <td className="py-1.5">{l.item}</td>
                         <td className="py-1.5 text-right">{l.qty.toLocaleString(undefined)}{l.unit === "metre" ? " m" : ""}</td>
-                        <td className="py-1.5 text-right">{cedis(l.price)}</td>
-                        <td className="py-1.5 text-right font-semibold">{cedis(l.total)}</td>
+                        <td className="py-1.5 text-right">{l.price > 0 ? cedis(l.price) : ""}</td>
+                        <td className="py-1.5 text-right font-semibold">{l.price > 0 ? cedis(l.total) : "On request"}</td>
                       </tr>
                     ))}
                   </tbody>

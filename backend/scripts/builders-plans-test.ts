@@ -57,6 +57,18 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   const who = { location: "Town", region: "Region", name: "Test", phone: "0240000000" };
   const invoices = [{ mode: "package", packageId: "pk_std2" }, { typeId: "pt_estate", users: 60, choices: { place: "outdoor", poles: true } }, { mode: "custom", items: [{ key: "base:router", qty: 1 }, { key: "base:setup", qty: 1 }] }].map((x) => plan.createEstimate({ ...x, ...who }));
   check("no kind of invoice charges them, and each one names them apart", invoices.every((r) => "estimate" in r && !!r.estimate && !r.estimate.lines.some((l) => OFF.test(l.item)) && r.estimate.separate?.length === 4 && Math.abs(r.estimate.lines.reduce((s, l) => s + l.total, 0) - r.estimate.total) < 0.01), invoices);
+  // Build my own setup
+  const { listProducts } = await import("../src/server/shop");
+  const parts = plan.publicPlan(true);
+  const cudy = listProducts().find((s) => s.brand === "Cudy" && s.category === "Routers")!;
+  if (!parts.open) throw new Error("plan closed");
+  check("the makes with routers and access points can be chosen, camera makes can't", ["Cudy", "Ruijie Reyee", "MikroTik"].every((m) => open.makes.includes(m)) && !open.makes.includes("Hikvision"), open.makes);
+  check("the long list comes only when asked for, with items that have no price yet", open.parts === undefined && parts.parts!.some((c) => c.key === `shop:${cudy.id}` && c.brand === "Cudy" && c.price === 0) && !parts.parts!.some((c) => /^pole/i.test(c.name)));
+  const own = plan.createEstimate({ mode: "custom", make: "Cudy", users: 40, items: [{ key: "base:router", qty: 1 }, { key: `shop:${cudy.id}`, qty: 2, price: 1 }], choices: { place: "both", when: "month", budget: 9000, notes: "Two floors" }, ...who });
+  const e = "estimate" in own ? own.estimate : undefined;
+  check("an own setup keeps the items without a price, on request and out of the total", e?.typeName === "Own Cudy setup" && e.total === 1000 && e.lines.length === 2 && e.lines[1]!.price === 0 && e.lines[1]!.qty === 2, own);
+  check("and what they told us: users, place, when, budget and notes", e?.users === 40 && e.choices?.place === "both" && e.choices.when === "month" && e.choices.budget === 9000 && e.choices.notes === "Two floors", e);
+  check("a make we don't have and unknown items are refused", (() => { const r = plan.createEstimate({ mode: "custom", make: "<b>", items: [{ key: "base:router", qty: 1 }], ...who }); return "estimate" in r && r.estimate?.typeName === "Own setup"; })() && "error" in plan.createEstimate({ mode: "custom", items: [{ key: "shop:nope", qty: 1 }], ...who }));
   const old = { id: "pk_old1", name: "Old", description: "", aps: 1, lines: [{ key: "base:router", qty: 1, per: "job" as const }, { key: "base:setup", qty: 1, per: "job" as const }] };
   setPlatformSettings({ planPackages: [old] });
   const prices = site.siteView().planPrices;

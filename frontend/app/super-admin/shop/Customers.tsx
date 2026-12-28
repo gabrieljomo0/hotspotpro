@@ -27,7 +27,7 @@ const FILTERS: [string, string, (c: Customer) => boolean][] = [
   ["offers", "Agreed to offers", (c) => c.offers],
 ];
 const START: Record<Kind, string> = { invoice: "Hello {name}, this is about {number} of {total}. Shall we go ahead? Reply or call us.", offer: "" };
-const fill = (text: string, c: Customer) => text.replace(/\{name\}/g, () => c.name.split(" ")[0]).replace(/\{number\}/g, () => c.last?.number ?? "").replace(/\{total\}/g, () => (c.last ? `${c.last.currency} ${c.last.total.toFixed(2)}` : ""));
+const fill = (text: string, c: Customer) => text.replace(/\{name\}/g, () => c.name.split(" ")[0]).replace(/\{number\}/g, () => c.last?.number ?? "").replace(/\{total\}/g, () => (!c.last ? "" : c.last.total > 0 ? `${c.last.currency} ${c.last.total.toFixed(2)}` : "your own hotspot setup"));
 const STEP = 50;
 
 export function Customers({ query, cash }: { query: string; cash: (n: number, currency?: string) => string }) {
@@ -118,7 +118,7 @@ export function Customers({ query, cash }: { query: string; cash: (n: number, cu
             <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" aria-label={`Tick ${c.name}`} checked={ticked.includes(c.id)} onChange={() => setTicked((t) => (t.includes(c.id) ? t.filter((x) => x !== c.id) : [...t, c.id]))} />
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-baseline justify-between gap-x-3"><strong className="text-base text-ink [overflow-wrap:anywhere]">{c.name}</strong><a href={`tel:${c.phone}`} className="font-mono underline">{c.phone}</a></p>
-              <p className="mt-1 text-ink-2">{c.last ? <>{plural(c.orders, "order")}, {plural(c.invoices, "invoice")}. Last: <strong>{c.last.number}</strong>, {cash(c.last.total, c.last.currency)}, {dayText(c.last.at)}</> : "No order or invoice yet"}</p>
+              <p className="mt-1 text-ink-2">{c.last ? <>{plural(c.orders, "order")}, {plural(c.invoices, "invoice")}. Last: <strong>{c.last.number}</strong>, {c.last.total > 0 ? cash(c.last.total, c.last.currency) : "price on request"}, {dayText(c.last.at)}</> : "No order or invoice yet"}</p>
               <p className="mt-1 text-xs text-muted">Joined {dayText(c.createdAt)} · {REACH[c.reach]} · {c.offers ? "Agreed to offers" : "No offers"}{c.lastTextAt ? ` · Last text ${dayText(c.lastTextAt)}` : ""}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {c.reach !== "sms" && <a href={`https://wa.me/${intlDigits(c.phone)}${may(c) && message.trim() ? `?text=${encodeURIComponent(fill(message, c))}` : ""}`} target="_blank" rel="noreferrer" className={`${quietButton} inline-flex items-center gap-1.5 py-1.5!`} data-testid="customer-whatsapp"><MessageCircle size={14} /> WhatsApp</a>}

@@ -2,7 +2,7 @@
 
 // Hotspot Plan: three ways to a numbered invoice (estimate) to print or save as PDF:
 //   - a ready-made setup (Community standard with 1, 2, 3 or more access points; Super admin → Hotspot plans);
-//   - items ticked one by one (the basic items plus everything in the Shop);
+//   - a setup people build themselves: a make, the items and how many (BuildSetup.tsx; the basic items plus the Shop);
 //   - worked out from the kind of place, the number of users and the distance.
 // Prices come from Super admin → Website and Shop. The sums match backend/src/server/hotspotPlan.ts and
 // planPackages.ts; the server works the invoice out again from its own prices.
@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, UserRound, Building2, Calculator, Church, Coffee, Download, Home, ListChecks, Package, Printer, School, Wifi, X, type LucideIcon } from "lucide-react";
 
 import { TowerLoading } from "@/components/TowerLoader";
+import { BuildSetup, type Part } from "./BuildSetup";
 import { MeasureDistance, PlaceLocation, type Gps } from "./PlaceLocation";
 import { SetupCover, SetupGallery, SetupVideo } from "./SetupMedia";
 import { BUSINESS_LOCATION } from "@/lib/siteContact";
@@ -44,6 +45,11 @@ const LINKS: { id: LinkType; title: string; hint: string }[] = [
   { id: "sector", title: "120° sector", hint: "Covers a wide slice of the area" },
   { id: "omni", title: "360° omni", hint: "Covers all round the base" },
 ];
+const PLACES: { id: Choices["place"]; title: string; hint: string }[] = [
+  { id: "indoor", title: "Indoors", hint: "Rooms, offices, hostel" },
+  { id: "outdoor", title: "Outdoors", hint: "Open area, market, community" },
+  { id: "both", title: "Both", hint: "Rooms and the compound" },
+];
 const WHEN: { id: NonNullable<Choices["when"]>; title: string; hint: string }[] = [
   { id: "now", title: "As soon as possible", hint: "Within two weeks" },
   { id: "month", title: "Within a month", hint: "We plan the visit with you" },
@@ -62,7 +68,7 @@ type PlanPackage = {
   id: string; name: string; description: string; aps: number; chooseAps?: boolean; lines: { key: string; qty: number; per: Per }[];
   tier?: string; placeTypeId?: string; users?: number; details?: string; photos?: string[]; videoUrl?: string; from?: number; notPriced?: string[];
 };
-type Plan = { prices: Prices; types: PlanType[]; packages: PlanPackage[]; catalog: CatalogItem[]; subscriptions?: Sub[]; videoUpload?: boolean; examplePrices?: boolean; separate?: string[]; installers?: boolean };
+type Plan = { prices: Prices; types: PlanType[]; packages: PlanPackage[]; catalog: CatalogItem[]; parts: Part[]; makes: string[]; subscriptions?: Sub[]; videoUpload?: boolean; examplePrices?: boolean; separate?: string[]; installers?: boolean };
 type Mode = "package" | "custom" | "calculator";
 
 const cedis = (n: number) => platformMoney(n);
@@ -76,12 +82,12 @@ const ICONS: LucideIcon[] = [Coffee, Building2, School, Building2, Church, Home]
 const round = (n: number) => Math.round(n * 100) / 100;
 
 /** Chosen catalog items as invoice lines (same as toLines in backend/src/server/planPackages.ts). */
-function toLines(rows: { key: string; qty: number }[], catalog: CatalogItem[]): Line[] {
+function toLines(rows: { key: string; qty: number }[], catalog: Part[], onRequest = false): Line[] {
   const byKey = new Map(catalog.map((c) => [c.key, c]));
   const merged = new Map<string, number>();
   for (const r of rows) {
     const item = byKey.get(r.key);
-    if (!item || !(item.price > 0) || !(r.qty > 0)) continue;
+    if (!item || !(onRequest || item.price > 0) || !(r.qty > 0)) continue;
     merged.set(r.key, (merged.get(r.key) ?? 0) + r.qty);
   }
   return [...merged].map(([key, qty]) => {
@@ -220,8 +226,10 @@ function Separate({ items, installers }: { items?: string[]; installers?: boolea
   );
 }
 
+/** The items with their prices. One without a price yet says "On request", and the total says it is not all. */
 function LinesTable({ lines, total }: { lines: Line[]; total: number }) {
-  return (
+  const ask = lines.filter((l) => !(l.price > 0)).length;
+  return (<>
     <table className="w-full text-left text-xs sm:text-sm">
       <thead className="border-b border-line text-muted">
         <tr>
@@ -236,19 +244,20 @@ function LinesTable({ lines, total }: { lines: Line[]; total: number }) {
           <tr key={l.item} className="border-b border-line">
             <td className="py-2.5 pr-2">{l.item}</td>
             <td className="whitespace-nowrap py-2.5 pr-2 text-right">{l.qty.toLocaleString(undefined)} {l.unit === "metre" ? "m" : ""}</td>
-            <td className="whitespace-nowrap py-2.5 pr-2 text-right">{cedis(l.price)}</td>
-            <td className="whitespace-nowrap py-2.5 text-right font-semibold">{cedis(l.total)}</td>
+            <td className="whitespace-nowrap py-2.5 pr-2 text-right">{l.price > 0 ? cedis(l.price) : ""}</td>
+            <td className="whitespace-nowrap py-2.5 text-right font-semibold">{l.price > 0 ? cedis(l.total) : "On request"}</td>
           </tr>
         ))}
       </tbody>
       <tfoot>
         <tr>
-          <td colSpan={2} className="pr-3 pt-4 text-right font-bold">Expected total</td>
-          <td colSpan={2} className="whitespace-nowrap pt-4 text-right text-xl font-black" data-testid="plan-total">{cedis(total)}</td>
+          <td colSpan={2} className="pr-3 pt-4 text-right font-bold">{ask && total > 0 ? "Total so far" : "Expected total"}</td>
+          <td colSpan={2} className="whitespace-nowrap pt-4 text-right text-xl font-black" data-testid="plan-total">{total > 0 ? cedis(total) : "On request"}</td>
         </tr>
       </tfoot>
     </table>
-  );
+    {ask > 0 && <p className="mt-3 rounded-lg bg-tint px-3 py-2 text-sm" data-testid="plan-on-request">We will send you the price of the {ask === 1 ? "item" : `${ask} items`} marked &quot;On request&quot;.</p>}
+  </>);
 }
 
 function choiceText(c: Choices) {
@@ -378,8 +387,10 @@ export function HotspotPlan() {
   const [mode, setMode] = useState<Mode>("package");
   const [packageId, setPackageId] = useState("");
   const [moreAps, setMoreAps] = useState(4);
-  /** Ticked items and how many of each, for "Choose my own items". */
+  /** Chosen items and how many of each, the make and the users, for "Build my own setup". */
   const [picked, setPicked] = useState<Record<string, number>>({});
+  const [make, setMake] = useState("");
+  const [ownUsers, setOwnUsers] = useState(0);
   const [placeFilter, setPlaceFilter] = useState("");
   const [tierFilter, setTierFilter] = useState("");
   const [kitFilter, setKitFilter] = useState("");
@@ -402,19 +413,21 @@ export function HotspotPlan() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/plan", { cache: "no-store" })
+    fetch("/api/plan?parts=1", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: (Plan & { open: boolean }) | null) => {
         if (cancelled) return;
-        const p = d?.open ? d : null;
+        const p = d?.open ? { ...d, parts: d.parts ?? [], makes: d.makes ?? [] } : null;
         setPlan(p);
         if (p?.types[0]) { setTypeId(p.types[0].id); setUsers(p.types[0].defaultUsers); }
-        // ?setup=<id> (from the landing page) opens that setup; ?design=1 opens "design my own".
+        // ?setup=<id> (from the landing page) opens that setup; ?build=1 (&make=Cudy) opens "Build my own setup"; ?design=1 "Work it out for me".
         const q = new URLSearchParams(window.location.search);
         const wanted = p?.packages.find((k) => k.id === q.get("setup")) ?? p?.packages[0];
         if (wanted) { setPackageId(wanted.id); setMoreAps(wanted.aps); }
         if (p && q.get("design")) setMode("calculator");
-        if (p && q.get("cart")) setMode("custom");
+        if (p && (q.get("cart") || q.get("build"))) setMode("custom");
+        const m = p?.makes.find((x) => x.toLowerCase() === q.get("make")?.toLowerCase());
+        if (m) setMake(m);
         if (p && !p.packages.length) setMode("custom");
       })
       .catch(() => { if (!cancelled) setPlan(null); });
@@ -426,7 +439,7 @@ export function HotspotPlan() {
   if (plan && cart.length && !cartUsed) {
     setCartUsed(true);
     if (new URLSearchParams(window.location.search).get("cart")) {
-      setPicked(Object.fromEntries(cart.filter((l) => plan.catalog.some((c) => c.key === `shop:${l.productId}`)).map((l) => [`shop:${l.productId}`, l.qty])));
+      setPicked(Object.fromEntries(cart.filter((l) => plan.parts.some((c) => c.key === `shop:${l.productId}`)).map((l) => [`shop:${l.productId}`, l.qty])));
     }
   }
 
@@ -441,14 +454,9 @@ export function HotspotPlan() {
   }, [plan, pkg, moreAps, choices]);
   const fromPicked = useMemo(() => {
     if (!plan) return null;
-    const lines = toLines(Object.entries(picked).map(([key, qty]) => ({ key, qty })), plan.catalog);
+    const lines = toLines(Object.entries(picked).map(([key, qty]) => ({ key, qty })), plan.parts, true);
     return { lines, total: round(lines.reduce((s, l) => s + l.total, 0)) };
   }, [plan, picked]);
-  const groups = useMemo(() => {
-    const out = new Map<string, CatalogItem[]>();
-    for (const c of plan?.catalog ?? []) out.set(c.category, [...(out.get(c.category) ?? []), c]);
-    return [...out];
-  }, [plan]);
   const current = mode === "package" ? fromPackage : mode === "custom" ? fromPicked : estimate;
   const setChoice = (patch: Partial<Choices>) => setChoices((c) => ({ ...c, ...patch }));
   const kits = plan ? ([
@@ -465,7 +473,7 @@ export function HotspotPlan() {
   const pkgHasStarlink = !!pkg && !!kitOf(pkg);
   const linksNeeded = mode === "package" ? (fromPackage?.summary.links ?? 0) > 0 : (estimate?.summary.links ?? 0) > 0;
 
-  /** Access point, router and link devices (shared by "Ready-made setup" and "Design my own"). */
+  /** Access point, router and link devices (shared by "Ready-made setup" and "Work it out for me"). */
   const equipment = (
     <>
       {apChoices.length > 0 && (
@@ -504,11 +512,11 @@ export function HotspotPlan() {
   let step = 0;
   const n = () => ++step;
 
-  /** Start "Choose my own items" from the chosen setup, to add or take away items. */
+  /** Start "Build my own setup" from the chosen setup, to add or take away items. */
   function editSetup() {
     if (!fromPackage) return;
     const next: Record<string, number> = {};
-    for (const r of fromPackage.rows) if (plan?.catalog.some((c) => c.key === r.key)) next[r.key] = (next[r.key] ?? 0) + r.qty;
+    for (const r of fromPackage.rows) if (plan?.parts.some((c) => c.key === r.key)) next[r.key] = (next[r.key] ?? 0) + r.qty;
     setPicked(next);
     setMode("custom");
   }
@@ -526,7 +534,7 @@ export function HotspotPlan() {
           ...(mode === "package"
             ? { mode, packageId, aps: moreAps, choices }
             : mode === "custom"
-              ? { mode, items: Object.entries(picked).map(([key, qty]) => ({ key, qty })), choices: { gps: choices.gps } }
+              ? { mode, make, users: ownUsers, items: Object.entries(picked).map(([key, qty]) => ({ key, qty })), choices: { place: choices.place, gps: choices.gps, when: choices.when, budget: choices.budget, notes: choices.notes } }
               : { typeId, users, distance, choices }),
         }),
       });
@@ -611,6 +619,8 @@ export function HotspotPlan() {
                 {invoice.choices?.landmark && <p className="text-sm">{invoice.choices.landmark}</p>}
                 {invoice.choices?.gps && <p className="text-sm">Map: {invoice.choices.gps.lat}, {invoice.choices.gps.lng}</p>}
                 {invoice.choices?.when && <p className="text-sm">Wanted: {WHEN.find((w) => w.id === invoice.choices!.when)?.title}</p>}
+                {invoice.mode === "custom" && invoice.choices && <p className="text-sm">{invoice.choices.place === "both" ? "Indoors and outdoors" : invoice.choices.place === "outdoor" ? "Outdoors" : "Indoors"}{invoice.choices.budget ? ` · Budget ${platformMoney(invoice.choices.budget, 0)}` : ""}</p>}
+                {invoice.mode === "custom" && invoice.choices?.notes && <p className="whitespace-pre-line text-sm">{invoice.choices.notes}</p>}
                 {invoice.mode === "custom" && <p className="text-sm">{invoice.lines.length} item{invoice.lines.length === 1 ? "" : "s"} chosen</p>}
               </div>
             </div>
@@ -643,8 +653,8 @@ export function HotspotPlan() {
           <p className="font-bold uppercase tracking-widest text-muted">Hotspot Plan</p>
           <h1 className="mt-3 max-w-3xl text-4xl font-black leading-tight md:text-5xl">What will your hotspot cost?</h1>
           <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
-            Pick a ready-made setup, tick the items you want, or let us work it out from your users and distance. You see
-            the price of every item straight away, then get an invoice you can print or save.
+            Pick a ready-made setup, build your own with the make and items you want, or let us work it out from your
+            users and distance. Then get an invoice you can print or save.
           </p>
         </div>
       </section>
@@ -663,8 +673,8 @@ export function HotspotPlan() {
             <div className="mb-8 grid gap-2 sm:grid-cols-3" role="tablist" aria-label="How to make your invoice">
               {([
                 { id: "package", label: "Ready-made setup", hint: "Pick one of ours", Icon: Package, off: !plan.packages.length },
-                { id: "custom", label: "Choose my own items", hint: "Tick what you need", Icon: ListChecks, off: false },
-                { id: "calculator", label: "Design my own", hint: "Tell us about your site", Icon: Calculator, off: !plan.types.length },
+                { id: "custom", label: "Build my own setup", hint: "Pick the make and the items", Icon: ListChecks, off: false },
+                { id: "calculator", label: "Work it out for me", hint: "Tell us about your site", Icon: Calculator, off: !plan.types.length },
               ] as const).filter((t) => !t.off).map(({ id, label, hint, Icon }) => (
                 <button
                   key={id}
@@ -798,60 +808,27 @@ export function HotspotPlan() {
 
             {mode === "custom" && (
               <>
-                <h2 className="mt-8 text-xl font-black">{n()}. Tick the items you want</h2>
-                <p className="mt-1 text-sm text-muted">Set how many of each. The price of every item shows beside it.</p>
-                <div className="mt-4 space-y-6" data-testid="plan-items">
-                  {groups.map(([category, items]) => (
-                    <div key={category}>
-                      <p className="mb-2 text-xs font-bold uppercase tracking-widest text-muted">{category}</p>
-                      <ul className="divide-y divide-line rounded-lg border border-line">
-                        {items.map((c) => {
-                          const qty = picked[c.key] ?? 0;
-                          const on = qty > 0;
-                          return (
-                            <li key={c.key} className={`flex flex-wrap items-center gap-3 px-3 py-2.5 ${on ? "bg-tint/40" : ""}`} data-testid="plan-item">
-                              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-                                <input
-                                  type="checkbox"
-                                  checked={on}
-                                  onChange={(e) => setPicked((cur) => {
-                                    const next = { ...cur };
-                                    if (e.target.checked) next[c.key] = c.unit === "metre" ? Math.max(1, plan.prices.cableMetersPerAp) : 1; else delete next[c.key];
-                                    return next;
-                                  })}
-                                  className="h-5 w-5 shrink-0 accent-[var(--color-primary)]"
-                                  aria-label={c.name}
-                                />
-                                {c.photoUrl && (
-                                  // eslint-disable-next-line @next/next/no-img-element
-                                  <img src={c.photoUrl} alt="" className="h-10 w-10 shrink-0 rounded bg-white object-contain" loading="lazy" />
-                                )}
-                                <span className="min-w-0">
-                                  <span className="block truncate text-sm font-semibold">{c.name}</span>
-                                  <span className="block text-xs text-muted">{cedis(c.price)} {c.unit === "piece" ? "each" : `per ${c.unit}`}</span>
-                                </span>
-                              </label>
-                              {on && (
-                                <span className="flex items-center gap-2">
-                                  <input
-                                    type="number"
-                                    min={1}
-                                    max={100000}
-                                    value={qty}
-                                    onChange={(e) => setPicked((cur) => ({ ...cur, [c.key]: Math.max(1, Math.min(100000, Math.round(Number(e.target.value)) || 1)) }))}
-                                    className="h-10 w-24 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-                                    aria-label={`How many: ${c.name}`}
-                                    data-testid="plan-item-qty"
-                                  />
-                                  <span className="w-24 text-right text-sm font-bold">{cedis(c.price * qty)}</span>
-                                </span>
-                              )}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  ))}
+                <BuildSetup parts={plan.parts} makes={plan.makes} make={make} onMake={setMake} picked={picked} onPicked={setPicked} cableStart={plan.prices.cableMetersPerAp} steps={[n(), n()]} />
+                <h2 className="mt-8 text-xl font-black">{n()}. Tell us more</h2>
+                <div className="mt-4 grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Indoors, outdoors or both">
+                  {PLACES.map((p) => <ChoiceCard key={p.id} on={choices.place === p.id} title={p.title} hint={p.hint} onPick={() => setChoice({ place: p.id })} testid="build-place" />)}
+                </div>
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                  <label className="text-sm font-semibold">About how many users? (optional)
+                    <input type="number" min={1} max={100000} className={`${field} mt-1`} value={ownUsers || ""} placeholder="e.g. 40" onChange={(e) => setOwnUsers(Math.max(0, Math.min(100000, Math.round(Number(e.target.value)) || 0)))} data-testid="build-users" />
+                  </label>
+                  <label className="text-sm font-semibold">When do you want it? (optional)
+                    <select className={`${field} mt-1`} value={choices.when ?? ""} onChange={(e) => setChoice({ when: (e.target.value || undefined) as Choices["when"] })} data-testid="build-when">
+                      <option value="">Not decided</option>
+                      {WHEN.map((w) => <option key={w.id} value={w.id}>{w.title}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-sm font-semibold">Your budget ({currencyLabel()}, optional)
+                    <input type="number" min={0} className={`${field} mt-1`} value={choices.budget ?? ""} onChange={(e) => setChoice({ budget: Math.max(0, Math.round(Number(e.target.value)) || 0) || undefined })} data-testid="build-budget" />
+                  </label>
+                  <label className="text-sm font-semibold sm:col-span-3">Anything else you want in your setup? (optional)
+                    <textarea className="mt-1 min-h-20 w-full rounded-lg border border-line bg-surface px-4 py-3 text-sm outline-none focus:border-focus" maxLength={1000} value={choices.notes ?? ""} onChange={(e) => setChoice({ notes: e.target.value })} placeholder="e.g. an item that is not on the list, how the place looks, how far apart the buildings are…" data-testid="build-notes" />
+                  </label>
                 </div>
               </>
             )}
@@ -883,9 +860,7 @@ export function HotspotPlan() {
 
             <h2 className="mt-8 text-xl font-black">{n()}. Where will people use the WiFi?</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Indoors, outdoors or both">
-              <ChoiceCard on={choices.place === "indoor"} title="Indoors" hint="Rooms, offices, hostel" onPick={() => setChoice({ place: "indoor" })} testid="plan-place" />
-              <ChoiceCard on={choices.place === "outdoor"} title="Outdoors" hint="Open area, market, community" onPick={() => setChoice({ place: "outdoor" })} testid="plan-place" />
-              <ChoiceCard on={choices.place === "both"} title="Both" hint="Rooms and the compound" onPick={() => setChoice({ place: "both" })} testid="plan-place" />
+              {PLACES.map((p) => <ChoiceCard key={p.id} on={choices.place === p.id} title={p.title} hint={p.hint} onPick={() => setChoice({ place: p.id })} testid="plan-place" />)}
             </div>
             {choices.place !== "outdoor" && (
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -1017,13 +992,13 @@ export function HotspotPlan() {
               {mode === "package"
                 ? `${pkg?.name ?? ""}${pkg?.chooseAps ? ` · ${fromPackage?.aps} ${isSets(pkg) ? "setups" : "access points"}` : ""}`
                 : mode === "custom"
-                  ? "Own selection"
+                  ? `Own ${make ? `${make} ` : ""}setup`
                   : `${type?.name ?? ""} · ${users.toLocaleString(undefined)} users${distance > 0 ? ` · ${distance.toLocaleString(undefined)} m` : ""}`}
             </p>
             {current.lines.length ? (
               <div className="mt-4"><LinesTable lines={current.lines} total={current.total} /><NotPriced items={mode === "package" ? pkg?.notPriced : mode === "calculator" ? estimate?.notPriced : undefined} /><Separate items={plan.separate} installers={plan.installers} /></div>
             ) : (
-              <p className="mt-4 text-sm text-muted" data-testid="plan-nothing">Tick the items you want and they show here with their prices.</p>
+              <p className="mt-4 text-sm text-muted" data-testid="plan-nothing">Add the items you want and they show here with their prices.</p>
             )}
             <p className="mt-4 text-xs leading-5 text-muted">{plan.examplePrices ? "These are example prices, to give you an idea. We confirm the real ones with you before any work." : "An estimate. Final prices depend on the site survey and distances."}</p>
           </aside>

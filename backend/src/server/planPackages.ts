@@ -61,6 +61,35 @@ export function planCatalog(p: PlanPrices, includeHidden = false): CatalogItem[]
   return [...base, ...shop];
 }
 
+/** Where our basic items go among the Shop's categories on "Build my own setup", and whose make they are. */
+const PART_OF: Record<string, [category: string, brand?: string]> = {
+  "base:starlinkStandard": ["Starlink", "Starlink"], "base:starlinkMini": ["Starlink", "Starlink"], "base:router": ["Routers", "MikroTik"],
+  "base:accessPoint": ["Access points"], "base:outdoorAccessPoint": ["Access points"], "base:poeSwitch": ["Switches"],
+  "base:poe": ["Power & UPS"], "base:powerBackup": ["Power & UPS"], "base:cableRun": ["Cables & accessories"], "base:patchCable": ["Cables & accessories"], "base:cable": ["Cables & accessories"],
+  "base:p2pLink": ["CPE & wireless bridges"], "base:p2mp": ["CPE & wireless bridges"], "base:sector": ["CPE & wireless bridges"], "base:omni": ["CPE & wireless bridges"],
+};
+export type PlanPart = Omit<CatalogItem, "base"> & { brand?: string };
+
+/** Everything people can put in a setup of their own: our basic items and every Shop item on show, by make.
+ *  An item without a price yet is there too, with price 0: it goes on the invoice as "on request". */
+export function planParts(p: PlanPrices): PlanPart[] {
+  const shop = new Map(listProducts().map((s) => [`shop:${s.id}`, s]));
+  return planCatalog(p, true).flatMap(({ base, ...c }) => {
+    if (base) return [{ ...c, category: PART_OF[c.key]?.[0] ?? "Starlink", brand: PART_OF[c.key]?.[1] }];
+    const s = shop.get(c.key)!;
+    // Poles are agreed with the installer (SEPARATE); sold-out items can't be asked for.
+    if (!s.show || (!s.starter && !s.available) || /^pole\b/i.test(s.name)) return [];
+    return [{ ...c, brand: s.brand || undefined }];
+  });
+}
+
+/** Makes someone can build a whole hotspot from: the ones with both a router and an access point. */
+export function setupMakes(p: PlanPrices): string[] {
+  const has = new Map<string, Set<string>>();
+  for (const c of planParts(p)) if (c.brand && c.key.startsWith("shop:")) has.set(c.brand, (has.get(c.brand) ?? new Set()).add(c.category));
+  return [...has].filter(([, k]) => k.has("Routers") && k.has("Access points")).map(([b]) => b).sort((a, b) => a.localeCompare(b));
+}
+
 export const LINK_TYPES = ["p2p", "p2mp", "sector", "omni"] as const;
 export type LinkType = (typeof LINK_TYPES)[number];
 export const LINK_KEY: Record<LinkType, string> = { p2p: "base:p2pLink", p2mp: "base:p2mp", sector: "base:sector", omni: "base:omni" };
@@ -166,12 +195,12 @@ function videoUrl(v: unknown): string | undefined | { error: string } {
 }
 
 /** Turns chosen catalog items into invoice lines (same key twice adds up; unknown or unpriced keys are left out). */
-function toLines(rows: Array<{ key: string; qty: number }>, catalog: CatalogItem[]): Line[] {
+function toLines(rows: Array<{ key: string; qty: number }>, catalog: Array<Omit<CatalogItem, "base">>, onRequest = false): Line[] {
   const byKey = new Map(catalog.map((c) => [c.key, c]));
   const merged = new Map<string, number>();
   for (const r of rows) {
     const item = byKey.get(r.key);
-    if (!item || !(item.price > 0) || !(r.qty > 0)) continue;
+    if (!item || !(onRequest || item.price > 0) || !(r.qty > 0)) continue;
     merged.set(r.key, (merged.get(r.key) ?? 0) + r.qty);
   }
   return [...merged].map(([key, qty]) => {
@@ -206,7 +235,7 @@ export function packageLines(pkg: PlanPackageRecord, apsWanted: number, p: PlanP
   return { aps, lines, total: round(lines.reduce((s, l) => s + l.total, 0)), summary: summaryOf(rows, aps, p), notPriced: unpricedNeeds(rows, p) };
 }
 
-/** Items picked one by one. */
+/** Items picked one by one. Ones without a price yet stay on the list at 0 ("on request"). */
 export function customLines(items: unknown, p: PlanPrices): { lines: Line[]; total: number } | { error: string } {
   const list = Array.isArray(items) ? items.slice(0, 200) : [];
   const rows: Array<{ key: string; qty: number }> = [];
@@ -216,8 +245,8 @@ export function customLines(items: unknown, p: PlanPrices): { lines: Line[]; tot
     if (typeof r.key !== "string" || !(qty >= 1 && qty <= MAX_QTY)) return { error: "Each item needs a quantity from 1 up." };
     rows.push({ key: r.key, qty });
   }
-  const lines = toLines(rows, planCatalog(p));
-  if (!lines.length) return { error: "Tick at least one item for your invoice." };
+  const lines = toLines(rows, planParts(p), true);
+  if (!lines.length) return { error: "Pick at least one item for your setup." };
   return { lines, total: round(lines.reduce((s, l) => s + l.total, 0)) };
 }
 

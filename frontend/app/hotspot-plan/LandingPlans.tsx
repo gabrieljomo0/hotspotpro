@@ -1,17 +1,17 @@
 "use client";
 
 // The landing page's Hotspot Plan section: the ready-made setups the super admin published
-// (Super admin → Hotspot plans), each opening on the Hotspot Plan page, and a way to design your own.
+// (Super admin → Hotspot plans), each opening on the Hotspot Plan page, and a way to build your own.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Calculator } from "lucide-react";
+import { ArrowRight, ListChecks } from "lucide-react";
 
 import { SetupCover } from "./SetupMedia";
 import { platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
 type Setup = { id: string; name: string; description: string; tier?: string; placeTypeId?: string; users?: number; photos?: string[]; chooseAps?: boolean; from?: number; notPriced?: string[] };
-type Plan = { open: boolean; examplePrices?: boolean; separate?: string[]; packages?: Setup[]; types?: { id: string; name: string }[] };
+type Plan = { open: boolean; examplePrices?: boolean; separate?: string[]; packages?: Setup[]; makes?: string[]; types?: { id: string; name: string }[] };
 
 const cedis = (n: number) => platformMoney(n, 0);
 
@@ -36,12 +36,18 @@ export function LandingPlans() {
           <div>
             <p className="font-bold uppercase tracking-widest text-muted">Hotspot plans</p>
             <h2 className="mt-2 text-3xl font-black tracking-tight md:text-4xl">Ready-made hotspot setups</h2>
-            <p className="mt-2 max-w-2xl text-muted">See what each setup includes, get an estimate and print it. Or design your own.{plan.separate?.length ? " Prices are for the equipment. The service charge, poles and transport are agreed with your installer." : ""}</p>
+            <p className="mt-2 max-w-2xl text-muted">See what each setup includes, get an estimate and print it. Or build your own with the make and items you want.{plan.separate?.length ? " Prices are for the equipment. The service charge, poles and transport are agreed with your installer." : ""}</p>
           </div>
-          <Link href="/hotspot-plan?design=1" className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover" data-testid="landing-plans-design">
-            <Calculator size={16} /> Design my own
+          <Link href="/hotspot-plan?build=1" className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover" data-testid="landing-plans-design">
+            <ListChecks size={16} /> Build my own setup
           </Link>
         </div>
+        {!!plan.makes?.length && (
+          <div className="mt-6 flex flex-wrap items-center gap-2" data-testid="landing-plans-makes">
+            <span className="text-sm font-bold">Build with:</span>
+            {plan.makes.map((m) => <Link key={m} href={`/hotspot-plan?build=1&make=${encodeURIComponent(m)}`} className="rounded-full border border-line px-3 py-1.5 text-sm font-semibold hover:border-line-strong hover:bg-soft">{m}</Link>)}
+          </div>
+        )}
         {setups.length > 0 && (
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {setups.map((s) => {

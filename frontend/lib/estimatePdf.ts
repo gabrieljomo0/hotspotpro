@@ -40,11 +40,13 @@ export function estimatePdf(e: PdfEstimate, opt: { currency: string; address: st
   for (const l of e.lines) {
     const names = wrap(plain(l.item), 10, 255);
     if (room(names.length * 13 + 8)) head();
-    put(`${l.qty.toLocaleString("en-GB")}${l.unit === "metre" ? " m" : ""}`, 350, 10, { right: true }); put(cash(l.price), 445, 10, { right: true }); put(cash(l.total), RIGHT, 10, { right: true });
+    put(`${l.qty.toLocaleString("en-GB")}${l.unit === "metre" ? " m" : ""}`, 350, 10, { right: true }); if (l.price > 0) put(cash(l.price), 445, 10, { right: true }); put(l.price > 0 ? cash(l.total) : "On request", RIGHT, 10, { right: true });
     for (const n of names) { put(n, L, 10); y -= 13; }
     y += 5; rule(); y -= 15;
   }
-  room(40); y -= 6; put("Expected total", 380, 11, { bold: true, right: true }); put(cash(e.total), RIGHT, 14, { bold: true, right: true }); y -= 26;
+  room(40); y -= 6; const ask = e.lines.filter((l) => !(l.price > 0)).length;
+  put(ask && e.total > 0 ? "Total so far" : "Expected total", 380, 11, { bold: true, right: true }); put(e.total > 0 ? cash(e.total) : "On request", RIGHT, 14, { bold: true, right: true }); y -= 26;
+  if (ask) { para(`We will send you the price of the ${ask === 1 ? "item" : `${ask} items`} marked "On request".`, 10, false); y -= 6; }
   if (e.notPriced?.length) { para(`Not in this total: ${e.notPriced.join(", ")}. We give you the price after the site survey.`, 10, false); y -= 6; }
   if (e.separate?.length) {
     room(34 + e.separate.length * 14);
