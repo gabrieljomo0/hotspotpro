@@ -31,8 +31,10 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   check("every id is used once", new Set(ids).size === ids.length, ids.filter((x, i) => ids.indexOf(x) !== i));
   for (const [brand, least] of [["Hikvision", 90], ["Dahua", 60], ["Leviton", 1], ["Molex", 1], ["D-Link", 1]] as const) {
     const mine = SHOP_MODELS.filter((p) => p.brand === brand);
-    check(`${brand}: listed without a price or a photo that is not there, every one with a real category`, mine.length >= least && mine.every((p) => p.starter && !p.price && !p.photoUrl && p.description && (shop.SHOP_CATEGORIES as readonly string[]).includes(p.category)), mine.length);
+    check(`${brand}: listed without a price, every one with a real category`, mine.length >= least && mine.every((p) => p.starter && !p.price && p.description && (shop.SHOP_CATEGORIES as readonly string[]).includes(p.category)), mine.length);
   }
+  const cctv = SHOP_MODELS.filter((p) => p.brand === "Hikvision" || p.brand === "Dahua");
+  check("Hikvision and Dahua: all but 12 have the maker's photo", cctv.length === 164 && cctv.filter((p) => p.photoUrl).length === 152, cctv.filter((p) => !p.photoUrl).map((p) => p.id));
   check("every photo in the list is on the site", SHOP_MODELS.every((p) => !p.photoUrl || fs.existsSync(path.join(process.cwd(), "../frontend/public", p.photoUrl))));
 
   // Promotions

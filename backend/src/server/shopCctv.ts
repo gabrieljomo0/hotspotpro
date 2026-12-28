@@ -1,5 +1,6 @@
 // CCTV and branded cable for the Shop: Hikvision, Dahua, and network cable from more makers. Models and facts come from
-// each maker's own product list. No photos yet and no prices: the super admin adds both under Super admin → Shop.
+// each maker's own product list, and the Hikvision and Dahua photos too (frontend/public/shop). The models in NO_CCTV_PHOTO
+// have none there. No prices: the super admin adds them under Super admin → Shop.
 // Put together in shopModels.ts.
 
 import { CABLE, LINK, POWER, SW, type Model } from "./shopCatalog";
@@ -9,6 +10,12 @@ const CAM = "CCTV cameras", REC = "CCTV recorders", BELL = "Video intercoms", RA
 /** One maker's items: [model, category, description]. The id comes from the model. */
 const by = (brand: string, short: string, list: Array<[model: string, category: string, description: string]>): Model[] =>
   list.map(([model, category, description]) => [`${short}-${model.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`, `${brand} ${model}`, category, description]);
+
+/** Models the maker shows no photo of its own for (ids as in the lists below). */
+export const NO_CCTV_PHOTO = [
+  "hk-ds-2xs6a47g1-ls-c36s80", "hk-ds-2xs6a47g1-izs-c36s80", "hk-ds-7104ni-q1-4p-m", "hk-ds-3e0105p-e-m-c", "hk-ds-3e0318p-e-m-c", "hk-ds-3e0505p-e-m-b",
+  "hk-ds-3e0510p-e-m-b", "hk-ds-3e0518p-e-m-b", "hk-ds-3e0526p-e-m-b", "dh-hac-hfw1200t", "dh-hac-hdw1200trq", "dh-pfs3005-4et-60",
+];
 
 export const HIKVISION: Model[] = by("Hikvision", "hk", [
   // Network (IP) cameras
