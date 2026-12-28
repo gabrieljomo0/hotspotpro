@@ -47,7 +47,11 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   const from = Object.fromEntries(open.packages.map((k) => [k.id, k.from]));
   // cable run 30 m × 6 = 180, short cables 3 × 10 = 30
   check("home, mini and standard plans add up from the equipment prices", from.pk_homemini === 3760 && from.pk_homestd === 5760 && from.pk_mini === 4060 && from.pk_std1 === 6060, from);
-  check("more setups add access points and link devices, sharing the Starlink and MikroTik", from.pk_std2 === 5000 + 2 * (800 + 50 + 30 + 300 + 360) && from.pk_std4 === 5000 + 4 * 1540 && open.packages.find((k) => k.id === "pk_stdmore")?.chooseAps === true, from);
+  check("every setup is a full set of its own, so the price doubles with two", from.pk_std2 === 2 * 6060 && from.pk_std4 === 4 * 6060 && from.pk_stdmore === 5 * 6060 && open.packages.find((k) => k.id === "pk_stdmore")?.chooseAps === true, from);
+  const std = packs.planPackages(site.siteView().planPrices).packages.find((k) => k.id === "pk_stdmore")!;
+  const six = packs.packageLines(std, 6, site.siteView().planPrices, { subscriptionId: "sub_500" });
+  const qty = (t: string) => six.lines.find((l) => l.item.includes(t))?.qty;
+  check("6 setups: 6 Starlinks with 6 subscriptions, 6 routers, no link devices or switches", qty("Standard kit") === 6 && qty("subscription") === 6 && qty("MikroTik") === 6 && six.summary.links === 0 && six.summary.switches === 0, six);
   const OFF = /install|setup and|pole|transport/i;
   check("service charge, poles and transport are not items to pick", !open.catalog.some((c) => c.base && OFF.test(c.name)) && open.separate.length === 4);
   const who = { location: "Town", region: "Region", name: "Test", phone: "0240000000" };

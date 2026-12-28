@@ -1,8 +1,8 @@
 // Hotspot Plan: the items someone can put on an invoice (the plan catalog) and the ready-made setups.
 //   - Catalog: the basic items priced under Super admin → Website → Hotspot Plan (router, access point,
 //     PoE switch, cable per metre, wireless link) plus every item shown in the Shop.
-//   - Setups: two home plans, a Mini plan, and the Standard plan with 1, 2, 3, 4 or more setups (outdoor access
-//     points, one every 300 m) by default; the super admin can change them (Super admin → Hotspot plans).
+//   - Setups: two home plans, a Mini plan, and the Standard plan with 1, 2, 3, 4 or more setups (each its own
+//     Starlink, MikroTik and outdoor access point) by default; the super admin can change them (Super admin → Hotspot plans).
 //   - The service charge (installation and configuration), poles and transport are never on the invoice: it
 //     lists them as separate, to be agreed with the installer (SEPARATE).
 // Prices always come from here on the server, never from what the visitor's page sends.
@@ -90,27 +90,26 @@ export function applyPicks(rows: Array<{ key: string; qty: number }>, picks: Pic
       : link && (Object.values(LINK_KEY) as string[]).includes(r.key) ? link
       : r.key,
   }));
-  const starlink = out.some((r) => r.key === "base:starlinkStandard" || r.key === "base:starlinkMini");
+  // One subscription for each Starlink.
+  const starlink = out.filter((r) => r.key === "base:starlinkStandard" || r.key === "base:starlinkMini").reduce((s, r) => s + r.qty, 0);
   const sub = picks.subscriptionId ? `sub:${picks.subscriptionId}` : "";
-  if (starlink && sub && has(sub) && !out.some((r) => r.key === sub)) out.push({ key: sub, qty: 1 });
+  if (starlink && sub && has(sub) && !out.some((r) => r.key === sub)) out.push({ key: sub, qty: starlink });
   return out;
 }
 
 /** The default plans. Home: one indoor access point. Mini: Starlink Mini and one outdoor access point.
- *  Standard: Starlink Standard with 1, 2, 3, 4 or more setups: one more outdoor access point each (one every
- *  outdoorReachMeters, 300 m), sharing the Starlink and the MikroTik over link devices. */
+ *  Standard: 1, 2, 3, 4 or more setups, each a full set of its own (Starlink Standard, MikroTik, outdoor access
+ *  point), so nothing links one to another. */
 function defaultPackages(p: PlanPrices): PlanPackageRecord[] {
   const reach = Math.max(10, p.outdoorReachMeters || 300);
-  const far = (n: number) => `${(reach * n).toLocaleString("en-GH")} m`;
+  const far = `${reach.toLocaleString("en-GH")} m`;
   const lines = (kit: "Standard" | "Mini", ap: "accessPoint" | "outdoorAccessPoint"): PlanPackageRecord["lines"] => [
-    { key: `base:starlink${kit}`, qty: 1, per: "job" },
-    { key: "base:router", qty: 1, per: "job" },
+    { key: `base:starlink${kit}`, qty: 1, per: "ap" },
+    { key: "base:router", qty: 1, per: "ap" },
     { key: `base:${ap}`, qty: 1, per: "ap" },
     { key: "base:poe", qty: 1, per: "ap" },
-    { key: "base:p2pLink", qty: 1, per: "link" },
-    { key: "base:cableRun", qty: 1, per: "run" },
+    { key: "base:cableRun", qty: 1, per: "ap" },
     { key: "base:patchCable", qty: Math.max(1, p.patchPerAp || 3), per: "ap" },
-    { key: "base:poeSwitch", qty: 1, per: "switch" },
   ];
   const home = (kit: "Standard" | "Mini"): PlanPackageRecord => ({
     id: kit === "Mini" ? "pk_homemini" : "pk_homestd",
@@ -121,13 +120,13 @@ function defaultPackages(p: PlanPrices): PlanPackageRecord[] {
   const standard = (n: number, more = false): PlanPackageRecord => ({
     id: more ? "pk_stdmore" : `pk_std${n}`,
     name: more ? "Standard plan · more setups" : `Standard plan · ${n} setup${n === 1 ? "" : "s"}`,
-    description: more ? `${n} or more access points on one Starlink Standard: choose how many.`
-      : `1 Starlink Standard, 1 MikroTik and ${n} outdoor access point${n === 1 ? "" : "s"}. Covers about ${far(n)}.`,
+    description: more ? `${n} or more full sets: choose how many. Each has its own Starlink Standard, MikroTik and outdoor access point.`
+      : `${n} Starlink Standard, ${n} MikroTik and ${n} outdoor access point${n === 1 ? "" : "s"}. ${n === 1 ? "Covers" : "Each set covers"} about ${far}.`,
     aps: n, chooseAps: more || undefined, lines: lines("Standard", "outdoorAccessPoint"), tier: "Standard", placeTypeId: "pt_estate", show: true,
   });
   return [
     home("Mini"), home("Standard"),
-    { id: "pk_mini", name: "Mini plan", description: `1 Starlink Mini, 1 MikroTik and 1 outdoor access point. Covers about ${far(1)}.`,
+    { id: "pk_mini", name: "Mini plan", description: `1 Starlink Mini, 1 MikroTik and 1 outdoor access point. Covers about ${far}.`,
       aps: 1, lines: lines("Mini", "outdoorAccessPoint"), tier: "Mini", placeTypeId: "pt_estate", show: true },
     standard(1), standard(2), standard(3), standard(4), standard(5, true),
   ];
@@ -181,10 +180,10 @@ function toLines(rows: Array<{ key: string; qty: number }>, catalog: CatalogItem
   });
 }
 
-const summaryOf = (rows: Array<{ key: string; qty: number }>, aps: number, switches: number, p: PlanPrices) => {
+const summaryOf = (rows: Array<{ key: string; qty: number }>, aps: number, p: PlanPrices) => {
   const sum = (keys: string[]) => rows.filter((r) => keys.includes(r.key)).reduce((s, r) => s + r.qty, 0);
   return {
-    aps, switches,
+    aps, switches: sum(["base:poeSwitch"]),
     cableMeters: sum(["base:cable"]) + sum(["base:cableRun"]) * Math.max(1, p.cableMetersPerAp),
     links: sum(Object.values(LINK_KEY)),
   };
@@ -204,7 +203,7 @@ export function packageLines(pkg: PlanPackageRecord, apsWanted: number, p: PlanP
   const catalog = planCatalog(p);
   const rows = applyPicks(pkg.lines.map((l) => ({ key: l.key, qty: l.qty * (n[l.per] ?? 1) })), picks, catalog);
   const lines = toLines(rows, catalog);
-  return { aps, lines, total: round(lines.reduce((s, l) => s + l.total, 0)), summary: summaryOf(rows, aps, n.switch, p), notPriced: unpricedNeeds(rows, p) };
+  return { aps, lines, total: round(lines.reduce((s, l) => s + l.total, 0)), summary: summaryOf(rows, aps, p), notPriced: unpricedNeeds(rows, p) };
 }
 
 /** Items picked one by one. */

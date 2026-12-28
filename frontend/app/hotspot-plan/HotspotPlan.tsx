@@ -111,9 +111,10 @@ function applyPicks(rows: { key: string; qty: number }[], picks: Picks, catalog:
       : link && Object.values(LINK_KEY).includes(r.key) ? link
       : r.key,
   }));
-  const starlink = out.some((r) => r.key === "base:starlinkStandard" || r.key === "base:starlinkMini");
+  // One subscription for each Starlink.
+  const starlink = out.filter((r) => r.key === "base:starlinkStandard" || r.key === "base:starlinkMini").reduce((s, r) => s + r.qty, 0);
   const sub = picks.subscriptionId ? `sub:${picks.subscriptionId}` : "";
-  if (starlink && sub && has(sub) && !out.some((r) => r.key === sub)) out.push({ key: sub, qty: 1 });
+  if (starlink && sub && has(sub) && !out.some((r) => r.key === sub)) out.push({ key: sub, qty: starlink });
   return out;
 }
 
@@ -124,9 +125,11 @@ function packageRows(pkg: PlanPackage, apsWanted: number, p: Prices, picks: Pick
   const rows = applyPicks(pkg.lines.map((l) => ({ key: l.key, qty: l.qty * (n[l.per] ?? 1) })), picks, catalog);
   const sum = (keys: string[]) => rows.filter((r) => keys.includes(r.key)).reduce((s, r) => s + r.qty, 0);
   const cableMeters = sum(["base:cable"]) + sum(["base:cableRun"]) * Math.max(1, p.cableMetersPerAp);
-  return { aps, rows, summary: { aps, switches: n.switch, cableMeters, links: sum(Object.values(LINK_KEY)) } as Summary };
+  return { aps, rows, summary: { aps, switches: sum(["base:poeSwitch"]), cableMeters, links: sum(Object.values(LINK_KEY)) } as Summary };
 }
 
+/** Each access point comes with its own router: the plan is counted in full sets. */
+const isSets = (pkg: PlanPackage) => pkg.lines.some((l) => l.key === "base:router" && l.per === "ap");
 /** Starlink Standard or Mini, from the setup's items. */
 const kitOf = (pkg: PlanPackage) => (pkg.lines.some((l) => l.key === "base:starlinkMini") ? "Starlink Mini" : pkg.lines.some((l) => l.key === "base:starlinkStandard") ? "Starlink Standard" : "");
 
@@ -181,13 +184,13 @@ function linesFor(type: PlanType, users: number, p: Prices, distance = 0, choice
 function NeedsRow({ s, distance }: { s: Summary; distance?: number }) {
   const items = [
     { label: "Access points", value: s.aps.toLocaleString(undefined) },
-    { label: "Link devices", value: s.links.toLocaleString(undefined) },
+    ...(s.links > 0 ? [{ label: "Link devices", value: s.links.toLocaleString(undefined) }] : []),
     { label: "Network cable", value: `${s.cableMeters.toLocaleString(undefined)} m` },
     ...(s.switches > 0 ? [{ label: "PoE switches", value: s.switches.toLocaleString(undefined) }] : []),
     ...(distance === undefined ? [] : [{ label: "Area covered", value: distance > 0 ? `${distance.toLocaleString(undefined)} m` : "One building" }]),
   ];
   return (
-    <div className={`grid grid-cols-2 gap-2 ${items.length >= 5 ? "sm:grid-cols-5" : items.length === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3"}`} data-testid="plan-needs">
+    <div className={`grid grid-cols-2 gap-2 ${items.length >= 5 ? "sm:grid-cols-5" : items.length === 4 ? "sm:grid-cols-4" : items.length === 3 ? "sm:grid-cols-3" : ""}`} data-testid="plan-needs">
       {items.map((i) => (
         <div key={i.label} className="rounded-lg border border-line bg-surface px-3 py-2">
           <p className="text-[11px] font-semibold text-muted">{i.label}</p>
@@ -764,9 +767,9 @@ export function HotspotPlan() {
                 </div>
                 {pkg.chooseAps && (
                   <>
-                    <h2 className="mt-8 text-xl font-black">{n()}. How many access points?</h2>
+                    <h2 className="mt-8 text-xl font-black">{n()}. How many {isSets(pkg) ? "setups" : "access points"}?</h2>
                     <div className="mt-4 flex flex-wrap items-center gap-4">
-                      <input type="range" min={pkg.aps} max={Math.max(30, pkg.aps * 4)} value={Math.min(moreAps, Math.max(30, pkg.aps * 4))} onChange={(e) => setMoreAps(Number(e.target.value))} className="w-full max-w-md accent-[var(--color-primary)]" aria-label="Number of access points" />
+                      <input type="range" min={pkg.aps} max={Math.max(30, pkg.aps * 4)} value={Math.min(moreAps, Math.max(30, pkg.aps * 4))} onChange={(e) => setMoreAps(Number(e.target.value))} className="w-full max-w-md accent-[var(--color-primary)]" aria-label={isSets(pkg) ? "Number of setups" : "Number of access points"} />
                       <input type="number" min={pkg.aps} max={500} value={moreAps} onChange={(e) => setMoreAps(Math.max(pkg.aps, Math.min(500, Number(e.target.value) || pkg.aps)))} className={`${field} w-28`} data-testid="plan-aps" />
                     </div>
                   </>
@@ -1012,7 +1015,7 @@ export function HotspotPlan() {
             <p className="text-xs font-bold uppercase tracking-widest text-muted">Your estimate</p>
             <p className="mt-1 text-lg font-black">
               {mode === "package"
-                ? `${pkg?.name ?? ""}${pkg?.chooseAps ? ` · ${fromPackage?.aps} access points` : ""}`
+                ? `${pkg?.name ?? ""}${pkg?.chooseAps ? ` · ${fromPackage?.aps} ${isSets(pkg) ? "setups" : "access points"}` : ""}`
                 : mode === "custom"
                   ? "Own selection"
                   : `${type?.name ?? ""} · ${users.toLocaleString(undefined)} users${distance > 0 ? ` · ${distance.toLocaleString(undefined)} m` : ""}`}
@@ -1048,7 +1051,7 @@ export function HotspotPlan() {
               {detailsOf.details && <p className="whitespace-pre-line text-sm leading-6 text-ink-2">{detailsOf.details}</p>}
               <div>
                 <p className="mb-2 text-xs font-bold uppercase tracking-widest text-muted">
-                  What you get{detailsOf.chooseAps ? ` (with ${detailsOf.aps} access points)` : ""}
+                  What you get{detailsOf.chooseAps ? ` (with ${detailsOf.aps} ${isSets(detailsOf) ? "setups" : "access points"})` : ""}
                 </p>
                 {(() => {
                   const lines = toLines(packageRows(detailsOf, detailsOf.aps, plan.prices, {}, plan.catalog).rows, plan.catalog);
