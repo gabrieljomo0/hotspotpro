@@ -14,6 +14,7 @@ const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(
   const shop = await import("../src/server/shop");
   const plan = await import("../src/server/hotspotPlan");
   const { SHOP_MODELS } = await import("../src/server/shopModels");
+  const { SUGGESTED } = await import("../src/server/shopCatalog");
   const { platformSettings, setPlatformSettings } = await import("../src/server/store");
   const buyer = { name: "Test", phone: "0240000000", region: "Accra", address: "Street 1" };
   const order = (...items: Array<[string, number]>) => shop.placeOrder({ ...buyer, items: items.map(([productId, qty]) => ({ productId, qty })) });
@@ -26,7 +27,10 @@ const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(
   check("every id is different", new Set(ids).size === ids.length);
   check("every photo is on the site", shop.listProducts().every((p) => !p.photoUrl || fs.existsSync(path.join("../frontend/public", p.photoUrl))), shop.listProducts().filter((p) => p.photoUrl && !fs.existsSync(path.join("../frontend/public", p.photoUrl))).map((p) => p.photoUrl));
   check("every bundle is made of items that exist", SHOP_MODELS.every((m) => (m.bundle ?? []).every((b) => ids.includes(b.productId))));
-  check("every maker is there, without a price", ["MikroTik", "Ruijie Reyee", "Cudy", "Ubiquiti", "Starlink", "TP-Link", "Tenda", "Grandstream"].every((b) => SHOP_MODELS.filter((m) => m.brand === b).length >= 20) && SHOP_MODELS.every((m) => m.price === 0 && m.starter));
+  check("every maker is there, and nothing is on sale by itself", ["MikroTik", "Ruijie Reyee", "Cudy", "Ubiquiti", "Starlink", "TP-Link", "Tenda", "Grandstream"].every((b) => SHOP_MODELS.filter((m) => m.brand === b).length >= 20) && SHOP_MODELS.every((m) => m.starter && !seen(m.id).inStock && seen(m.id).price === 0));
+  check("every suggested price belongs to a model", Object.keys(SUGGESTED).every((k) => get(`sp_m_${k}`)?.price === SUGGESTED[k]));
+  edit("sp_m_tp-er605", { keepStarter: true, name: "ER605 mine", price: "" });
+  check("correcting an item keeps its suggested price as a suggestion", get("sp_m_tp-er605").price === 850 && !!get("sp_m_tp-er605").starter && seen("sp_m_tp-er605").price === 0);
   const ap = "sp_m_cu-ap3000-2-0", router = "sp_m_cu-wr3000-3-0";
   check("a model with no price cannot be ordered", "error" in order([ap, 1]));
   edit(ap, { keepStarter: true, show: false });

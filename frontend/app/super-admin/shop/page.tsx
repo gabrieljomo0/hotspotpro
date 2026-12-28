@@ -70,7 +70,7 @@ async function shrink(file: File): Promise<string> {
   }
 }
 
-type Draft = { id?: string; starter?: boolean; name: string; brand: string; category: string; price: string; oldPrice: string; stock: string; description: string; photoUrl: string; show: boolean; promoPrice: string; promoFrom: string; promoUntil: string; bundle: { productId: string; qty: string }[] };
+type Draft = { id?: string; starter?: boolean; suggested?: number; name: string; brand: string; category: string; price: string; oldPrice: string; stock: string; description: string; photoUrl: string; show: boolean; promoPrice: string; promoFrom: string; promoUntil: string; bundle: { productId: string; qty: string }[] };
 const emptyDraft = (category: string): Draft => ({ name: "", brand: "", category, price: "", oldPrice: "", stock: "", description: "", photoUrl: "", show: true, promoPrice: "", promoFrom: "", promoUntil: "", bundle: [] });
 
 function ProductForm({ draft, categories, products, onClose, onSaved }: { draft: Draft; categories: string[]; products: Product[]; onClose: () => void; onSaved: (text: string) => void }) {
@@ -150,7 +150,7 @@ function ProductForm({ draft, categories, products, onClose, onSaved }: { draft:
               </label>
             </div>
             <div className="grid grid-cols-3 gap-3">
-              <label className="text-sm font-semibold">Price ({currency})<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.price} onChange={set("price")} required={!d.starter} placeholder={d.starter ? "add later" : ""} data-testid="shop-form-price" /></label>
+              <label className="text-sm font-semibold">Price ({currency})<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.price} onChange={set("price")} required={!d.starter} placeholder={d.suggested ? `e.g. ${d.suggested}` : d.starter ? "add later" : ""} data-testid="shop-form-price" /></label>
               <label className="text-sm font-semibold">Old price<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.oldPrice} onChange={set("oldPrice")} placeholder="optional" /></label>
               <label className="text-sm font-semibold">In stock<input type="number" min={0} step={1} className={`${inputClass} mt-1`} value={d.stock} onChange={set("stock")} placeholder="not counted" data-testid="shop-form-stock" /></label>
             </div>
@@ -267,7 +267,7 @@ export default function SuperShopPage() {
   }
 
   /** The form, filled with an item. A suggestion without a price starts empty. */
-  const edit = (p: Product) => setDraft({ id: p.id, starter: p.starter, name: p.name, brand: p.brand ?? "", category: p.category, price: p.price > 0 ? String(p.price) : "", promoPrice: p.promoPrice ? String(p.promoPrice) : "", promoFrom: p.promoFrom ?? "", promoUntil: p.promoUntil ?? "", bundle: (p.bundle ?? []).map((b) => ({ productId: b.productId, qty: String(b.qty) })), oldPrice: p.oldPrice ? String(p.oldPrice) : "", stock: p.stock === null ? "" : String(p.stock), description: p.description, photoUrl: p.photoUrl, show: p.show });
+  const edit = (p: Product) => setDraft({ id: p.id, starter: p.starter, name: p.name, brand: p.brand ?? "", category: p.category, suggested: p.starter ? p.price : 0, price: !p.starter && p.price > 0 ? String(p.price) : "", promoPrice: p.promoPrice ? String(p.promoPrice) : "", promoFrom: p.promoFrom ?? "", promoUntil: p.promoUntil ?? "", bundle: (p.bundle ?? []).map((b) => ({ productId: b.productId, qty: String(b.qty) })), oldPrice: p.oldPrice ? String(p.oldPrice) : "", stock: p.stock === null ? "" : String(p.stock), description: p.description, photoUrl: p.photoUrl, show: p.show });
   async function changePhoto(p: Product, file: File) {
     try {
       const photoUrl = await shrink(file);

@@ -235,7 +235,8 @@ export function saveProduct(input: Record<string, unknown>): { product: ShopProd
   const now = new Date().toISOString();
   const product: ShopProductRecord = {
     id: existing?.id ?? `sp_${crypto.randomBytes(5).toString("hex")}`,
-    name, category, price, oldPrice: oldPriceRaw ?? undefined,
+    // Saved without a price: the suggested one stays as a suggestion.
+    name, category, price: keep && !price ? existing!.price : price, oldPrice: oldPriceRaw ?? undefined,
     promoPrice: promoPrice ?? undefined, promoFrom: promoPrice ? promoFrom : undefined, promoUntil: promoPrice ? promoUntil : undefined,
     bundle: parts.length ? parts : undefined,
     brand: text(input.brand, 40) || undefined,

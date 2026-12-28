@@ -1,6 +1,6 @@
 // More equipment for the Shop, by maker: Ubiquiti, Starlink, TP-Link, Tenda, Grandstream, and further MikroTik,
 // Ruijie Reyee and Cudy models. Names, facts and photos (public/shop/<first field>.webp) come from each maker's own
-// product page. No prices: the super admin types them under Super admin → Shop. Put together in shopModels.ts.
+// product page. The super admin types the prices under Super admin → Shop. Put together in shopModels.ts.
 
 export type Model = [photo: string, name: string, category: string, description: string];
 export const R = "Routers", AP = "Access points", SW = "Switches", LINK = "CPE & wireless bridges", POWER = "Power & UPS", CABLE = "Cables & accessories", MOUNT = "Mounts & poles";
@@ -89,6 +89,9 @@ export const STARLINK: Model[] = [
   ["sl-mini-dc-power-cable-15m", "Starlink Mini DC power cable, 15 m", STAR, "Power cable for the Starlink Mini, 15 m."],
   ["sl-mini-dc-power-cable-30m", "Starlink Mini DC power cable, 30 m", STAR, "Longer power cable for the Starlink Mini, 30 m."],
   ["sl-performance-psu", "Starlink Advanced Power Supply", STAR, "Power supply for a Starlink Performance (Gen 3) or Standard dish."],
+  ["sl-mini-poe-adapter", "PoE adapter for Starlink Mini, 100 W", STAR, "Powers the Starlink Mini over one network cable and lets you use your own router. Made by another company, not Starlink."],
+  ["sl-gen3-poe-adapter", "PoE adapter for Starlink Standard (Gen 3), 150 W", STAR, "Powers the Standard dish without the Starlink router, so you can use your own. Made by another company, not Starlink."],
+  ["sl-mini-power-adapter", "Power adapter for Starlink Mini", STAR, "Replacement power adapter for the Starlink Mini."],
   ["sl-mini-car-adapter", "Starlink Mini car adapter", STAR, "Powers the Starlink Mini from a car."],
   ["sl-standard-wall-mount", "Starlink Standard wall mount", STAR, "Holds the Standard dish on a wall."],
   ["sl-standard-pivot-mount", "Starlink Standard pivot mount", STAR, "Holds the Standard dish on a sloping roof."],
@@ -102,12 +105,28 @@ export const STARLINK: Model[] = [
   ["sl-mini-pivot-mount", "Starlink Mini pivot mount", STAR, "Holds the Starlink Mini on a sloping roof."],
   ["sl-mini-mobility-mount", "Starlink Mini mobility mount", STAR, "Fixes the Starlink Mini on a vehicle."],
   ["sl-mini-roof-rack-mount", "Starlink Mini roof rack mount", STAR, "Fixes the Starlink Mini on a car's roof rack."],
+  ["sl-mini-magnetic-mount", "Magnetic car mount for Starlink Mini", STAR, "Holds the Starlink Mini on a car roof with magnets. Made by another company, not Starlink."],
   ["sl-mini-travel-kit", "Starlink Mini travel kit", STAR, "To carry the Starlink Mini and its parts safely."],
   ["sl-performance-wall-mount", "Starlink Performance wall mount", STAR, "Holds the Performance dish on a wall."],
   ["sl-performance-pipe-adapter", "Starlink Performance pipe adapter", STAR, "Fits the Performance dish onto a pole or pipe."],
   ["sl-cable-routing-kit-circular", "Starlink cable routing kit", STAR, "Parts to bring the Starlink cable neatly into the building."],
   ["sl-masonry-routing-kit-circular", "Starlink masonry routing kit", STAR, "Parts to bring the Starlink cable through a brick or block wall."],
 ];
+
+/** No photo of these from the maker: the super admin adds one. */
+export const NO_PHOTO = new Set(["sl-mini-poe-adapter", "sl-gen3-poe-adapter", "sl-mini-power-adapter", "sl-mini-magnetic-mount"]);
+
+/**
+ * Suggested prices in GH₵ for exact models: about the middle of what sellers asked on jiji.com.gh, 28 Dec 2026.
+ * Only a hint for the super admin: visitors see no price until it is accepted or typed.
+ */
+export const SUGGESTED: Record<string, number> = {
+  "sl-starlink-mini": 3200, "sl-starlink-standard-4": 6500, "sl-router-mini-wifi": 1500, "sl-mini-poe-adapter": 1000, "sl-gen3-poe-adapter": 800,
+  "sl-mini-power-adapter": 500, "sl-mini-magnetic-mount": 800, "ui-u6-pro": 3000, "ui-u6-lr": 3100, "ui-litebeam-5ac": 1300,
+  "tp-er605": 850, "tp-eap225": 840, "tp-eap225-outdoor": 1100, "tp-cpe510": 740, "rj-rg-rap2260": 1600, "rj-rap2266": 1050,
+  "td-o3": 650, "td-o6": 740, "td-o8": 1200, "td-o9": 1275, "td-i24": 1250, "td-f3": 275, "td-4g03": 420,
+  "gs-gwn7630lr": 2100, "gs-gwn7664elr": 3000, "mt-hex-s": 1700,
+};
 
 export const TPLINK: Model[] = [
   ["tp-eap110", "TP-Link Omada EAP110", AP, "Ceiling access point, 2.4 GHz, 300 Mbps."],
