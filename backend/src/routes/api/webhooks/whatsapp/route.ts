@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
+import { clientIp, limited } from "@/server/limit";
 import { addEvent, tenantByTag } from "@/server/store";
 
 // WhatsApp provider callback. Set it in your WhatsApp provider's settings as
@@ -14,6 +15,8 @@ export async function POST(request: Request) {
   const verified = !!secret && given.length === secret.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(secret));
   if (secret && !verified) return NextResponse.json({ message: "Forbidden" }, { status: 403 });
 
+  if (!verified && limited(`hook|${clientIp(request)}`, 120, 60_000)) return NextResponse.json({ message: "Too many requests." }, { status: 429 });
+
   const raw = await request.text();
   let body: unknown = raw;
   try {
@@ -22,7 +25,8 @@ export async function POST(request: Request) {
     /* keep raw text */
   }
   const tenant = tenantByTag(new URL(request.url).searchParams.get("biz") ?? "");
-  addEvent({
+  // From nobody and for nobody: not kept, or a stranger could push the real ones out of the list.
+  if (tenant || verified) addEvent({
     tenantId: tenant?.id ?? null,
     id: crypto.randomUUID(),
     source: "whatsapp",

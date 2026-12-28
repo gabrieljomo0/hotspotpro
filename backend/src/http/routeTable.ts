@@ -176,40 +176,41 @@ import * as r171 from "../routes/api/provision/[token]/simulate/route";
 import * as r172 from "../routes/api/provision/[token]/sites/route";
 import * as r173 from "../routes/api/provision/[token]/status/route";
 import * as r174 from "../routes/api/provision/[token]/status.html/route";
-import * as r175 from "../routes/api/provision/[token]/winbox/route";
-import * as r176 from "../routes/api/agent-apply/[code]/route";
-import * as r177 from "../routes/api/map/[key]/route";
-import * as r178 from "../routes/api/provision/[token]/route";
-import * as r179 from "../routes/api/state/[key]/route";
-import * as r180 from "../routes/api/access/route";
-import * as r181 from "../routes/api/ai-support/route";
-import * as r182 from "../routes/api/announcements/route";
-import * as r183 from "../routes/api/billing/route";
-import * as r184 from "../routes/api/chat/route";
-import * as r185 from "../routes/api/cleanup/route";
-import * as r186 from "../routes/api/community/route";
-import * as r187 from "../routes/api/courses/route";
-import * as r188 from "../routes/api/events/route";
-import * as r189 from "../routes/api/greetings/route";
-import * as r190 from "../routes/api/health/route";
-import * as r191 from "../routes/api/installers/route";
-import * as r192 from "../routes/api/isp/route";
-import * as r193 from "../routes/api/owner-texts/route";
-import * as r194 from "../routes/api/payments/route";
-import * as r195 from "../routes/api/payouts/route";
-import * as r196 from "../routes/api/plan/route";
-import * as r197 from "../routes/api/provision/route";
-import * as r198 from "../routes/api/running-out/route";
-import * as r199 from "../routes/api/shop/route";
-import * as r200 from "../routes/api/site/route";
-import * as r201 from "../routes/api/site-blocking/route";
-import * as r202 from "../routes/api/site-image/route";
-import * as r203 from "../routes/api/site-video/route";
-import * as r204 from "../routes/api/sms/route";
-import * as r205 from "../routes/api/state/route";
-import * as r206 from "../routes/api/subscribe/route";
-import * as r207 from "../routes/api/support/route";
-import * as r208 from "../routes/api/support-team/route";
+import * as r175 from "../routes/api/provision/[token]/users/route";
+import * as r176 from "../routes/api/provision/[token]/winbox/route";
+import * as r177 from "../routes/api/agent-apply/[code]/route";
+import * as r178 from "../routes/api/map/[key]/route";
+import * as r179 from "../routes/api/provision/[token]/route";
+import * as r180 from "../routes/api/state/[key]/route";
+import * as r181 from "../routes/api/access/route";
+import * as r182 from "../routes/api/ai-support/route";
+import * as r183 from "../routes/api/announcements/route";
+import * as r184 from "../routes/api/billing/route";
+import * as r185 from "../routes/api/chat/route";
+import * as r186 from "../routes/api/cleanup/route";
+import * as r187 from "../routes/api/community/route";
+import * as r188 from "../routes/api/courses/route";
+import * as r189 from "../routes/api/events/route";
+import * as r190 from "../routes/api/greetings/route";
+import * as r191 from "../routes/api/health/route";
+import * as r192 from "../routes/api/installers/route";
+import * as r193 from "../routes/api/isp/route";
+import * as r194 from "../routes/api/owner-texts/route";
+import * as r195 from "../routes/api/payments/route";
+import * as r196 from "../routes/api/payouts/route";
+import * as r197 from "../routes/api/plan/route";
+import * as r198 from "../routes/api/provision/route";
+import * as r199 from "../routes/api/running-out/route";
+import * as r200 from "../routes/api/shop/route";
+import * as r201 from "../routes/api/site/route";
+import * as r202 from "../routes/api/site-blocking/route";
+import * as r203 from "../routes/api/site-image/route";
+import * as r204 from "../routes/api/site-video/route";
+import * as r205 from "../routes/api/sms/route";
+import * as r206 from "../routes/api/state/route";
+import * as r207 from "../routes/api/subscribe/route";
+import * as r208 from "../routes/api/support/route";
+import * as r209 from "../routes/api/support-team/route";
 
 export type RouteEntry = { pattern: string; segments: string[]; module: RouteModule };
 
@@ -390,38 +391,39 @@ export const routeTable: RouteEntry[] = [
   { pattern: "/api/provision/:token/sites", segments: ["api","provision",":token","sites"], module: r172 as unknown as RouteModule },
   { pattern: "/api/provision/:token/status", segments: ["api","provision",":token","status"], module: r173 as unknown as RouteModule },
   { pattern: "/api/provision/:token/status.html", segments: ["api","provision",":token","status.html"], module: r174 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/winbox", segments: ["api","provision",":token","winbox"], module: r175 as unknown as RouteModule },
-  { pattern: "/api/agent-apply/:code", segments: ["api","agent-apply",":code"], module: r176 as unknown as RouteModule },
-  { pattern: "/api/map/:key", segments: ["api","map",":key"], module: r177 as unknown as RouteModule },
-  { pattern: "/api/provision/:token", segments: ["api","provision",":token"], module: r178 as unknown as RouteModule },
-  { pattern: "/api/state/:key", segments: ["api","state",":key"], module: r179 as unknown as RouteModule },
-  { pattern: "/api/access", segments: ["api","access"], module: r180 as unknown as RouteModule },
-  { pattern: "/api/ai-support", segments: ["api","ai-support"], module: r181 as unknown as RouteModule },
-  { pattern: "/api/announcements", segments: ["api","announcements"], module: r182 as unknown as RouteModule },
-  { pattern: "/api/billing", segments: ["api","billing"], module: r183 as unknown as RouteModule },
-  { pattern: "/api/chat", segments: ["api","chat"], module: r184 as unknown as RouteModule },
-  { pattern: "/api/cleanup", segments: ["api","cleanup"], module: r185 as unknown as RouteModule },
-  { pattern: "/api/community", segments: ["api","community"], module: r186 as unknown as RouteModule },
-  { pattern: "/api/courses", segments: ["api","courses"], module: r187 as unknown as RouteModule },
-  { pattern: "/api/events", segments: ["api","events"], module: r188 as unknown as RouteModule },
-  { pattern: "/api/greetings", segments: ["api","greetings"], module: r189 as unknown as RouteModule },
-  { pattern: "/api/health", segments: ["api","health"], module: r190 as unknown as RouteModule },
-  { pattern: "/api/installers", segments: ["api","installers"], module: r191 as unknown as RouteModule },
-  { pattern: "/api/isp", segments: ["api","isp"], module: r192 as unknown as RouteModule },
-  { pattern: "/api/owner-texts", segments: ["api","owner-texts"], module: r193 as unknown as RouteModule },
-  { pattern: "/api/payments", segments: ["api","payments"], module: r194 as unknown as RouteModule },
-  { pattern: "/api/payouts", segments: ["api","payouts"], module: r195 as unknown as RouteModule },
-  { pattern: "/api/plan", segments: ["api","plan"], module: r196 as unknown as RouteModule },
-  { pattern: "/api/provision", segments: ["api","provision"], module: r197 as unknown as RouteModule },
-  { pattern: "/api/running-out", segments: ["api","running-out"], module: r198 as unknown as RouteModule },
-  { pattern: "/api/shop", segments: ["api","shop"], module: r199 as unknown as RouteModule },
-  { pattern: "/api/site", segments: ["api","site"], module: r200 as unknown as RouteModule },
-  { pattern: "/api/site-blocking", segments: ["api","site-blocking"], module: r201 as unknown as RouteModule },
-  { pattern: "/api/site-image", segments: ["api","site-image"], module: r202 as unknown as RouteModule },
-  { pattern: "/api/site-video", segments: ["api","site-video"], module: r203 as unknown as RouteModule },
-  { pattern: "/api/sms", segments: ["api","sms"], module: r204 as unknown as RouteModule },
-  { pattern: "/api/state", segments: ["api","state"], module: r205 as unknown as RouteModule },
-  { pattern: "/api/subscribe", segments: ["api","subscribe"], module: r206 as unknown as RouteModule },
-  { pattern: "/api/support", segments: ["api","support"], module: r207 as unknown as RouteModule },
-  { pattern: "/api/support-team", segments: ["api","support-team"], module: r208 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/users", segments: ["api","provision",":token","users"], module: r175 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/winbox", segments: ["api","provision",":token","winbox"], module: r176 as unknown as RouteModule },
+  { pattern: "/api/agent-apply/:code", segments: ["api","agent-apply",":code"], module: r177 as unknown as RouteModule },
+  { pattern: "/api/map/:key", segments: ["api","map",":key"], module: r178 as unknown as RouteModule },
+  { pattern: "/api/provision/:token", segments: ["api","provision",":token"], module: r179 as unknown as RouteModule },
+  { pattern: "/api/state/:key", segments: ["api","state",":key"], module: r180 as unknown as RouteModule },
+  { pattern: "/api/access", segments: ["api","access"], module: r181 as unknown as RouteModule },
+  { pattern: "/api/ai-support", segments: ["api","ai-support"], module: r182 as unknown as RouteModule },
+  { pattern: "/api/announcements", segments: ["api","announcements"], module: r183 as unknown as RouteModule },
+  { pattern: "/api/billing", segments: ["api","billing"], module: r184 as unknown as RouteModule },
+  { pattern: "/api/chat", segments: ["api","chat"], module: r185 as unknown as RouteModule },
+  { pattern: "/api/cleanup", segments: ["api","cleanup"], module: r186 as unknown as RouteModule },
+  { pattern: "/api/community", segments: ["api","community"], module: r187 as unknown as RouteModule },
+  { pattern: "/api/courses", segments: ["api","courses"], module: r188 as unknown as RouteModule },
+  { pattern: "/api/events", segments: ["api","events"], module: r189 as unknown as RouteModule },
+  { pattern: "/api/greetings", segments: ["api","greetings"], module: r190 as unknown as RouteModule },
+  { pattern: "/api/health", segments: ["api","health"], module: r191 as unknown as RouteModule },
+  { pattern: "/api/installers", segments: ["api","installers"], module: r192 as unknown as RouteModule },
+  { pattern: "/api/isp", segments: ["api","isp"], module: r193 as unknown as RouteModule },
+  { pattern: "/api/owner-texts", segments: ["api","owner-texts"], module: r194 as unknown as RouteModule },
+  { pattern: "/api/payments", segments: ["api","payments"], module: r195 as unknown as RouteModule },
+  { pattern: "/api/payouts", segments: ["api","payouts"], module: r196 as unknown as RouteModule },
+  { pattern: "/api/plan", segments: ["api","plan"], module: r197 as unknown as RouteModule },
+  { pattern: "/api/provision", segments: ["api","provision"], module: r198 as unknown as RouteModule },
+  { pattern: "/api/running-out", segments: ["api","running-out"], module: r199 as unknown as RouteModule },
+  { pattern: "/api/shop", segments: ["api","shop"], module: r200 as unknown as RouteModule },
+  { pattern: "/api/site", segments: ["api","site"], module: r201 as unknown as RouteModule },
+  { pattern: "/api/site-blocking", segments: ["api","site-blocking"], module: r202 as unknown as RouteModule },
+  { pattern: "/api/site-image", segments: ["api","site-image"], module: r203 as unknown as RouteModule },
+  { pattern: "/api/site-video", segments: ["api","site-video"], module: r204 as unknown as RouteModule },
+  { pattern: "/api/sms", segments: ["api","sms"], module: r205 as unknown as RouteModule },
+  { pattern: "/api/state", segments: ["api","state"], module: r206 as unknown as RouteModule },
+  { pattern: "/api/subscribe", segments: ["api","subscribe"], module: r207 as unknown as RouteModule },
+  { pattern: "/api/support", segments: ["api","support"], module: r208 as unknown as RouteModule },
+  { pattern: "/api/support-team", segments: ["api","support-team"], module: r209 as unknown as RouteModule },
 ];

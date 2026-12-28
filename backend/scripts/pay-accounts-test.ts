@@ -49,16 +49,18 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 
   // ---- signing up ----
   const pw = "a-password-1";
-  const a = L.registerLearner({ name: "Ama", login: "0244 123 456", password: pw });
+  const a = await L.registerLearner({ name: "Ama", login: "0244 123 456", password: pw });
   check("a learner signs up with only a phone number", !!a.learner && a.learner.email === "" && a.learner.phone === "+233244123456", a);
-  const b = L.registerLearner({ name: "Kofi", login: "Kofi@X.test", password: pw });
+  const b = await L.registerLearner({ name: "Kofi", login: "Kofi@X.test", password: pw });
   check("...or only an email", b.learner?.email === "kofi@x.test" && !b.learner.phone, b);
-  check("a number or email is used once, however it is typed", /phone number/.test(err(L.registerLearner({ name: "X", login: "+233 24 412 3456", password: pw }))) && /email/.test(err(L.registerLearner({ name: "X", login: "KOFI@x.test", password: pw }))));
-  check("neither, a bad number, a bad email or a short password is refused", [{}, { login: "12" }, { login: "a@b" }, { login: "0244999999", password: "short" }].every((x) => err(L.registerLearner({ name: "X", password: pw, ...x }))));
-  check("signs in with the number in any form, or the email", ["0244123456", "+233244123456", "233 244 123 456"].every((x) => L.signInLearner(x, pw).learner?.id === a.learner!.id) && L.signInLearner(" kofi@x.test ", pw).learner?.id === b.learner!.id);
-  check("a wrong password, an unknown number and nothing are refused the same way", new Set([L.signInLearner("0244123456", "nope"), L.signInLearner("0244123457", pw), L.signInLearner("", pw), L.signInLearner(undefined, undefined)].map(err)).size === 1);
+  check("a number or email is used once, however it is typed", /phone number/.test(err(await L.registerLearner({ name: "X", login: "+233 24 412 3456", password: pw }))) && /email/.test(err(await L.registerLearner({ name: "X", login: "KOFI@x.test", password: pw }))));
+  check("neither, a bad number, a bad email or a short password is refused", (await Promise.all([{}, { login: "12" }, { login: "a@b" }, { login: "0244999999", password: "short" }].map((x) => L.registerLearner({ name: "X", password: pw, ...x })))).every(err));
+  const twice = await Promise.all([1, 2].map(() => L.registerLearner({ name: "Esi", login: "0244777888", password: pw })));
+  check("a button pressed twice makes one account", twice.filter((r) => r.learner).length === 1);
+  check("signs in with the number in any form, or the email", (await Promise.all(["0244123456", "+233244123456", "233 244 123 456"].map((x) => L.signInLearner(x, pw)))).every((r) => r.learner?.id === a.learner!.id) && (await L.signInLearner(" kofi@x.test ", pw)).learner?.id === b.learner!.id);
+  check("a wrong password, an unknown number and nothing are refused the same way", new Set([(await L.signInLearner("0244123456", "nope")), (await L.signInLearner("0244123457", pw)), (await L.signInLearner("", pw)), (await L.signInLearner(undefined, undefined))].map(err)).size === 1);
   const fresh = L.newLearnerPassword(a.learner!.id)!;
-  check("a new password from the super admin works, the old one no longer", !!L.signInLearner("0244123456", fresh).learner && !!err(L.signInLearner("0244123456", pw)));
+  check("a new password from the super admin works, the old one no longer", !!(await L.signInLearner("0244123456", fresh)).learner && !!err((await L.signInLearner("0244123456", pw))));
 
   // ---- a course, paid on the phone ----
   const course = C.createCourse(C.clean({ title: "Hotspot basics", price: 50 }) as never, "me");
@@ -150,7 +152,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   refuseSub = false;
 
   // ---- the course page, removing, another Paystack account ----
-  const yaa = L.registerLearner({ name: "Yaa", login: "yaa@x.test", password: pw }).learner!;
+  const yaa = (await L.registerLearner({ name: "Yaa", login: "yaa@x.test", password: pw })).learner!;
   const e = await L.enroll(yaa, course.id, "https://x.test/back") as { url?: string };
   check("card: Paystack's page, for the courses' account", !!e.url && last("/transaction/initialize").subaccount === courseAcc.account.code && last("/transaction/initialize").email === "yaa@x.test", last("/transaction/initialize"));
   P.removePayAccount(shopAcc.account.id);

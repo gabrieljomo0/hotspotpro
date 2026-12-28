@@ -366,6 +366,10 @@ function userSig(user: WantedUser, pin: boolean) {
   ].join("|");
 }
 
+/** Routers whose vouchers did not all fit in the last check-in. */
+const unsent = new Set<string>();
+export const vouchersUnsent = (token: string) => unsent.has(token);
+
 /**
  * forceSweep: always end with the sweep (a full voucher re-sync from a dashboard button).
  * cloud: a cloud-RADIUS router. Vouchers stay in the database; the router asks RADIUS at login, so
@@ -413,6 +417,7 @@ export function localUserLines(token: string, routerIp: string, now = Date.now()
   for (const user of all) sigs[user.name] = userSig(user, pin);
   const missing = all.filter((u) => !previous.includes(u.name) || prevSigs[u.name] !== sigs[u.name]);
   const source = missing.length > 0 ? missing : all;
+  if (missing.length > BATCH) unsent.add(token); else unsent.delete(token);
   const { slice: batch, nextOffset } = roundRobin(source, row?.offset ?? 0, BATCH);
   const batchCodes = codesOf(batch);
   const kept = previous.filter((code) => allDesired.has(code));

@@ -31,11 +31,11 @@ import { earnLoyalty } from "./loyalty";
 import { businessPhone, findPackageByName, findVoucher, list, noteLiveVouchers, packageSeconds } from "./packages";
 import { applyHtmlDirectoryRos, stampComment, removeForeignPageRos } from "./hotspotPages";
 import { autoLoginCleanupLine, autoLoginFetchLines, latestTicketForToken, openTicketsForToken } from "./portalLogin";
-import { isAway, markServed } from "./fastPush";
+import { everybodyLine, isAway, markServed } from "./fastPush";
 import { mapFeatureOn } from "./networkMap";
 import { networkMapLines } from "./networkMapScripts";
 import { ipBindingLines, NOT_OURS } from "./ipBindings";
-import { pppoeLines } from "./pppoe";
+import { pppoeLines, pppoeReportLine } from "./pppoe";
 import { pruneUsedUpVouchers } from "./prune";
 import { CHECKIN_INTERVAL, HOTSPOT_IDLE, HOTSPOT_KEEPALIVE, SETUP_MARK, SETUP_VERSION, fastPushLines, siteReportLines, guardOptionalMenus, setupVersionMarkLines, accessGuardCommand, accessLockEnsureCommand, checkInBody, dnsNameApplyLines, hotspotReauthEnsureLines, loginDnsFromName, remoteWinboxLines } from "./routeros";
 import { primaryWanInterface } from "./primaryWan";
@@ -426,6 +426,53 @@ export function routerLogLine(origin: string, token: string, tls: string): strin
 }
 
 export function controlScript(token: string, origin?: string): string | null {
+  return buildControl(token, origin)?.full() ?? null;
+}
+
+/** What decides whether a router is open, cut, paused, free or locked right now (some of it follows the clock). */
+export function routerMode(router: Row): string {
+  const off = !!router.disconnected || siteIsOff(router);
+  const paused = !!router.paused && !off;
+  return `${off ? "off" : paused ? "paused" : freeWifiActive(router) ? "free" : "on"}|${routerLocked(router.ip) ? "locked" : "open"}`;
+}
+
+export type ControlBuild = {
+  /** Everything: puts right whatever is wrong on the router. */
+  full: () => string;
+  /** Only what can be different at every check-in: vouchers, logins, commands, reports. Null when everything is needed. */
+  lean: (() => string) | null;
+  /** The rest, as text. The same as last time = the router has it. */
+  settled: string;
+};
+
+/** The lines a router needs at every check-in, even when nothing changed. */
+function everyTimeLines(token: string, router: Row, origin?: string): string[] {
+  const lines = [`:global hpMiss 0`];
+  if (!origin) return lines;
+  const tls = origin.startsWith("https://") ? " check-certificate=no" : "";
+  lines.push(routerLogLine(origin, token, tls), everybodyLine(origin, token, tls));
+  const apLine = apPingLine(origin, token, tls, String(router.ip ?? ""));
+  if (apLine) lines.push(apLine);
+  const dialled = pppoeReportLine(token, String(router.ip ?? ""), origin);
+  if (dialled) lines.push(dialled);
+  // Which internet line works: it counts the check-ins itself.
+  lines.push(...lineReportLines(router.multiWanMode, router.ispLinks, router.managementPort || "", origin, token));
+  // Remote access was switched on and the router has not sent its tunnel yet: ask every time.
+  if (router.remoteAccessHold !== true && !(router as { wireguardConfig?: unknown }).wireguardConfig) {
+    lines.push(...remoteWinboxLines(true, origin, token, router.adminFromWan !== false, primaryWanInterface(router)).filter((l) => l.includes("hpWgSent")));
+  }
+  return lines;
+}
+
+/** The short answer when nothing changed: "I am alive", the router's log and its access points. */
+export function quietScript(token: string, origin?: string): string | null {
+  const router = routerByToken(token);
+  if (!router) return null;
+  recordBeat(token);
+  return guardOptionalMenus(["# HotspotPro: nothing new", ...everyTimeLines(token, router, origin), `:do { /system scheduler set [find where name=hotspotpro-control] interval=${CHECKIN_INTERVAL} } on-error={ }`].join("\n")) + "\n";
+}
+
+export function buildControl(token: string, origin?: string): ControlBuild | null {
   let router = routerByToken(token);
   if (!router) return null;
   recordBeat(token);
@@ -452,6 +499,10 @@ export function controlScript(token: string, origin?: string): string | null {
     }
   }
   const useRadius = radiusCloudEnabled() && router.loginMode === "cloud";
+  // Lines that belong to this check-in only (the others stay true until something is changed).
+  const live = new Set<string>(origin && !access.locked ? everyTimeLines(token, router, origin) : []);
+  let profiles = new Set<string>(), usersFrom = Infinity;
+  const now = (more: string[]) => { for (const l of more) live.add(l); return more; };
   const lines = [
     `# HotspotPro: ${oneLine(router.name)} is ${off ? "DISCONNECTED (internet cut)" : "CONNECTED"}`,
     `# HotspotPro access: ${access.locked ? "locked" : "open"}`,
@@ -528,7 +579,8 @@ export function controlScript(token: string, origin?: string): string | null {
     );
     // Packages → User Profiles EARLY — before heavy page fetches — so a mid-script failure
     // cannot leave WinBox with only the default profile.
-    lines.push(...packageProfileLines(router.ip));
+    profiles = new Set(now(packageProfileLines(router.ip)));
+    lines.push(...profiles);
     // Keep API + HotspotPro portal hosts reachable before login (phones open /portal directly).
     if (origin) {
       const hosts = new Set<string>();
@@ -548,20 +600,21 @@ export function controlScript(token: string, origin?: string): string | null {
     // Cloud (RADIUS) mode: vouchers stay in the database and the router asks HotspotPro RADIUS at
     // login, so nothing is copied onto it (the sweep removes leftovers). Local mode: vouchers are kept
     // on the router as hotspot users, and site-portal Connect pushes the one being used.
-    if (!useRadius) lines.push(...portalPushLines(token, router.ip, origin));
+    if (!useRadius) lines.push(...now(portalPushLines(token, router.ip, origin)));
     const resync = (getState("routerResync")?.value as Record<string, string> | undefined) ?? {};
     if (resync[token] !== SETUP_VERSION) {
       forgetLocalUsers(token);
       setState("routerResync", { ...resync, [token]: SETUP_VERSION }, "server");
     }
-    lines.push(...localUserLines(token, router.ip, Date.now(), false, useRadius));
+    usersFrom = lines.length;
+    lines.push(...now(localUserLines(token, router.ip, Date.now(), false, useRadius)));
     // PPPoE customers on this router: accounts on, off (past their paid-up date) or removed.
-    lines.push(...pppoeLines(token, router.ip, origin));
+    lines.push(...now(pppoeLines(token, router.ip, origin)));
     // Devices that skip the login page, or are blocked (Configuration → IP Binding).
-    lines.push(...ipBindingLines(router.ip));
+    lines.push(...now(ipBindingLines(router.ip)));
     if (useRadius) noteCloudRadiusOnRouter(token, origin);
     // Auto-login pages of logins that are finished or expired leave the router.
-    lines.push(autoLoginCleanupLine(openTicketsForToken(token).map((t) => t.id)));
+    lines.push(...now([autoLoginCleanupLine(openTicketsForToken(token).map((t) => t.id))]));
   }
   // Commands the owner queued on the site (Advanced). Each is downloaded and run once, and the router reports whether it worked.
   const queued = origin ? takeQueuedJobs(token) : [];
@@ -578,7 +631,7 @@ export function controlScript(token: string, origin?: string): string | null {
       `:global hpSetup; :global hpSetupBusy`,
       `:do { :local hpMark ""; :do { :set hpMark [/system script get [find where name=${SETUP_MARK}] source] } on-error={ }; :if ($hpMark != "${SETUP_VERSION}" && $hpSetup = "${SETUP_VERSION}") do={ ${setupVersionMarkLines().join("; ")}; :set hpMark "${SETUP_VERSION}" }; :if ($hpMark != "${SETUP_VERSION}" && $hpSetupBusy != "1") do={ :set hpSetupBusy "1"; :do { :put "HotspotPro: applying the latest setup (people online stay connected)..."; :do { /file remove [find where name=hotspotpro-setup.rsc] } on-error={ }; :do { /file remove [find where name="flash/hotspotpro-setup.rsc"] } on-error={ }; /tool fetch url="${origin}/api/provision/${token}?wireless=yes&ssid=${encodeURIComponent(ssidForRouter(router))}" dst-path=hotspotpro-setup.rsc${tls}; :delay 2s; :local hpFile "hotspotpro-setup.rsc"; :if ([:len [/file find where name=("flash/" . $hpFile)]] > 0) do={ :set hpFile ("flash/" . $hpFile) }; /import file-name=$hpFile; :set hpSetup "${SETUP_VERSION}"; :global hpWifiSsid; :set hpWifiSsid ""; :put "HotspotPro: router is updated." } on-error={ :put "HotspotPro: setup update will try again on the next check-in." }; :set hpSetupBusy "0" } } on-error={ :set hpSetupBusy "0" }`,
     );
-    lines.push(routerLogLine(origin, token, tls));
+    lines.push(routerLogLine(origin, token, tls), everybodyLine(origin, token, tls));
     // Ping the access points the owner added to this router, so the dashboard shows which are on or off.
     const apLine = apPingLine(origin, token, tls, String(router.ip ?? ""));
     if (apLine) lines.push(apLine);
@@ -588,16 +641,16 @@ export function controlScript(token: string, origin?: string): string | null {
       // Always resolve flash/… — boards that only have flash store fetches there, and a bare
       // import name fails so packages/vouchers never land (job still looked "ok").
       // Do NOT put $vars inside :execute script={...} — that scope often does not see them.
-      lines.push(
+      lines.push(...now([
         `:do { :local hpOk 1; :do { /file remove [find where name=hotspotpro-job-body.rsc] } on-error={ }; :do { /file remove [find where name="flash/hotspotpro-job-body.rsc"] } on-error={ }; :do { /file remove [find where name=hotspotpro-job-out.txt] } on-error={ }; :do { /file remove [find where name="flash/hotspotpro-job-out.txt"] } on-error={ }; /tool fetch url="${base}" dst-path=hotspotpro-job-body.rsc${tls}; :delay 1s; :if ([:len [/file find where name="flash/hotspotpro-job-body.rsc"]] > 0) do={ :do { /import file-name=flash/hotspotpro-job-body.rsc } on-error={ :set hpOk 0 } } else={ :do { /import file-name=hotspotpro-job-body.rsc } on-error={ :set hpOk 0 } }; :do { /tool fetch url=("${base}/result?ok=" . $hpOk) src-path=hotspotpro-job-out.txt upload=yes http-method=post keep-result=no${tls} } on-error={ :do { /tool fetch url=("${base}/result?ok=" . $hpOk) src-path=flash/hotspotpro-job-out.txt upload=yes http-method=post keep-result=no${tls} } on-error={ /tool fetch url=("${base}/result?ok=" . $hpOk) keep-result=no${tls} } } } on-error={ }`,
-      );
+      ]));
     }
   }
   // Speed up while a portal Connect push or site job is waiting.
   // Portal Connect needs the next check-in immediately so the voucher + hp-go.html land.
   // 3s, not 1s: the check-in is a ~50 KB script, and at 1s the runs overlapped on small boards.
   const interval = queued.length > 0 || portalPending ? "3s" : CHECKIN_INTERVAL;
-  lines.push(`:do { /system scheduler set [find where name=hotspotpro-control] interval=${interval} } on-error={ }`);
+  lines.push(...now([`:do { /system scheduler set [find where name=hotspotpro-control] interval=${interval} } on-error={ }`]));
   if (origin) {
     const source = checkInBody(origin, token).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\$/g, "\\$");
     // Stamp includes API host so moving from Render → Fly rewrites the check-in URL
@@ -624,7 +677,11 @@ export function controlScript(token: string, origin?: string): string | null {
   markServed(token);
   // Any line still touching a menu this router may not have is parsed at run time, so it can no
   // longer stop the rest of the check-in (packages, vouchers, jobs) — see guardOptionalMenus.
-  return guardOptionalMenus(lines.join("\n")) + "\n";
+  return {
+    full: () => guardOptionalMenus(lines.join("\n")) + "\n",
+    lean: access.locked || off ? null : () => guardOptionalMenus(["# HotspotPro: what is new", ...lines.filter((l, i) => live.has(l) && !(i >= usersFrom && profiles.has(l)))].join("\n")) + "\n", // the package profiles once, not twice
+    settled: lines.filter((l) => !live.has(l)).join("\n"),
+  };
 }
 
 const IPV4_ADDR = /^(?:\d{1,3}\.){3}\d{1,3}$/;

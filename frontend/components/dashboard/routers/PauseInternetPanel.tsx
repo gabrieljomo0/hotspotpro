@@ -51,10 +51,10 @@ export function PauseInternetPanel({ router }: { router: RouterInfo }) {
   const lanPorts = lanPortsOf(router);
   // Live status: the router pulls changes on its check-in (about every 10 s). After a change, show
   // "Sending…" until the router has checked in again, then "Applied on the router".
-  const { control } = useRouterControl(router.ip, 2000);
-  const lastCheckInMs = Date.parse(control[router.ip]?.lastCheckInAt ?? "") || 0;
   const [changedAt, setChangedAt] = useState(0);
   const [now, setNow] = useState(0);
+  const { control } = useRouterControl(router.ip, changedAt > 0 && now - changedAt < 60_000 ? 2000 : 10_000);
+  const lastCheckInMs = Date.parse(control[router.ip]?.lastCheckInAt ?? "") || 0;
   useEffect(() => {
     const tick = () => setNow(Date.now());
     tick();

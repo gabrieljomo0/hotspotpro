@@ -183,6 +183,9 @@ export async function backupDatabase(body: unknown): Promise<boolean> {
   }
 }
 
+/** The file store. When it is slow, the page gets an answer instead of waiting for ever. */
+const stored = (url: string, init: RequestInit = {}) => fetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
+
 // --- Files (chat pictures, voice notes, short videos) in Supabase Storage ---
 // Kept out of the database document so it stays small. The bucket is private: files are only
 // read back through the server, which checks who is asking.
@@ -192,7 +195,7 @@ let bucketReady = false;
 
 async function ensureBucket() {
   if (bucketReady) return;
-  const response = await fetch(`${projectUrl()}/storage/v1/bucket`, {
+  const response = await stored(`${projectUrl()}/storage/v1/bucket`, {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({ id: BUCKET, name: BUCKET, public: false }),
@@ -204,21 +207,22 @@ async function ensureBucket() {
 
 export async function putFile(key: string, bytes: Buffer, type: string): Promise<boolean> {
   if (!supabaseEnabled()) return false;
-  await ensureBucket();
-  const response = await fetch(`${projectUrl()}/storage/v1/object/${BUCKET}/${key}`, {
+  await ensureBucket().catch(() => undefined);
+  const response = await stored(`${projectUrl()}/storage/v1/object/${BUCKET}/${key}`, {
     method: "POST",
     headers: { apikey: serviceKey(), Authorization: `Bearer ${serviceKey()}`, "Content-Type": type, "x-upsert": "true" },
     body: new Uint8Array(bytes),
-  });
-  if (!response.ok) console.error("[hotspotpro] could not save a chat file:", response.status, await response.text());
-  return response.ok;
+  }).catch(() => null);
+  if (!response?.ok) console.error("[hotspotpro] could not save a chat file:", response?.status ?? "no answer", (await response?.text().catch(() => "")) ?? "");
+  return !!response?.ok;
 }
 
 export async function getFile(key: string): Promise<{ bytes: Buffer; type: string } | null> {
   if (!supabaseEnabled()) return null;
-  const response = await fetch(`${projectUrl()}/storage/v1/object/${BUCKET}/${key}`, { headers: { apikey: serviceKey(), Authorization: `Bearer ${serviceKey()}` } });
-  if (!response.ok) return null;
-  return { bytes: Buffer.from(await response.arrayBuffer()), type: response.headers.get("content-type") ?? "application/octet-stream" };
+  const response = await stored(`${projectUrl()}/storage/v1/object/${BUCKET}/${key}`, { headers: { apikey: serviceKey(), Authorization: `Bearer ${serviceKey()}` } }).catch(() => null);
+  if (!response?.ok) return null;
+  const bytes = await response.arrayBuffer().catch(() => null);
+  return bytes && { bytes: Buffer.from(bytes), type: response.headers.get("content-type") ?? "application/octet-stream" };
 }
 
 // --- Videos of a site, from the Hotspot Plan page ---
@@ -232,7 +236,7 @@ let videoBucketReady = false;
 
 async function ensureVideoBucket() {
   if (videoBucketReady) return true;
-  const response = await fetch(`${projectUrl()}/storage/v1/bucket`, {
+  const response = await stored(`${projectUrl()}/storage/v1/bucket`, {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({ id: VIDEO_BUCKET, name: VIDEO_BUCKET, public: false, file_size_limit: MAX_PLAN_VIDEO, allowed_mime_types: ["video/*"] }),
@@ -247,7 +251,7 @@ export async function signPlanVideoUpload(ext: string): Promise<{ path: string; 
   if (!supabaseEnabled() || !(await ensureVideoBucket())) return null;
   const month = new Date().toISOString().slice(0, 7).replace("-", "");
   const path = `${month}/${crypto.randomBytes(12).toString("hex")}.${ext}`;
-  const response = await fetch(`${projectUrl()}/storage/v1/object/upload/sign/${VIDEO_BUCKET}/${path}`, { method: "POST", headers: headers() }).catch(() => null);
+  const response = await stored(`${projectUrl()}/storage/v1/object/upload/sign/${VIDEO_BUCKET}/${path}`, { method: "POST", headers: headers() }).catch(() => null);
   if (!response?.ok) return null;
   const body = (await response.json().catch(() => ({}))) as { url?: string };
   return body.url ? { path, uploadUrl: `${projectUrl()}/storage/v1${body.url}` } : null;
@@ -264,7 +268,7 @@ let greetingBucketReady = false;
 export async function signGreetingVideoUpload(ext: string): Promise<{ path: string; uploadUrl: string } | null> {
   if (!supabaseEnabled()) return null;
   if (!greetingBucketReady) {
-    const made = await fetch(`${projectUrl()}/storage/v1/bucket`, {
+    const made = await stored(`${projectUrl()}/storage/v1/bucket`, {
       method: "POST",
       headers: headers(),
       body: JSON.stringify({ id: GREETING_BUCKET, name: GREETING_BUCKET, public: false, file_size_limit: MAX_GREETING_VIDEO, allowed_mime_types: ["video/*"] }),
@@ -277,26 +281,46 @@ export async function signGreetingVideoUpload(ext: string): Promise<{ path: stri
     greetingBucketReady = true;
   }
   const path = `${new Date().toISOString().slice(0, 7).replace("-", "")}/${crypto.randomBytes(12).toString("hex")}.${ext}`;
-  const response = await fetch(`${projectUrl()}/storage/v1/object/upload/sign/${GREETING_BUCKET}/${path}`, { method: "POST", headers: headers() }).catch(() => null);
+  const response = await stored(`${projectUrl()}/storage/v1/object/upload/sign/${GREETING_BUCKET}/${path}`, { method: "POST", headers: headers() }).catch(() => null);
   if (!response?.ok) return null;
   const body = (await response.json().catch(() => ({}))) as { url?: string };
   return body.url ? { path, uploadUrl: `${projectUrl()}/storage/v1${body.url}` } : null;
 }
 
-/** The video itself, or the part of it asked for (Range), or null. */
-export async function fetchGreetingVideo(path: string, range: string | null): Promise<Response | null> {
+// The same video opens on every phone of a hotspot at once: it is fetched once and kept for a while, never
+// more than KEEP_VIDEOS together (the server's memory is small).
+const KEEP_VIDEOS = 24 * 1024 * 1024;
+const videos = new Map<string, Buffer>();
+const fetching = new Map<string, Promise<Buffer | null>>();
+
+/** The video itself, or null. */
+export async function greetingVideo(path: string): Promise<Buffer | null> {
   if (!supabaseEnabled() || !GREETING_VIDEO_PATH.test(path)) return null;
-  const part = range && /^bytes=\d*-\d*$/.test(range) ? { Range: range } : undefined;
-  const response = await fetch(`${projectUrl()}/storage/v1/object/${GREETING_BUCKET}/${path}`, {
-    headers: { apikey: serviceKey(), Authorization: `Bearer ${serviceKey()}`, ...part },
-  }).catch(() => null);
-  return response?.ok ? response : null;
+  const kept = videos.get(path);
+  if (kept) return kept;
+  const busy = fetching.get(path);
+  if (busy) return busy;
+  const job = (async () => {
+    const response = await stored(`${projectUrl()}/storage/v1/object/${GREETING_BUCKET}/${path}`, {
+      headers: { apikey: serviceKey(), Authorization: `Bearer ${serviceKey()}` },
+    }).catch(() => null);
+    const bytes = response?.ok ? await response.arrayBuffer().catch(() => null) : null;
+    if (!bytes) return null;
+    const video = Buffer.from(bytes);
+    let total = video.length;
+    for (const v of videos.values()) total += v.length;
+    for (const [k, v] of videos) { if (total <= KEEP_VIDEOS) break; videos.delete(k); total -= v.length; }
+    videos.set(path, video);
+    return video;
+  })().finally(() => fetching.delete(path));
+  fetching.set(path, job);
+  return job;
 }
 
 /** A link to watch a video for an hour (super admin). */
 export async function planVideoLink(path: string): Promise<string | null> {
   if (!supabaseEnabled() || !PLAN_VIDEO_PATH.test(path)) return null;
-  const response = await fetch(`${projectUrl()}/storage/v1/object/sign/${VIDEO_BUCKET}/${path}`, {
+  const response = await stored(`${projectUrl()}/storage/v1/object/sign/${VIDEO_BUCKET}/${path}`, {
     method: "POST", headers: headers(), body: JSON.stringify({ expiresIn: 3600 }),
   }).catch(() => null);
   if (!response?.ok) return null;

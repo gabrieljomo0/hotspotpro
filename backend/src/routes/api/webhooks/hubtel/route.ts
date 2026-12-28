@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
+import { clientIp, limited } from "@/server/limit";
 import { webhookSecret } from "@/server/payments";
 import { askGateway, markFailed, markPaid, maySettle } from "@/server/purchase";
 import { addEvent, getPayment, tenantOfPayment, withTenant } from "@/server/store";
@@ -12,6 +13,9 @@ export async function POST(request: Request) {
   const expected = webhookSecret();
   const trusted = given.length === expected.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
 
+  // Without the secret anybody can post here: enough for real ones, not for a flood.
+  if (!trusted && limited(`hook|${clientIp(request)}`, 120, 60_000)) return NextResponse.json({ message: "Too many requests." }, { status: 429 });
+
   const raw = await request.text();
   let body: unknown = raw;
   try { body = JSON.parse(raw); } catch { /* keep raw text */ }
@@ -19,7 +23,7 @@ export async function POST(request: Request) {
   const ref = b?.Data?.ClientReference;
   // The callback doesn't say which business it is for, but the payment reference does.
   const tenantId = ref ? tenantOfPayment(ref) : null;
-  addEvent({
+  if (tenantId || trusted) addEvent({
     tenantId, id: crypto.randomUUID(), source: "hubtel", receivedAt: new Date().toISOString(), verified: trusted,
     headers: { "content-type": request.headers.get("content-type") ?? "" }, body,
   });

@@ -22,6 +22,7 @@ const BUSY_MS = 2000;
 const CROWDED_MS = 5000;
 const SAVE_DELAY_MS = 100;
 
+import { onCustomerPage } from "@/lib/customerPage";
 import { tidySaved } from "./tidySaved";
 import { checkCacheScope, purgeLocalCache } from "./localCache";
 import { makePatch } from "./statePatch";
@@ -85,6 +86,7 @@ const refused = new Set<string>();
 export function bootstrap(): Promise<Record<string, ServerDoc> | null> {
   if (!bootPromise) {
     bootPromise = (async () => {
+      if (onCustomerPage()) return markReady();
       try {
         const response = await fetchJson("/api/state");
         if (response.ok) {

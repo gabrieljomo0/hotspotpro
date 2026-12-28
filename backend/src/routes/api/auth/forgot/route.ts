@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import { clientIp } from "@/server/limit";
-import { recordFailedAttempt, tooManyAttempts } from "@/server/auth";
+import { clientIp, limited } from "@/server/limit";
 import { newSetupToken, platformSms, siteUrl } from "@/server/installers";
 import { sendMail } from "@/server/mail";
-import { addAudit, findAccountByLogin, saveAccount } from "@/server/store";
+import { addAudit, findAccountByLogin, phoneTail, saveAccount } from "@/server/store";
 
 const LINK_MINUTES = 60;
 
@@ -12,10 +11,8 @@ const LINK_MINUTES = 60;
 // The answer is the same whether or not the account exists, so nobody can probe for accounts.
 //   POST { login }
 export async function POST(request: Request) {
-  const key = `forgot|${clientIp(request)}`;
-  if (tooManyAttempts(key)) return NextResponse.json({ message: "Too many requests. Wait a few minutes and try again." }, { status: 429 });
-  // Every request counts, so the endpoint cannot be used to flood someone with texts.
-  recordFailedAttempt(key);
+  // Many people can share one address (a phone network).
+  if (limited(`forgot|${clientIp(request)}`, 30, 10 * 60_000)) return NextResponse.json({ message: "Too many requests. Wait a few minutes and try again." }, { status: 429 });
   const body = (await request.json().catch(() => ({}))) as { login?: string };
   const login = String(body.login ?? "").trim().toLowerCase();
   if (!login) return NextResponse.json({ message: "Type the email or phone number you sign in with." }, { status: 400 });
@@ -24,6 +21,8 @@ export async function POST(request: Request) {
     success: true,
     message: "If that account exists, we have sent a link to choose a new password. It works for one hour.",
   });
+  // At most three links for one person in ten minutes, so nobody can be flooded with texts.
+  if (limited(`forgot-to|${phoneTail(login) || login.slice(0, 120)}`, 3, 10 * 60_000)) return generic;
   const account = findAccountByLogin(login);
   if (!account || (account.role !== "admin" && account.role !== "superadmin")) return generic;
 

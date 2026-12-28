@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { TRIAL_DAYS } from "@/server/accessGate";
 import { radiusCloudEnabled, radiusListenEnabled, radiusPorts, radiusPublicHost } from "@/server/radius";
 import { SETUP_VERSION } from "@/server/routeros";
-import { listTenants } from "@/server/store";
 import { proxiedThroughWebsite } from "@/server/limit";
 import { relayStatus, winboxRelayHost, winboxRelayEnabled } from "@/server/winboxRelay";
 
@@ -13,7 +12,6 @@ export async function GET(request: Request) {
   const relay = relayOn ? await relayStatus() : { ok: false, armed: false, routes: 0 };
   return NextResponse.json({
     ok: true,
-    businesses: listTenants().length,
     trialDays: TRIAL_DAYS,
     setupVersion: SETUP_VERSION,
     radius: on ? "on" : "off",

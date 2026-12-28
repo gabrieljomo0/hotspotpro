@@ -3,7 +3,7 @@
 // cookie and only ever see the learning dashboard (/learn/dashboard).
 
 import crypto from "node:crypto";
-import { hashPassword, verifyPassword } from "./auth";
+import { hashPassword, hashPasswordAsync, verifyPasswordAsync } from "./auth";
 import { billingCurrency, paystack, paystackEnabled } from "./billing";
 import { allCourses } from "./courses";
 import { promptCode, promptPhone, promptReady, promptState, REFERENCE, sendPrompt, standInEmail, type PromptOwner, type PromptState } from "./momoPrompt";
@@ -53,7 +53,7 @@ export function learnerView(l: LearnerRecord) {
 }
 
 /** Opens a learning account. `login` is a phone number or an email; one of the two is enough. */
-export function registerLearner(input: { name?: unknown; login?: unknown; email?: unknown; phone?: unknown; password?: unknown; language?: unknown }) {
+export async function registerLearner(input: { name?: unknown; login?: unknown; email?: unknown; phone?: unknown; password?: unknown; language?: unknown }) {
   const name = text(input.name, 80);
   const login = text(input.login, 120);
   const email = (login.includes("@") ? login : text(input.email, 120)).toLowerCase();
@@ -65,13 +65,19 @@ export function registerLearner(input: { name?: unknown; login?: unknown; email?
   if (email && !EMAIL.test(email)) return { error: "That email does not look right." };
   if (typed && !phone) return { error: "That phone number does not look right. Type it like 0244 123 456, or with + and the country code." };
   if (password.length < 8) return { error: "Choose a password of at least 8 characters." };
-  if (email && byLogin(email).length) return { error: "There is already a learning account with this email. Sign in instead." };
-  if (phone && byLogin(phone).length) return { error: "There is already a learning account with this phone number. Sign in instead." };
+  const taken = () =>
+    email && byLogin(email).length ? { error: "There is already a learning account with this email. Sign in instead." }
+      : phone && byLogin(phone).length ? { error: "There is already a learning account with this phone number. Sign in instead." } : null;
+  let no = taken();
+  if (no) return no;
+  const passwordHash = await hashPasswordAsync(password);
+  no = taken(); // the button pressed twice
+  if (no) return no;
   const learner: LearnerRecord = {
     id: `lr_${crypto.randomBytes(6).toString("hex")}`,
     name, email, phone: phone || undefined,
     language: text(input.language, 20) === "Twi" ? "Twi" : "English",
-    passwordHash: hashPassword(password),
+    passwordHash,
     createdAt: new Date().toISOString(),
   };
   saveLearner(learner);
@@ -79,8 +85,9 @@ export function registerLearner(input: { name?: unknown; login?: unknown; email?
   return { learner };
 }
 
-export function signInLearner(login: unknown, password: unknown) {
-  const learner = typeof password === "string" ? byLogin(text(login, 120)).find((l) => verifyPassword(password, l.passwordHash)) : undefined;
+export async function signInLearner(login: unknown, password: unknown) {
+  let learner: LearnerRecord | undefined;
+  if (typeof password === "string") for (const l of byLogin(text(login, 120))) if (!learner && (await verifyPasswordAsync(password, l.passwordHash))) learner = l;
   if (!learner) return { error: "Wrong phone number, email or password." };
   if (learner.suspended) return { error: "This learning account has been switched off. Contact support." };
   saveLearner({ ...learner, lastSeenAt: new Date().toISOString() });

@@ -53,6 +53,13 @@ export function hashPassword(password: string): string {
   return `scrypt$${salt.toString("hex")}$${hash.toString("hex")}`;
 }
 
+/** The same off the main thread: a rush of people signing up does not hold up everybody else. */
+export async function hashPasswordAsync(password: string): Promise<string> {
+  const salt = crypto.randomBytes(16);
+  const hash = await new Promise<Buffer>((resolve, reject) => crypto.scrypt(password, salt, 64, (error, key) => (error ? reject(error) : resolve(key))));
+  return `scrypt$${salt.toString("hex")}$${hash.toString("hex")}`;
+}
+
 export function verifyPassword(password: string, stored: string): boolean {
   const [scheme, saltHex, hashHex] = stored.split("$");
   if (scheme !== "scrypt" || !saltHex || !hashHex) return false;
@@ -88,6 +95,8 @@ export function createAccountWithBusiness(input: {
   email: string;
   phone?: string;
   password: string;
+  /** Made with hashPasswordAsync already. */
+  passwordHash?: string;
   name?: string;
   businessName?: string;
   role: "admin" | "superadmin";
@@ -98,7 +107,7 @@ export function createAccountWithBusiness(input: {
   const account: AccountRecord = {
     id,
     email: (input.email ?? "").trim().toLowerCase(),
-    passwordHash: hashPassword(input.password),
+    passwordHash: input.passwordHash ?? hashPassword(input.password),
     role: input.role,
     tenantId: tenant.id,
     createdAt: new Date().toISOString(),
@@ -282,7 +291,10 @@ function cookieFrom(header: string | null, name: string) {
   if (!header) return undefined;
   for (const part of header.split(";")) {
     const [k, ...rest] = part.trim().split("=");
-    if (k === name) return decodeURIComponent(rest.join("="));
+    if (k === name) {
+      // A damaged cookie is no cookie: it must not lock this browser out with an error on every page.
+      try { return decodeURIComponent(rest.join("=")); } catch { return undefined; }
+    }
   }
   return undefined;
 }
@@ -397,6 +409,7 @@ export function tooManyAttempts(key: string): boolean {
   return entry.count >= MAX_ATTEMPTS;
 }
 export function recordFailedAttempt(key: string) {
+  if (attempts.size > 50_000) for (const [k, a] of attempts) if (attempts.size > 40_000 || Date.now() - a.first > WINDOW_MS) attempts.delete(k); else break;
   const entry = attempts.get(key);
   if (!entry || Date.now() - entry.first > WINDOW_MS) attempts.set(key, { count: 1, first: Date.now() });
   else entry.count += 1;

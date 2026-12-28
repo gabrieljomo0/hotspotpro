@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import {
   ACCT_REQUEST,
@@ -23,7 +24,8 @@ function authorized(request: Request) {
   const header = request.headers.get("authorization") || "";
   const bearer = header.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() || "";
   const alt = (request.headers.get("x-hotspotpro-radius-edge") || "").trim();
-  return bearer === want || alt === want;
+  const same = (given: string) => timingSafeEqual(createHash("sha256").update(given).digest(), createHash("sha256").update(want).digest());
+  return same(bearer) || same(alt);
 }
 
 export async function POST(request: Request) {

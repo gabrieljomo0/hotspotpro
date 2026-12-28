@@ -163,7 +163,7 @@ export default function RoutersPage() {
     const first = window.setTimeout(() => void check(), 0);
     const timer = window.setInterval(() => {
       if (!document.hidden) void check();
-    }, 5000);
+    }, 15_000);
     return () => {
       alive = false;
       window.clearTimeout(first);

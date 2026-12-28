@@ -2,6 +2,8 @@
 // should answer it, and writes the `Response` back. This is the whole "framework".
 
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { routeTable, type RouteEntry } from "./routeTable";
 import { sessionFromRequest } from "../server/auth";
 import { tenantForRequest } from "../server/tenancy";
@@ -18,6 +20,11 @@ export type Handler = (request: Request, context: RouteContext) => Response | Pr
 export type RouteModule = Partial<Record<"GET" | "POST" | "PUT" | "PATCH" | "DELETE", Handler>>;
 
 const MAX_BODY = 25 * 1024 * 1024; // the app's saved data can be a few megabytes
+/** Not signed in: the most anybody sends is an agent's application, with three photos. */
+const MAX_PUBLIC_BODY = 4 * 1024 * 1024;
+/** Everything being received at this moment, together. The server's memory is small: more than this has to wait. */
+const MAX_RECEIVING = 96 * 1024 * 1024;
+let receiving = 0;
 
 function match(entry: RouteEntry, parts: string[]): Record<string, string> | null {
   if (entry.segments.length !== parts.length) return null;
@@ -46,15 +53,26 @@ function json(res: ServerResponse, status: number, body: unknown, extra: Record<
   res.end(text);
 }
 
-async function readBody(req: IncomingMessage): Promise<Buffer | null> {
+async function readBody(req: IncomingMessage, max: number): Promise<Buffer | "large" | "busy" | "gone"> {
+  if (Number(req.headers["content-length"] ?? 0) > max) return "large";
   const chunks: Buffer[] = [];
   let size = 0;
-  for await (const chunk of req) {
-    size += (chunk as Buffer).length;
-    if (size > MAX_BODY) return null;
-    chunks.push(chunk as Buffer);
+  try {
+    // (Stopping early must leave the connection open, or the answer never arrives.)
+    for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+      const length = (chunk as Buffer).length;
+      size += length;
+      receiving += length;
+      if (size > max) return "large";
+      if (receiving > MAX_RECEIVING) return "busy";
+      chunks.push(chunk as Buffer);
+    }
+    return Buffer.concat(chunks);
+  } catch {
+    return "gone"; // the phone or router hung up half way
+  } finally {
+    receiving -= size;
   }
-  return Buffer.concat(chunks);
 }
 
 function safeJson(buffer: Buffer): unknown {
@@ -100,8 +118,19 @@ export async function handleHttp(req: IncomingMessage, res: ServerResponse): Pro
 
   let body: Buffer | undefined;
   if (method !== "GET" && method !== "HEAD") {
-    const read = await readBody(req);
-    if (read === null) { json(res, 413, { message: "Request too large." }); return 413; }
+    const signedIn = !!sessionFromRequest(new Request(url, { headers }));
+    const read = await readBody(req, signedIn ? MAX_BODY : MAX_PUBLIC_BODY);
+    if (typeof read === "string") {
+      if (read === "gone") { res.destroy(); return 499; }
+      const status = read === "large" ? 413 : 503;
+      // A browser reads the answer only when it is done sending: let the rest come in (thrown away, for a few seconds).
+      if (Number(req.headers["content-length"] ?? 0) <= 2 * MAX_BODY && !req.readableEnded) {
+        req.resume();
+        await new Promise<void>((done) => { const t = setTimeout(done, 5000); const end = () => { clearTimeout(t); done(); }; req.once("end", end); req.once("close", end); req.once("error", end); });
+      }
+      json(res, status, { message: read === "large" ? "Request too large." : "The server is busy. Try again in a moment." }, { Connection: "close" });
+      return status;
+    }
     body = read.length ? read : undefined;
   }
 
@@ -169,6 +198,12 @@ export async function handleHttp(req: IncomingMessage, res: ServerResponse): Pro
   response.headers.forEach((value, key) => { if (key !== "set-cookie") out[key] = value; });
   const cookies = response.headers.getSetCookie();
   if (cookies.length) out["set-cookie"] = cookies;
+  // A video goes out piece by piece: many phones opening one must not each fill the memory with a copy.
+  if (method !== "HEAD" && response.body && String(out["content-type"] ?? "").startsWith("video/") && out["content-length"]) {
+    res.writeHead(response.status, out);
+    await pipeline(Readable.fromWeb(response.body as Parameters<typeof Readable.fromWeb>[0]), res).catch(() => undefined); // closed by the visitor
+    return response.status;
+  }
   const buffer = Buffer.from(await response.arrayBuffer());
   out["content-length"] = String(buffer.length);
   res.writeHead(response.status, out);

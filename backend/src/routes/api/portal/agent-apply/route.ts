@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { said, tellOwner } from "@/server/ownerTexts";
 import { clientIp, limited } from "@/server/limit";
 import { randomBytes } from "node:crypto";
+import { hashPasswordAsync } from "@/server/auth";
 import { sendSms } from "@/server/sms";
 import { addAudit, currentTenantId, getState, phoneTail, setState } from "@/server/store";
 
@@ -46,6 +47,12 @@ function clean(value: unknown, max = 200) {
   return String(value ?? "").trim().slice(0, max);
 }
 
+/** Applications nobody has looked at yet. More than this is somebody playing with the form. */
+const MAX_WAITING = 60;
+const waitingFull = (agents: AgentRow[]) => agents.filter((a) => a?.appliedViaPortal && (a.status === "Pending" || a.status === "Incomplete")).length >= MAX_WAITING;
+const FULL = "This network has many applications waiting already. Try again later, or speak to the owner.";
+const photo = (v: unknown) => (typeof v === "string" && v.length <= 900_000 && /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : undefined);
+
 function normalizeUsername(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 32);
 }
@@ -79,6 +86,8 @@ async function startApplication(request: Request, body: Record<string, unknown>)
   if (email && agents.some((a) => a.email?.toLowerCase() === email && a.id !== existing?.id)) {
     return NextResponse.json({ message: "An agent with that email already exists." }, { status: 409 });
   }
+
+  if (!existing && waitingFull(agents)) return NextResponse.json({ message: FULL }, { status: 429 });
 
   const token = randomBytes(18).toString("base64url");
   const expires = Date.now() + 7 * 86400000;
@@ -148,7 +157,10 @@ export async function POST(request: Request) {
   if (password.length < 6) return NextResponse.json({ message: "Password must be at least 6 characters." }, { status: 400 });
   if (!username || username.length < 3) return NextResponse.json({ message: "Choose a username (letters and numbers)." }, { status: 400 });
 
+  // Never kept as it was typed. Made first: nothing may change between reading the list and saving it.
+  const passwordHash = await hashPasswordAsync(password);
   const agents = (Array.isArray(getState("agents")?.value) ? getState("agents")!.value as AgentRow[] : []);
+  if (waitingFull(agents)) return NextResponse.json({ message: FULL }, { status: 429 });
   if (agents.some((a) => a.email?.toLowerCase() === email)) {
     return NextResponse.json({ message: "An agent with that email already exists." }, { status: 409 });
   }
@@ -178,7 +190,7 @@ export async function POST(request: Request) {
     phone: phone || null,
     whatsapp: whatsapp || null,
     location: location || null,
-    password,
+    password: passwordHash,
     idFrontFileName: clean(body.idFrontFileName, 120) || null,
     idBackFileName: clean(body.idBackFileName, 120) || null,
     faceCaptureFileName: clean(body.faceCaptureFileName, 120) || null,
@@ -209,9 +221,9 @@ export async function POST(request: Request) {
 
   const files: Record<string, { idFront?: string; idBack?: string; face?: string }> =
     (getState("applicationFiles")?.value as Record<string, { idFront?: string; idBack?: string; face?: string }>) || {};
-  const idFront = typeof body.idFrontImage === "string" ? body.idFrontImage.slice(0, 900_000) : undefined;
-  const idBack = typeof body.idBackImage === "string" ? body.idBackImage.slice(0, 900_000) : undefined;
-  const face = typeof body.faceCaptureImage === "string" ? body.faceCaptureImage.slice(0, 900_000) : undefined;
+  const idFront = photo(body.idFrontImage);
+  const idBack = photo(body.idBackImage);
+  const face = photo(body.faceCaptureImage);
   if (idFront || idBack || face) {
     files[id] = { idFront, idBack, face };
     setState("applicationFiles", files, "portal");

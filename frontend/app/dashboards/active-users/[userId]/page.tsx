@@ -193,7 +193,7 @@ export default function ViewSessionPage({
             <p className="mt-4 text-xs font-bold uppercase tracking-wide text-faint">Password</p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <span data-testid="password-value" className="font-mono text-base font-bold text-ink">
-                {showPassword ? user.voucherPassword : "•".repeat(Math.max(6, user.voucherPassword.length))}
+                {showPassword ? user.voucherPassword : "•".repeat(Math.max(6, (user.voucherPassword ?? "").length))}
               </span>
               <button
                 type="button"
@@ -204,7 +204,7 @@ export default function ViewSessionPage({
               </button>
               <button
                 type="button"
-                onClick={() => copy("password", user.voucherPassword)}
+                onClick={() => copy("password", user.voucherPassword ?? "")}
                 className="rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink-2 hover:bg-surface"
               >
                 {copied === "password" ? "Copied" : "Copy password"}

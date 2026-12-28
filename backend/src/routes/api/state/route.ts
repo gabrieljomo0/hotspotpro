@@ -3,6 +3,7 @@ import { sessionFromRequest } from "@/server/auth";
 import { canRead, readOnlyKeys, redactForRead, stateScope } from "@/server/access";
 import { currentTenantId, deleteAllState, getAllState } from "@/server/store";
 import { waitForChange } from "@/server/changeWait";
+import { onlySmallSince } from "@/server/smallChange";
 
 // GET /api/state            -> every saved slice (used when the app loads)
 // GET /api/state?since=<n>  -> only slices changed after change-number n
@@ -14,8 +15,10 @@ export async function GET(request: Request) {
   const since = Number(query.get("since") ?? 0) || 0;
   let { seq, docs } = getAllState(since);
   let waited: boolean | undefined;
-  if (since && query.get("wait") === "1" && seq <= since) {
-    waited = await waitForChange(currentTenantId()!, 25_000);
+  // A router's processor and memory figures alone can wait for real news too, a little shorter.
+  const small = seq > since && onlySmallSince(currentTenantId()!, since, seq);
+  if (since && query.get("wait") === "1" && (seq <= since || small)) {
+    waited = await waitForChange(currentTenantId()!, small ? 15_000 : 25_000);
     ({ seq, docs } = getAllState(since));
   }
   const visible: typeof docs = {};

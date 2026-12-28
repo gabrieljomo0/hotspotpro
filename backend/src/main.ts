@@ -28,6 +28,20 @@ function backupData() {
     console.error("[hotspotpro] backup failed:", error);
   }
 }
+// One mistake somewhere must not take everybody down: it is written to the log and the server goes on.
+// Only when they come without end is it better to save and start afresh.
+let open = false;
+let strays: number[] = [];
+function stray(kind: string, error: unknown) {
+  console.error(`[hotspotpro] ${kind}:`, error);
+  if (!open) process.exit(1); // it could not even start: the host tries again
+  const now = Date.now();
+  strays = [...strays.filter((t) => now - t < 60_000), now];
+  if (strays.length === 100) void shutdown(1);
+}
+process.on("unhandledRejection", (error) => stray("a promise failed and nobody was listening", error));
+process.on("uncaughtException", (error) => stray("an error nobody caught", error));
+
 backupData();
 setInterval(backupData, 6 * 3600 * 1000).unref();
 
@@ -72,6 +86,7 @@ if (supabaseEnabled()) {
 server.keepAliveTimeout = 75_000;
 server.headersTimeout = 80_000;
 server.listen(port, "0.0.0.0", 4096, () => {
+  open = true;
   const lan = Object.values(os.networkInterfaces())
     .flatMap((list) => list ?? [])
     .filter((i) => i.family === "IPv4" && !i.internal)
@@ -98,14 +113,17 @@ server.listen(port, "0.0.0.0", 4096, () => {
     .catch((error) => console.warn("[winbox-relay] not started:", error instanceof Error ? error.message : error));
 });
 
-async function shutdown() {
+let stopping = false;
+async function shutdown(code = 0) {
+  if (stopping) return;
+  stopping = true;
   console.log("\n[hotspotpro] stopping...");
   // No new requests while the last changes are saved.
   (await import("@/server/changeWait")).wakeEverybody();
   server.close();
   server.closeIdleConnections();
   try { await Promise.race([Promise.all([flush(true), import("@/server/wifiSignal").then(({ flushSignals }) => flushSignals())]), new Promise((resolve) => setTimeout(resolve, 20_000))]); } catch { /* nothing to save */ }
-  process.exit(0);
+  process.exit(code);
 }
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+process.on("SIGINT", () => void shutdown());
+process.on("SIGTERM", () => void shutdown());

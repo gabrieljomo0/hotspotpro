@@ -88,7 +88,7 @@ function RouterDetailPageInner({
   const searchParams = useSearchParams();
 
   const { routers, routerEnabled, agents, users, startRouterTask, businessLocations, accessPoints } = useDashboard();
-  const { control } = useRouterControl(decodedIp, 5000);
+  const { control } = useRouterControl(decodedIp);
   const router = routers.find((r) => r.ip === decodedIp);
 
   const isUnpaid = useRouterLocks();

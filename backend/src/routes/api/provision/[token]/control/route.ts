@@ -1,4 +1,6 @@
-import { controlScript, recordRouterStats } from "@/server/control";
+import { allNames } from "@/server/fastPush";
+import { checkInAnswer, uptimeSeconds, uptimeText } from "@/server/checkIn";
+import { recordRouterStats } from "@/server/control";
 import {
   bindHardwareToToken,
   duplicateHardwareScript,
@@ -28,15 +30,18 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     const value = query.get(name) ?? "";
     return pattern.test(value) ? value : null;
   };
-  const uptime = text("up", /^[0-9wdhms]{1,32}$/);
+  // A script writes it as 1w2d03:04:05; kept as people read it, 1w2d3h4m5s.
+  const upSeconds = uptimeSeconds(query.get("up"));
+  const uptime = upSeconds === null ? null : uptimeText(upSeconds);
   const version = text("ver", /^[0-9.]{1,16}$/);
   // ROS reports arch like arm, arm64, x86_64 — allow underscore.
   const architecture = text("arch", /^[A-Za-z0-9_-]{1,24}$/);
   const cpuCount = text("cpus", /^[0-9]{1,3}$/);
   const clients = number("active");
-  const users = query.has("users")
+  const named = query.has("users")
     ? (query.get("users") ?? "").split(",").map((part) => part.trim()).filter((part) => /^[A-Za-z0-9_-]{1,32}$/.test(part)).slice(0, 40)
     : null;
+  const users = named && allNames(token, named, clients);
   // Board names can include symbols (e.g. hAP ac²). Accept, then keep readable ASCII.
   const board = (() => {
     const raw = (query.get("board") ?? "").replace(/\+/g, " ").trim();
@@ -119,7 +124,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       neighbors,
     });
   }
-  const script = controlScript(token, publicOrigin(request));
+  const script = checkInAnswer(token, publicOrigin(request), uptime);
   if (!script) return new Response("unknown\n", { status: 404 });
   return new Response(script, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 }

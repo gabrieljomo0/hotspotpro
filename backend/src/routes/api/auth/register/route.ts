@@ -1,15 +1,14 @@
-import { clientIp } from "@/server/limit";
+import { atLimit, clientIp, limited } from "@/server/limit";
 import { NextResponse } from "next/server";
 import { alertSuperAdmin } from "@/server/mail";
 import {
   createAccountWithBusiness,
   createSessionToken,
-  recordFailedAttempt,
+  hashPasswordAsync,
   safeEqual,
   sessionCookie,
   signupOpen,
   superAdminExists,
-  tooManyAttempts,
 } from "@/server/auth";
 import { addAudit, findAccountByEmail, findAccountByPhone, saveAccount, setState, withTenant } from "@/server/store";
 import { REGIONS } from "@/server/region";
@@ -47,11 +46,11 @@ function fail(message: string, status = 400) {
 //    while the super admin keeps sign-up switched on.
 export async function POST(request: Request) {
   const ip = clientIp(request);
-  const limiterKey = `register|${ip}`;
-  if (tooManyAttempts(limiterKey)) return fail("Too many attempts. Wait a few minutes and try again.", 429);
-  recordFailedAttempt(limiterKey); // every try counts
+  // Phone networks put many people behind one address, so tries (typing mistakes count) are plenty and new accounts fewer.
+  const TEN_MINUTES = 10 * 60_000;
+  if (limited(`register|${ip}`, 60, TEN_MINUTES) || atLimit(`registered|${ip}`, 20, TEN_MINUTES)) return fail("Too many attempts. Wait a few minutes and try again.", 429);
 
-  const first = !superAdminExists();
+  let first = !superAdminExists();
   if (!signupOpen()) {
     return fail("New sign-ups are switched off on this site. Ask the administrator for an account.", 403);
   }
@@ -81,7 +80,12 @@ export async function POST(request: Request) {
   if (password.length > 200) return fail("That password is too long.");
   if (email && findAccountByEmail(email)) return fail("An account with this email already exists. Sign in instead.", 409);
 
-  const account = createAccountWithBusiness({ email, phone: hasPhone ? phone : undefined, password, name, businessName, role: first ? "superadmin" : "admin" });
+  const passwordHash = await hashPasswordAsync(password);
+  // Meanwhile the same person may have pressed the button again, or somebody else was first.
+  if (findAccountByEmail(email) || (hasPhone && findAccountByPhone(phone))) return fail("An account with this email or phone number already exists. Sign in instead.", 409);
+  if (first && superAdminExists()) first = false;
+  limited(`registered|${ip}`, 20, TEN_MINUTES);
+  const account = createAccountWithBusiness({ email, phone: hasPhone ? phone : undefined, password, passwordHash, name, businessName, role: first ? "superadmin" : "admin" });
   // Signing up also signs them in.
   saveAccount({ ...account, lastLoginAt: new Date().toISOString() });
   if (place && account.tenantId) withTenant(account.tenantId, () => setState("region", { country: place.country }, `admin:${account.id}`));

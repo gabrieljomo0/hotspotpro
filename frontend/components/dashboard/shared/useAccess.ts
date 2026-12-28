@@ -3,6 +3,7 @@
 // The business's real HotspotPro subscription, from the server (/api/access): trial or paid, the day it
 // runs out and how many days are left. When it runs out the captive portal is deactivated.
 
+import { onCustomerPage } from "@/lib/customerPage";
 import { useCallback, useEffect, useState } from "react";
 
 /** Flat fee: one router with its own paid-until date. */
@@ -39,16 +40,26 @@ const EVENT = "hotspotpro:access-changed";
 
 /** Tell every open view to load the subscription again (after a renewal). */
 export function accessChanged() {
+  asked = null;
   if (typeof window !== "undefined") window.dispatchEvent(new Event(EVENT));
+}
+
+// Several parts of a page want this at the same moment: they share one answer.
+let asked: { at: number; answer: Promise<AccessInfo | null> } | null = null;
+function askAccess() {
+  if (asked && Date.now() - asked.at < 2000) return asked.answer;
+  const answer = fetch("/api/access", { cache: "no-store" }).then((r) => (r.ok ? (r.json() as Promise<AccessInfo>) : null));
+  asked = { at: Date.now(), answer };
+  return answer;
 }
 
 export function useAccess() {
   const [access, setAccess] = useState<AccessInfo | null>(null);
   useEffect(() => {
+    if (onCustomerPage()) return;
     let cancelled = false;
     const load = () =>
-      fetch("/api/access", { cache: "no-store" })
-        .then((r) => (r.ok ? (r.json() as Promise<AccessInfo>) : null))
+      askAccess()
         .then((body) => {
           if (!cancelled && body) setAccess(body);
         })

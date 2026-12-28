@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { ActiveUser, RouterInfo } from "../data/dashboard-data";
 import { isLoginDevice } from "../routers/deviceBrands";
-import type { ControlInfo } from "../routers/routerConnection";
+import { watchRouters } from "../routers/routerWatch";
 
 export function useOnlineCodes(routers: RouterInfo[], users: ActiveUser[]) {
   // null: not known (agents may not ask); the status saved on the router is used then.
@@ -15,25 +15,8 @@ export function useOnlineCodes(routers: RouterInfo[], users: ActiveUser[]) {
   const any = routers.length > 0;
   useEffect(() => {
     if (!any) return;
-    let alive = true;
-    let timer = 0;
-    const load = async () => {
-      try {
-        const response = await fetch("/api/routers/control", { cache: "no-store", credentials: "same-origin" });
-        if (response.status === 401 || response.status === 403) return window.clearInterval(timer);
-        if (!response.ok) return;
-        const json = (await response.json()) as { routers?: Record<string, ControlInfo> };
-        // Kept as one text, so the screens only redraw when a router really went or came back.
-        if (alive) setSilent(Object.entries(json.routers ?? {}).filter(([, c]) => c.hasToken && c.lostSignal).map(([ip]) => ip).sort().join("|"));
-      } catch {
-        /* keep what we know */
-      }
-    };
-    const whenSeen = () => { if (!document.hidden) void load(); };
-    timer = window.setInterval(whenSeen, 8000);
-    document.addEventListener("visibilitychange", whenSeen);
-    void load();
-    return () => { alive = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", whenSeen); };
+    // Kept as one text, so the screens only redraw when a router really went or came back.
+    return watchRouters("", 15_000, (all) => setSilent(Object.entries(all).filter(([, c]) => c.hasToken && c.lostSignal).map(([ip]) => ip).sort().join("|")));
   }, [any]);
 
   return useMemo(() => {

@@ -21,7 +21,7 @@ const FLY_API = "https://hotspotpro-api.fly.dev";
 const LEGACY_FLY_API = "https://hotspotpro-api.onrender.com";
 
 export function RouterConnectionBanner({ router, onReconnect }: { router: RouterInfo; onReconnect: () => void }) {
-  const { control } = useRouterControl(router.ip, 5000);
+  const { control } = useRouterControl(router.ip);
   const info = control[router.ip];
   const [tick, setTick] = useState(() => Date.now());
   const [dismissed, setDismissed] = useState<string | null>(null);

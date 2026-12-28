@@ -1,4 +1,4 @@
-import { clientIp } from "@/server/limit";
+import { atLimit, clientIp, limited } from "@/server/limit";
 import { randomBytes } from "node:crypto";
 import { deviceFromRequest, verifyPasswordAsync } from "@/server/auth";
 import { NextResponse } from "next/server";
@@ -63,6 +63,9 @@ export async function POST(request: Request) {
     console.log(`[auth] sign-in blocked for ${email}: too many attempts`);
     return fail("Too many attempts. Wait a few minutes and try again.", 429);
   }
+
+  // Wrong passwords from one address, whatever names were tried. Many people can share one (a phone network), so it is high.
+  if (atLimit(`login-wrong|${ip}`, 100, 10 * 60_000)) return fail("Too many attempts from here. Wait a few minutes and try again.", 429);
 
   function done(token: string, payload: Record<string, unknown>, tenantId: string | null) {
     console.log(`[auth] signed in: ${email} (${String(payload.role)})`);
@@ -165,6 +168,7 @@ export async function POST(request: Request) {
   }
 
   recordFailedAttempt(limiterKey);
+  limited(`login-wrong|${ip}`, 100, 10 * 60_000);
   console.log(
     `[auth] sign-in refused for ${email}: ${findAccountByEmail(email) ? "wrong password" : "no account with that email (and no matching agent)"}`,
   );

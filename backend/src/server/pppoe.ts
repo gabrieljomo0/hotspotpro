@@ -128,6 +128,17 @@ function removeLines(key: string) {
  * customers that are new or changed since the last check-in, switch off the ones past their date,
  * and remove the ones deleted on the site. Then report who is dialled in right now.
  */
+/** Who is dialled in (PPPoE) right now, for the Online column on the dashboard. Sent at every check-in. */
+export function pppoeReportLine(token: string, routerIp: string, origin: string | undefined): string | null {
+  if (!origin || !customers().some((c) => c.routerIp === routerIp)) return null;
+  const tls = origin.startsWith("https://") ? " check-certificate=no" : "";
+  return `:do { :local p ""; :local n 0; :foreach i in=[/ppp active find where service=pppoe] do={ :if ($n < 200) do={ :set p ($p . "," . [/ppp active get $i name]); :set n ($n + 1) } }; /tool fetch url=("${origin}/api/provision/${token}/ppp?users=" . $p) output=none${tls} } on-error={ }`;
+}
+
+/** Routers whose customers did not all fit in the last check-in. */
+const unsent = new Set<string>();
+export const pppoeUnsent = (token: string) => unsent.has(token);
+
 export function pppoeLines(token: string, routerIp: string, origin: string | undefined, now = Date.now(), locked = false): string[] {
   const file = syncFile();
   const row = file[token];
@@ -140,6 +151,7 @@ export function pppoeLines(token: string, routerIp: string, origin: string | und
   const full = !row || now - (row.fullAt ?? 0) >= FULL_EVERY_MS;
   const before = row?.sigs ?? {};
   const changed = wanted.filter((a) => full || before[a.key] !== a.sig).slice(0, BATCH);
+  if (changed.length === BATCH) unsent.add(token); else unsent.delete(token);
   const keys = new Set(wanted.map((a) => a.key));
   const gone = Object.keys(before).filter((k) => !keys.has(k)).slice(0, BATCH);
 
@@ -168,13 +180,8 @@ export function pppoeLines(token: string, routerIp: string, origin: string | und
     setState("pppoeSync", next, "server");
   }
 
-  // Who is dialled in (PPPoE) right now, for the Online column on the dashboard.
-  if (origin && mine.length > 0) {
-    const tls = origin.startsWith("https://") ? " check-certificate=no" : "";
-    lines.push(
-      `:do { :local p ""; :local n 0; :foreach i in=[/ppp active find where service=pppoe] do={ :if ($n < 200) do={ :set p ($p . "," . [/ppp active get $i name]); :set n ($n + 1) } }; /tool fetch url=("${origin}/api/provision/${token}/ppp?users=" . $p) output=none${tls} } on-error={ }`,
-    );
-  }
+  const report = pppoeReportLine(token, routerIp, origin);
+  if (report) lines.push(report);
   return lines;
 }
 

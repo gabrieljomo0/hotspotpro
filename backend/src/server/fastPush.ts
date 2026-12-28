@@ -28,6 +28,37 @@ export function markServed(token: string) {
   served.set(token, contentVersion());
 }
 
+// The ping and the check-in name at most 40 customers (they travel in the address). A busier router posts all the
+// names at its check-in (everybodyLine); until the next one, those are added to the 40.
+const NAMED = 40;
+const everybody = new Map<string, { users: string[]; at: number }>();
+
+/** The check-in line: all the names, when there are more than fit in the address. */
+export function everybodyLine(origin: string, token: string, tls: string): string {
+  return `:do { :if ([:len [/ip hotspot active find]] > ${NAMED}) do={ :local hpAll ""; :foreach i in=[/ip hotspot active find] do={ :if ([:len $hpAll] < 30000) do={ :do { :set hpAll ($hpAll . "," . [/ip hotspot active get $i user]) } on-error={ } } }; /tool fetch url="${origin}/api/provision/${token}/users" http-method=post http-header-field="Content-Type: text/plain" http-data=$hpAll keep-result=no${tls} } } on-error={ }`;
+}
+
+/** The whole list as the router posted it. */
+export function noteEverybody(token: string, users: string[], now = Date.now()) {
+  if (everybody.size > 20_000) everybody.clear();
+  everybody.set(token, { users, at: now });
+  noteActiveUsers(token, users.length, [...users].sort());
+}
+
+/** The names a router gave, with the ones that did not fit. */
+export function allNames(token: string, named: string[], clients: number | null, now = Date.now()): string[] {
+  if (named.length < NAMED || clients === null || clients <= named.length) { everybody.delete(token); return named; }
+  let known = everybody.get(token);
+  if (!known) {
+    // We have just started again: who was on before, until the router posts its list.
+    const rows = getState("routers")?.value;
+    const row = Array.isArray(rows) ? (rows as Record<string, unknown>[]).find((r) => r && r.provisioningToken === token) : null;
+    known = { users: Array.isArray(row?.liveUsers) ? (row.liveUsers as string[]) : [], at: now };
+    everybody.set(token, known);
+  }
+  return now - known.at > 45_000 ? named : [...new Set([...named, ...known.users])];
+}
+
 /**
  * Who is online right now, sent with every 2s ping so Active Users on the dashboard keeps up.
  * Saved only when it changed: every save is copied to Supabase, so writing every 2s would be wasteful.

@@ -18,6 +18,7 @@
 // with Postgres calls — nothing else in the app talks to the file directly.
 
 import { wake } from "./changeWait";
+import { noteSmall, smallChange } from "./smallChange";
 import { pastSales, purgedSales, priceMap, stampSales } from "./saleRecords";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -954,6 +955,7 @@ export function updateTenant(id: string, patch: Partial<TenantRecord>) {
   const { db } = holder();
   if (!db.tenants[id]) return null;
   db.tenants[id] = { ...db.tenants[id], ...patch, id, tag: db.tenants[id].tag };
+  noteForRouters(id);
   scheduleSave();
   return db.tenants[id];
 }
@@ -1025,6 +1027,7 @@ export function platformSettings() {
 export function setPlatformSettings(patch: Partial<Root["platform"]>) {
   const { db } = holder();
   db.platform = { ...db.platform, ...patch };
+  forAllRouters += 1;
   scheduleSave();
   return db.platform;
 }
@@ -1139,6 +1142,17 @@ export function getAllState(since = 0): { seq: number; docs: Record<string, Stat
 }
 
 /** `later`: statistics from a router, saved together within 20 seconds. */
+// ---- has anything changed that a router should hear about? (checkIn.ts) ----
+/** Kept by the server about routers and people; never part of what a router is told. */
+const NOT_FOR_ROUTERS = new Set(["activeUsers", "routerUserSync", "routerResync", "routerAlertState", "activityLog", "alertEvents", "agentActivity", "pppoeSync"]);
+const forRouters = new Map<string, number>();
+let forAllRouters = 0;
+function noteForRouters(tenantId: string) {
+  forRouters.set(tenantId, (forRouters.get(tenantId) ?? 0) + 1);
+}
+/** Goes up when this business (or the platform) changed something. */
+export const routerNews = (tenantId: string) => (forRouters.get(tenantId) ?? 0) + forAllRouters;
+
 export function setState(key: string, value: unknown, by: string, later = false): StateDoc {
   const db = T();
   if (key === "vouchers") {
@@ -1167,12 +1181,15 @@ export function setState(key: string, value: unknown, by: string, later = false)
   };
   db.state[key] = doc;
   if (key === "routers") tenantChanges += 1;
+  if (!(NOT_FOR_ROUTERS.has(key) || (key === "routers" && by === "router"))) noteForRouters(tenantStore.getStore() ?? "");
   if (key === "vouchers") {
     const id = tenantStore.getStore();
     if (id) reindexTenantVouchers(id, value);
   }
   scheduleSave(`s|${key}`, later);
-  wake(tenantStore.getStore()!);
+  const tenantId = tenantStore.getStore()!;
+  if (smallChange(key, by, value, previous?.value)) noteSmall(tenantId, db.seq);
+  else wake(tenantId);
   return doc;
 }
 

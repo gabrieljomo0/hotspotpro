@@ -93,7 +93,7 @@ export function SystemInformationTab({
       cancelled = true;
     };
   }, []);
-  const { control } = useRouterControl(router.ip, 5000);
+  const { control } = useRouterControl(router.ip);
   const live = routerLiveStatus(router, control[router.ip], routerEnabled);
   const [showPassword, setShowPassword] = useState(false);
   // The RADIUS shared secret lives on the server; it is fetched (owner only) the first time someone asks to see it.
