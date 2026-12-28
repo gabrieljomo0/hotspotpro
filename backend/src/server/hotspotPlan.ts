@@ -8,7 +8,8 @@ import { platformSettings, setPlatformSettings, type EstimateRecord, type PlanCh
 import { examplePlanPrices, siteView } from "./siteSettings";
 import { LINK_KEY, LINK_TYPES, counts, customLines, packageLines, planCatalog, planPackages, publishedPackages, type Picks } from "./planPackages";
 import { PLAN_VIDEO_PATH, supabaseEnabled } from "./supabaseRemote";
-import { listProducts } from "./shop";
+import { listProducts, shopCurrency } from "./shop";
+import { billingCurrency } from "./pricing";
 
 /** Public: what the Hotspot Plan page needs (prices, kinds of hotspot, ready-made setups, items to pick). */
 export function publicPlan() {
@@ -105,7 +106,7 @@ export function estimateLines(type: PlanType, users: number, p: PlanPrices, dist
       ? { item: "Starlink Mini kit with mount", price: p.starlinkMini }
       : { item: "Starlink Standard kit with mount", price: p.starlinkStandard };
   const sub = starlink && choices.subscriptionId ? siteView().planSubs.find((x) => x.id === choices.subscriptionId) : undefined;
-  const shown = (id?: string) => (id ? listProducts().find((x) => x.id === id && x.show && !x.starter && x.available) : undefined);
+  const shown = (id?: string) => (id && shopCurrency() === billingCurrency() ? listProducts().find((x) => x.id === id && x.show && !x.starter && x.available) : undefined);
   const apPick = shown(choices.apProductId);
   const routerPick = shown(choices.routerProductId);
   const catalog = planCatalog(p, true);

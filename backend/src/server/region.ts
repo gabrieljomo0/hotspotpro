@@ -109,6 +109,8 @@ export const REGIONS: Region[] = [
   { country: "Fiji", timezone: "Pacific/Fiji", dialCode: "679", currency: "FJD", symbol: "FJ$" },
 ];
 
+/** Every currency in the list above, once each. */
+export const CURRENCIES = [...new Set(REGIONS.map((r) => r.currency))];
 export const DEFAULT_REGION = REGIONS[0];
 
 /** The current business's region (inside a request or a per-business timer). */

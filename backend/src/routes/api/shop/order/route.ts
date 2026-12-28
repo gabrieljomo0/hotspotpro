@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { clientIp, limited } from "@/server/limit";
 import { placeOrder, startOrderPayment } from "@/server/shop";
-import { sendOrderAlerts } from "@/server/shopAlerts";
+import { invoiceLink, sendOrderAlerts } from "@/server/shopAlerts";
 import { addAudit } from "@/server/store";
 import { portalOrigin, publicOrigin } from "@/server/provision";
 
@@ -18,10 +18,10 @@ export async function POST(request: Request) {
   addAudit({ type: "site", text: `New shop order ${result.order.number} from ${result.order.name}`, actor: "shop" });
   // The super admin is told straight away; the buyer does not wait for it.
   const tell = () => void sendOrderAlerts().catch(() => undefined);
-  if (result.order.payment?.method !== "online") { tell(); return NextResponse.json(result); }
+  if (result.order.payment?.method !== "online") { tell(); return NextResponse.json({ ...result, whatsapp: invoiceLink(result.order) }); }
   const site = portalOrigin(publicOrigin(request));
   const pay = await startOrderPayment(result.order.id, `${site}/shop/cart?paid=${encodeURIComponent(result.order.id)}`);
   if ("error" in pay) tell();
   // The order is kept either way: if checkout can't start, we call the buyer as for pay on delivery.
-  return NextResponse.json({ ...result, ...("url" in pay ? { payUrl: pay.url } : { payError: pay.error }) });
+  return NextResponse.json({ ...result, ...("url" in pay ? { payUrl: pay.url } : { payError: pay.error, whatsapp: invoiceLink({ ...result.order, payment: { method: "online", status: "failed" } }) }) });
 }

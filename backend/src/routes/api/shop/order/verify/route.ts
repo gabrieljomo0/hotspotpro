@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { clientIp, limited } from "@/server/limit";
-import { verifyOrderPayment } from "@/server/shop";
+import { listOrders, verifyOrderPayment } from "@/server/shop";
+import { invoiceLink } from "@/server/shopAlerts";
 
 // Public: GET ?id=<order id> after the buyer comes back from Paystack. Asks Paystack whether the order is paid.
 export async function GET(request: Request) {
@@ -11,5 +12,7 @@ export async function GET(request: Request) {
   if (!/^so_[a-f0-9]{10}$/.test(id)) return NextResponse.json({ message: "Unknown order." }, { status: 400 });
   const result = await verifyOrderPayment(id);
   if ("error" in result) return NextResponse.json({ message: result.error }, { status: 400 });
-  return NextResponse.json(result);
+  // The invoice for WhatsApp has the buyer's address: only for a day after the order.
+  const order = result.paid ? listOrders().find((o) => o.id === id) : undefined;
+  return NextResponse.json({ ...result, whatsapp: order && Date.now() - Date.parse(order.createdAt) < 24 * 3600_000 ? invoiceLink(order) : "" }, { headers: { "cache-control": "no-store" } });
 }

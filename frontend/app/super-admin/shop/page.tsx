@@ -10,18 +10,21 @@ import Link from "next/link";
 import { Package, Plus, Search, Trash2, X } from "lucide-react";
 
 import { money } from "@/app/shop/shopCart";
+import { currencyLabel } from "@/lib/platformMoney";
 import { ShopOfferCard, type Offer } from "./ShopOfferCard";
 import { ItemCards, stateOf, type Product } from "./ItemCards";
 import { OrderAlertCard, type OrderAlerts } from "./OrderAlertCard";
 import { OrderCards, type Order } from "./OrderCards";
 import { Badge, Loading, PageInfo, api, inputClass, primaryButton, quietButton, useApi } from "../ui";
 
-type Data = { open: boolean; categories: string[]; products: Product[]; orders: Order[]; alerts: OrderAlerts; currency?: string; offer: Offer };
+type Data = { open: boolean; categories: string[]; products: Product[]; orders: Order[]; alerts: OrderAlerts; currency?: string; payCurrency?: string; currencies?: string[]; offer: Offer };
 
-/** The shop's currency (the platform's payment currency), from the server. */
+/** The shop's currency, chosen above the items. */
 let currency = "GHS";
 const useCurrency = (c?: string) => { if (c && /^[A-Z]{3}$/.test(c)) currency = c; };
-const cedis = (n: number) => money(n, currency);
+const cedis = (n: number, c = currency) => money(n, c);
+/** "Ghanaian Cedi (GH₵)" */
+const currencyName = (c: string) => { let name = c; try { name = new Intl.DisplayNames(["en"], { type: "currency" }).of(c) ?? c; } catch { /* an old browser: the code */ } return `${name} (${currencyLabel(c) === c ? c : `${currencyLabel(c)}, ${c}`})`; };
 /** Product photos already on the site (MikroTik models), to pick instead of uploading. */
 const STOCK_PHOTOS = [
   "rb951ui-2hnd", "hap", "hap-lite", "hap-ac", "hap-ac-lite", "hap-ac2", "hap-ac3", "hap-ax2", "hap-ax3", "hap-ax-lite", "hap-ax-s", "map-lite",
@@ -133,7 +136,7 @@ function ProductForm({ draft, categories, products, onClose, onSaved }: { draft:
               </label>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <label className="text-sm font-semibold">Price ({currency})<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.price} onChange={set("price")} required={!d.starter} placeholder={d.suggested ? `e.g. ${d.suggested}` : d.starter ? "add later" : ""} data-testid="shop-form-price" /></label>
+              <label className="text-sm font-semibold">Price ({currencyLabel(currency)})<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.price} onChange={set("price")} required={!d.starter} placeholder={d.suggested ? `e.g. ${d.suggested}` : d.starter ? "add later" : ""} data-testid="shop-form-price" /></label>
               <label className="text-sm font-semibold">In stock<input type="number" min={0} step={1} className={`${inputClass} mt-1`} value={d.stock} onChange={set("stock")} placeholder="not counted" data-testid="shop-form-stock" /></label>
             </div>
             {isBundle && (
@@ -273,7 +276,11 @@ export default function SuperShopPage() {
               </button>
             ))}
           </div>
-          <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto]">
+          <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-[1fr_1fr_1fr_auto]">
+            <select aria-label="Prices are in" title="Prices are in" className={`${inputClass} col-span-2 lg:col-span-1`} value={currency} data-testid="shop-currency"
+              onChange={(e) => { const c = e.target.value; confirmThen(`Show every price in the shop in ${currencyName(c)}? The numbers stay the same, they are not converted.`, "Change currency", () => act({ action: "currency", currency: c }, `Prices are now in ${currencyName(c)}.`)); }}>
+              {[...(data.currencies ?? [currency])].sort((a, b) => Number(b === "GHS") - Number(a === "GHS") || currencyName(a).localeCompare(currencyName(b))).map((c) => <option key={c} value={c}>Prices in {currencyName(c)}</option>)}
+            </select>
             <select aria-label="Category" className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="">Every category</option>
               {data.categories.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -282,11 +289,12 @@ export default function SuperShopPage() {
               <option value="">Every brand</option>
               {brands.map((b) => <option key={b} value={b}>{b} ({data.products.filter((p) => p.brand === b).length})</option>)}
             </select>
-            <button type="button" className={`${quietButton} col-span-2 sm:col-span-1`} data-testid="shop-add-bundle" onClick={() => setDraft({ ...emptyDraft("Bundles"), bundle: [{ productId: "", qty: "1" }] })}><Plus size={14} className="inline" /> Make a bundle</button>
+            <button type="button" className={`${quietButton} col-span-2 lg:col-span-1`} data-testid="shop-add-bundle" onClick={() => setDraft({ ...emptyDraft("Bundles"), bundle: [{ productId: "", qty: "1" }] })}><Plus size={14} className="inline" /> Make a bundle</button>
           </div>
         </>
       )}
-      {tab === "products" && only === "promo" && <ShopOfferCard key={JSON.stringify(data.offer)} offer={data.offer} currency={currency} onSaved={async (text) => { setMessage({ ok: true, text }); await reload(); }} />}
+      {tab === "products" && data.payCurrency && data.payCurrency !== currency && <p className="mb-4 rounded-xl border border-line bg-tint px-4 py-3 text-sm font-semibold" data-testid="shop-currency-note">Online payment works only in {currencyName(data.payCurrency)}. With prices in {currencyName(currency)}, buyers pay on delivery.</p>}
+      {tab === "products" && only === "promo" && <ShopOfferCard key={JSON.stringify(data.offer)} offer={data.offer} currency={currencyLabel(currency)} onSaved={async (text) => { setMessage({ ok: true, text }); await reload(); }} />}
       {tab === "products" && only === "soon" && data.products.some((p) => p.show && p.starter && p.price > 0) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-tint px-4 py-3 text-sm" data-testid="shop-starter">
           <p><strong>{data.products.filter((p) => p.show && p.starter && p.price > 0).length} items have a suggested price.</strong> They are not on sale until you save each one with your price, or accept them all.</p>
@@ -300,7 +308,7 @@ export default function SuperShopPage() {
           <OrderCards orders={orders} cash={cedis} act={act} searching={!!query.trim()} />
         </>
       ) : (
-        <ItemCards key={`${only}|${category}|${brand}|${query}`} items={products} currency={currency} cash={cedis} onEdit={edit} onPhoto={(p, f) => void changePhoto(p, f)} act={act} />
+        <ItemCards key={`${only}|${category}|${brand}|${query}`} items={products} currency={currencyLabel(currency)} cash={cedis} onEdit={edit} onPhoto={(p, f) => void changePhoto(p, f)} act={act} />
       )}
 
       {draft && (

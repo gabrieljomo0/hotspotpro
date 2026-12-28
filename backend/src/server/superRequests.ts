@@ -17,7 +17,7 @@ export type RequestItem = {
   from: string; tenantId?: string;
   contact: { name: string; phone: string; whatsapp: string; email: string };
   what: string; detail: string;
-  amount: number | null;
+  amount: number | null; currency?: string;
   waiting: boolean;
   /** In words: Waiting, Paid, Confirmed… */
   state: string;
@@ -43,7 +43,7 @@ export function requestItems(now = Date.now()): RequestItem[] {
     key: `order:${o.id}`, kind: "order", id: o.id, at: o.createdAt, from: o.name, contact: person(o.name, o.phone, o.email),
     what: `Ordered from the shop · ${o.number}`,
     detail: [o.items.map((i) => `${i.qty} × ${i.name}`).join(", "), `${o.address}, ${o.region}`, o.payment?.method === "online" ? (o.payment.status === "paid" ? "Paid online" : "Online payment not finished") : "Pays on delivery"].join(" · "),
-    amount: o.total, waiting: o.status === "new", state: o.status === "new" ? "Waiting" : cap(o.status),
+    amount: o.total, currency: o.currency, waiting: o.status === "new", state: o.status === "new" ? "Waiting" : cap(o.status),
   });
   for (const e of listEstimates()) {
     const key = `estimate:${e.id}`, done = handled.includes(key), over = Date.parse(e.validUntil) < now;

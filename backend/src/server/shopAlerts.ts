@@ -2,12 +2,13 @@
 // paid or not, and where to deliver. An order paid online is told when the money is in, one paid on delivery as soon
 // as it is placed. One reminder follows when an order is close to its delivery time and not delivered yet.
 
-import { billingCurrency } from "./billing";
 import { platformSms, platformSmsReady } from "./installers";
 import { mailConfig, sendMail } from "./mail";
-import { listOrders, saveOrder } from "./shop";
+import { listOrders, saveOrder, shopCurrency } from "./shop";
+import { DEFAULT_REGION, region } from "./region";
+import { toInternational } from "./sms";
 import { siteAddress } from "./siteAddress";
-import { listAccounts, platformSettings, setPlatformSettings, type ShopOrderRecord } from "./store";
+import { getTenant, listAccounts, platformSettings, setPlatformSettings, withTenant, type ShopOrderRecord } from "./store";
 
 const HOUR = 3600_000, TRIES = 3;
 export const DELIVER_HOURS = [6, 12, 24, 48, 72, 168];
@@ -19,8 +20,22 @@ export function orderAlertSettings() {
   return {
     sms: saved.sms !== false, email: saved.email !== false, hours: saved.hours ?? 24,
     phone: saved.phone ?? s.deviceAlerts?.phone ?? me?.phone ?? "", emailTo: me?.email ?? "",
+    whatsapp: saved.whatsapp ?? "",
     smsReady: platformSmsReady(), emailReady: mailConfig().ready,
   };
+}
+
+/** The super admin's own country, for a number typed without its country code. */
+function myDialCode() {
+  const me = listAccounts().find((a) => a.role === "superadmin");
+  return me && getTenant(me.tenantId) ? withTenant(me.tenantId, () => region().dialCode) : DEFAULT_REGION.dialCode;
+}
+
+/** A WhatsApp number, or a link with the number in it (wa.me/233…, wa.me/c/233…, api.whatsapp.com/send?phone=233…). Null when there is none. */
+export function whatsappDigits(v: string): string | null {
+  const text = v.trim(), link = /^(?:https?:\/\/)?(?:www\.)?(?:wa\.me|(?:api\.|web\.)?whatsapp\.com)\//i.test(text);
+  const raw = link ? /(?:wa\.me\/(?:c\/)?|whatsapp\.com\/catalog\/|[?&]phone=)(?:\+|%2B)?(\d{9,15})(?!\w)/i.exec(text)?.[1] : /^\+?[0-9][0-9 ()-]{7,19}$/.test(text) ? toInternational(text, myDialCode()) : undefined;
+  return raw && /^[1-9]\d{8,14}$/.test(raw) ? raw : null;
 }
 
 export function saveOrderAlerts(v: Record<string, unknown>): { ok: true } | { error: string } {
@@ -35,6 +50,11 @@ export function saveOrderAlerts(v: Record<string, unknown>): { ok: true } | { er
     const phone = v.phone.trim();
     if (phone && !/^\+?[0-9][0-9 ()-]{7,19}$/.test(phone)) return { error: "That phone number does not look right." };
     next.phone = phone;
+  }
+  if (typeof v.whatsapp === "string") {
+    const digits = v.whatsapp.trim() ? whatsappDigits(v.whatsapp) : "";
+    if (digits === null) return { error: "There is no phone number in that link. Type your WhatsApp number instead, like 0244 123 456." };
+    next.whatsapp = digits;
   }
   setPlatformSettings({ orderAlerts: next });
   return { ok: true };
@@ -52,10 +72,10 @@ export function dueBy(o: ShopOrderRecord, hours = orderAlertSettings().hours): s
 }
 
 const line = (s: string, max: number) => s.replace(/\s+/g, " ").trim().slice(0, max);
-const cash = (n: number) => `${billingCurrency()} ${n.toFixed(2)}`;
+const cash = (o: ShopOrderRecord, n: number) => `${o.currency ?? shopCurrency()} ${n.toFixed(2)}`;
 const time = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC", timeZoneName: "short" }).format(new Date(iso)).replace("UTC", "GMT");
 const mapLink = (o: ShopOrderRecord) => (o.gps ? `https://maps.google.com/?q=${o.gps.lat},${o.gps.lng}` : "");
-const payWords = (o: ShopOrderRecord) => (paid(o) ? `PAID ${cash(o.payment?.amount ?? o.total)}` : online(o) ? `NOT PAID ${cash(o.total)} (online payment did not start, call them)` : `Collect ${cash(o.total)} on delivery`);
+const payWords = (o: ShopOrderRecord) => (paid(o) ? `PAID ${cash(o, o.payment?.amount ?? o.total)}` : online(o) ? `NOT PAID ${cash(o, o.total)} (online payment did not start, call them)` : `Collect ${cash(o, o.total)} on delivery`);
 
 /** The words of one order's message. The text is short; the email is the whole invoice. */
 export function orderWords(o: ShopOrderRecord, late = false) {
@@ -67,11 +87,28 @@ export function orderWords(o: ShopOrderRecord, late = false) {
     subject: `${head}: ${payWords(o)}`,
     email: [
       `INVOICE ${o.number}`, payWords(o), due ? `Deliver by ${time(due)}` : "", "",
-      ...o.items.map((i) => `${i.qty} x ${i.name} at ${cash(i.price)} = ${cash(i.total)}`),
-      o.discount ? `${o.discount.label} (${o.discount.percent}%): -${cash(o.discount.amount)}` : "",
-      `TOTAL ${cash(o.total)}`, "", "Deliver to", o.name, o.phone, o.email ?? "", `${o.address}, ${o.region}`, mapLink(o), o.note ? `Note: ${o.note}` : "", "", `Open the order: ${link}`,
+      ...o.items.map((i) => `${i.qty} x ${i.name} at ${cash(o, i.price)} = ${cash(o, i.total)}`),
+      o.discount ? `${o.discount.label} (${o.discount.percent}%): -${cash(o, o.discount.amount)}` : "",
+      `TOTAL ${cash(o, o.total)}`, "", "Deliver to", o.name, o.phone, o.email ?? "", `${o.address}, ${o.region}`, mapLink(o), o.note ? `Note: ${o.note}` : "", "", `Open the order: ${link}`,
     ].filter((l, i, all) => l !== "" || all[i - 1] !== "").join("\n"),
   };
+}
+
+const CHANNEL: Record<string, string> = { mobile_money: "Mobile Money", card: "card", bank: "bank", bank_transfer: "bank transfer", ussd: "USSD" };
+/** Opens the buyer's own WhatsApp with their whole invoice written to the shop's number: they only press send. "" without a number. */
+export function invoiceLink(o: ShopOrderRecord): string {
+  const to = orderAlertSettings().whatsapp;
+  if (!to) return "";
+  const p = o.payment;
+  const text = [
+    `*INVOICE ${o.number}*`, `Ordered: ${time(o.createdAt)}`, "",
+    "*Payment*", payWords(o).replace("(online payment did not start, call them)", "(the online payment did not start)"),
+    paid(o) && online(o) ? [CHANNEL[p?.channel ?? ""] ? `Paid with ${CHANNEL[p!.channel!]}` : "Paid online", p?.paidAt ? time(p.paidAt) : "", p?.reference ? `Reference ${p.reference}` : ""].filter(Boolean).join(", ") : "", "",
+    "*Items*", ...o.items.slice(0, 40).map((i) => `${i.qty} x ${line(i.name, 80)} = ${cash(o, i.total)}`), o.items.length > 40 ? `and ${o.items.length - 40} more` : "",
+    o.discount ? `${o.discount.label} (${o.discount.percent}%): -${cash(o, o.discount.amount)}` : "", `*Total: ${cash(o, o.total)}*`, "",
+    "*Deliver to*", o.name, o.phone, `${line(o.address, 300)}, ${o.region}`, mapLink(o), o.note ? `Note: ${line(o.note, 300)}` : "",
+  ].filter((l, i, all) => l !== "" || (i > 0 && all[i - 1] !== "")).join("\n");
+  return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
 }
 
 async function tell(words: { sms: string; subject: string; email: string }) {

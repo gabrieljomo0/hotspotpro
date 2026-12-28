@@ -15,7 +15,7 @@ import { Badge, Card, ContactLinks, Loading, PageInfo, Table, Td, api, dangerBut
 export type RequestItem = {
   key: string; kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway"; id: string; reference?: string;
   at: string; from: string; tenantId?: string; contact: { name: string; phone: string; whatsapp: string; email: string };
-  what: string; detail: string; amount: number | null; waiting: boolean; state: string;
+  what: string; detail: string; amount: number | null; currency?: string; waiting: boolean; state: string;
 };
 export type Requests = { items?: RequestItem[] };
 
@@ -119,7 +119,7 @@ export default function RequestsPage() {
                   <span className="font-semibold text-ink">{r.what}</span>
                   <p className="break-words text-xs">{r.detail}</p>
                 </Td>
-                <Td className="whitespace-nowrap font-semibold text-ink">{r.amount === null ? "—" : platformMoney(r.amount)}</Td>
+                <Td className="whitespace-nowrap font-semibold text-ink">{r.amount === null ? "—" : platformMoney(r.amount, 2, r.currency)}</Td>
                 <Td><ContactLinks owner={r.contact as NonNullable<Owner>} compact /></Td>
                 <Td>
                   <div className="flex flex-wrap items-center gap-2">

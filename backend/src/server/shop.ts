@@ -10,6 +10,7 @@ import { SHOP_MODELS } from "./shopModels";
 import { siteView, DATA_IMAGE, MAX_DATA_IMAGE } from "./siteSettings";
 import { billingCurrency, paystack, paystackEnabled } from "./billing";
 import { readGps } from "./gps";
+import { CURRENCIES } from "./region";
 
 export const SHOP_CATEGORIES = [
   "Bundles", "Routers", "Access points", "Switches", "CPE & wireless bridges", "Starlink", "Mounts & poles",
@@ -76,6 +77,19 @@ const products = (): ShopProductRecord[] => {
 };
 /** What is kept: built-in models nobody edited are left out, so they stay small and get later corrections. */
 const toKeep = (list: ShopProductRecord[]) => list.filter((p) => !UNTOUCHED.has(p));
+
+/** The currency of the prices in the Shop. */
+export const shopCurrency = () => platformSettings().shopCurrency ?? billingCurrency();
+/** The first suggestions are prices asked in Ghana. */
+const SUGGESTED_IN = "GHS";
+/** Buyers can pay online when Paystack is connected and takes the Shop's currency. */
+const payOnline = () => paystackEnabled() && shopCurrency() === billingCurrency();
+/** Super admin: what currency the prices are in. The numbers stay as they were typed. */
+export function setShopCurrency(v: unknown): { currency: string } | { error: string } {
+  if (typeof v !== "string" || !CURRENCIES.includes(v)) return { error: "Choose a currency from the list." };
+  setPlatformSettings({ shopCurrency: v });
+  return { currency: v };
+}
 
 const today = () => new Date().toISOString().slice(0, 10);
 const inDates = (from?: string, until?: string) => (!from || from <= today()) && (!until || until >= today());
@@ -162,12 +176,12 @@ export function publicShop() {
   return {
     open: true,
     // Is the hotspot estimate page open too? (The shop links to it.)
-    planOpen: !!siteView().nav.plan,
+    planOpen: !!siteView().nav.plan && shopCurrency() === billingCurrency(),
     categories: SHOP_CATEGORIES.filter((c) => list.some((p) => p.category === c)),
     products: list,
     // Pay online at checkout (card or Mobile Money) when the platform's Paystack key is set.
-    payOnline: paystackEnabled(),
-    currency: billingCurrency(),
+    payOnline: payOnline(),
+    currency: shopCurrency(),
     offer: offer ? { label: offer.label, percent: offer.percent, minTotal: offer.minTotal, until: offer.until } : undefined,
   };
 }
@@ -181,7 +195,7 @@ export function productPhoto(id: string): string | null {
 export function listProducts() {
   const all = products();
   const byId = mapOf(all);
-  return all.map((p) => { const n = left(p, byId); return { ...p, photoUrl: photoOf(p), hasUpload: !!(p.photoUrl && DATA_IMAGE.test(p.photoUrl)), priceNow: priceNow(p), available: n === null || n > 0 }; });
+  return all.map((p) => { const n = left(p, byId); const price = p.starter && shopCurrency() !== SUGGESTED_IN ? 0 : p.price; return { ...p, price, photoUrl: photoOf(p), hasUpload: !!(p.photoUrl && DATA_IMAGE.test(p.photoUrl)), priceNow: priceNow(p), available: n === null || n > 0 }; });
 }
 
 export function saveProduct(input: Record<string, unknown>): { product: ShopProductRecord } | { error: string } {
@@ -275,6 +289,7 @@ export function showProducts(ids: unknown, show: boolean): number {
 
 /** Super admin: the suggested prices are right, sell them all. Items with no price yet stay as they are. */
 export function acceptStarterPrices(): number {
+  if (shopCurrency() !== SUGGESTED_IN) return 0;
   const list = products();
   const right = (p: ShopProductRecord) => p.starter && p.price > 0 && p.show; // archived ones stay out
   const n = list.filter(right).length;
@@ -340,8 +355,9 @@ export function placeOrder(input: Record<string, unknown>): { order: ShopOrderRe
     name, phone, email: email || undefined, region, address, gps: readGps(input.gps), note: text(input.note, 500) || undefined,
     items, total: Math.round((subtotal - off) * 100) / 100,
     ...(off > 0 ? { subtotal, discount: { label: offer!.label, percent: offer!.percent, amount: off } } : {}),
+    currency: shopCurrency(),
     status: "new",
-    payment: { method: input.pay === "online" && paystackEnabled() ? "online" : "delivery", status: "pending" },
+    payment: { method: input.pay === "online" && payOnline() ? "online" : "delivery", status: "pending" },
   };
   if (order.payment!.method === "online" && !email) return { error: "Enter your email to pay online. Paystack sends the receipt there." };
   // Counted stock goes down when the order is placed (and back up if it is cancelled).
@@ -408,7 +424,7 @@ export async function startOrderPayment(orderId: string, callbackUrl: string): P
     body: {
       email: order.email,
       amount: Math.round(order.total * 100),
-      currency: billingCurrency(),
+      currency: order.currency ?? billingCurrency(),
       reference,
       callback_url: callbackUrl,
       metadata: { kind: "hotspotpro-shop", orderId: order.id, order: order.number },

@@ -97,6 +97,29 @@ const H = 3600_000;
   check("the delivery time follows the setting", Date.parse(al.dueBy(now(early.id))!) - Date.parse(early.createdAt) === 48 * H && al.orderAlertSettings().phone === "+233200000009");
   al.saveOrderAlerts({ sms: false }); calls.length = 0; buy();
   check("switched off: nothing is sent", (await al.sendOrderAlerts()) === 0 && calls.length === 0);
+
+  // WhatsApp invoice, sent by the buyer
+  check("no number: no WhatsApp link", al.invoiceLink(now(o.id)) === "");
+  const digits = (v: string) => al.whatsappDigits(v);
+  check("a number or a link with the number in it is read", digits("0244 123 456") === "233244123456" && digits("+44 7700 900123") === "447700900123" && digits("https://wa.me/233244123456") === "233244123456" && digits("wa.me/c/233244123456") === "233244123456" && digits("https://api.whatsapp.com/send?phone=%2B233244123456&text=hi") === "233244123456");
+  check("a link without a number, or another site, is refused", [digits("https://wa.me/message/ABC123"), digits("https://chat.whatsapp.com/AbC123456789"), digits("https://evil.test/wa.me/233244123456"), digits("hello"), digits("https://wa.me/qr/1234567890AB")].every((v) => v === null) && "error" in al.saveOrderAlerts({ whatsapp: "https://wa.me/message/ABC123" }));
+  al.saveOrderAlerts({ whatsapp: "https://wa.me/233244123456" });
+  const wa = new URL(al.invoiceLink(now(o.id))), words = wa.searchParams.get("text") ?? "";
+  check("a paid order: invoice with payment, items and place, to the right number", wa.origin === "https://wa.me" && wa.pathname === "/233244123456" && [`*INVOICE ${o.number}*`, "PAID GHS 2000.00", "Paid with Mobile Money", "Reference SHOP-X", "2 x MikroTik hEX", "*Total: GHS 2000.00*", "Ama\n0240000000\nStreet 1 by the church, Accra", "maps.google.com"].every((w) => words.includes(w)), words);
+  check("pay on delivery says collect, not paid", decodeURIComponent(al.invoiceLink(now(early.id))).includes("Collect GHS 2000.00 on delivery"));
+  al.saveOrderAlerts({ hours: 24 });
+  check("other settings keep the number; empty takes it away", al.orderAlertSettings().whatsapp === "233244123456" && !("error" in al.saveOrderAlerts({ whatsapp: "" })) && al.invoiceLink(now(o.id)) === "");
+
+  // Currency
+  check("cedis unless changed; an unknown currency is refused", shop.shopCurrency() === "GHS" && "error" in shop.setShopCurrency("XXX") && "error" in shop.setShopCurrency(5));
+  process.env.PAYSTACK_SECRET_KEY = "sk_test_x";
+  check("paying online is offered in cedis", shop.publicShop().payOnline === true);
+  shop.setShopCurrency("USD");
+  const usd = buy({ pay: "online" });
+  check("dollars: same numbers, no online payment in cedis, order keeps its currency", shop.publicShop().currency === "USD" && !shop.publicShop().payOnline && seen(HEX)?.price === 1000 && usd.payment?.method === "delivery" && usd.currency === "USD" && al.orderWords(usd).sms.includes("USD 2000.00") && al.orderWords(now(early.id)).sms.includes("GHS 2000.00"));
+  check("prices suggested in cedis are not offered as dollars", shop.acceptStarterPrices() === 0 && shop.listProducts().filter((p) => p.starter).every((p) => p.price === 0));
+  shop.setShopCurrency("GHS");
+  check("back to cedis: suggestions are there again", shop.listProducts().some((p) => p.starter && p.price > 0));
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();

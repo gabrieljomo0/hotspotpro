@@ -10,12 +10,13 @@ import { CheckCircle2, CreditCard, Loader2, Minus, Package, Plus, Trash2, Truck 
 
 import { TowerLoading } from "@/components/TowerLoader";
 import { PlaceLocation, type Gps } from "../../hotspot-plan/PlaceLocation";
+import { SendInvoice } from "./SendInvoice";
 import { ShopHeader } from "../ShopHeader";
 import { money, useCart, useShopProducts } from "../shopCart";
 
 const field = "h-12 w-full rounded-lg border border-line bg-surface px-4 text-sm text-ink outline-none focus:border-focus";
 type Order = { number: string; total: number; subtotal?: number; discount?: { label: string; percent: number; amount: number }; phone: string; items: { name: string; qty: number; total: number }[]; payment?: { method: "online" | "delivery"; status: string } };
-type Back = { state: "checking" } | { state: "paid" | "unpaid" | "error"; number?: string; message: string };
+type Back = { state: "checking" } | { state: "paid" | "unpaid" | "error"; number?: string; message: string; whatsapp?: string };
 
 export function CartPage() {
   const shop = useShopProducts();
@@ -25,6 +26,7 @@ export function CartPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [order, setOrder] = useState<Order | null>(null);
+  const [whatsapp, setWhatsapp] = useState("");
   const [pay, setPay] = useState<"online" | "delivery">("online");
   const [back, setBack] = useState<Back | null>(null);
   const payOnline = !!shop?.payOnline && pay === "online";
@@ -37,10 +39,10 @@ export function CartPage() {
     queueMicrotask(() => !stop && setBack({ state: "checking" }));
     fetch(`/api/shop/order/verify?id=${encodeURIComponent(id)}`, { cache: "no-store" })
       .then(async (r) => {
-        const d = (await r.json().catch(() => ({}))) as { paid?: boolean; number?: string; message?: string };
+        const d = (await r.json().catch(() => ({}))) as { paid?: boolean; number?: string; message?: string; whatsapp?: string };
         if (stop) return;
         if (!r.ok) setBack({ state: "error", message: d.message || "Could not check the payment." });
-        else setBack({ state: d.paid ? "paid" : "unpaid", number: d.number, message: d.message || "" });
+        else setBack({ state: d.paid ? "paid" : "unpaid", number: d.number, message: d.message || "", whatsapp: d.whatsapp });
         if (d.paid) clear();
       })
       .catch(() => !stop && setBack({ state: "error", message: "Could not reach the server to check the payment." }));
@@ -69,7 +71,7 @@ export function CartPage() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...form, gps, pay: payOnline ? "online" : "delivery", items: rows.map((r) => ({ productId: r.line.productId, qty: r.line.qty })) }),
       });
-      const d = (await r.json().catch(() => ({}))) as { message?: string; order?: Order; payUrl?: string; payError?: string };
+      const d = (await r.json().catch(() => ({}))) as { message?: string; order?: Order; payUrl?: string; payError?: string; whatsapp?: string };
       if (!r.ok || !d.order) { setError(d.message || "Something went wrong. Try again."); return; }
       if (d.payUrl) {
         // Paystack's own page takes the card or Mobile Money payment, then sends the buyer back here.
@@ -78,6 +80,7 @@ export function CartPage() {
         return;
       }
       if (d.payError) setError(`Your order is saved, but online payment could not start (${d.payError}). We will call you to arrange payment.`);
+      setWhatsapp(d.whatsapp ?? "");
       setOrder(d.order);
       clear();
       window.scrollTo({ top: 0 });
@@ -107,6 +110,7 @@ export function CartPage() {
                     ? "Thank you. We will call you to arrange delivery."
                     : `${back.message} Your order is saved: we will call you to arrange payment and delivery.`}
                 </p>
+                {back.whatsapp && <SendInvoice link={back.whatsapp} number={back.number ?? ""} />}
               </>
             )}
             <Link href="/shop" className="mt-6 inline-block rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover">
@@ -120,6 +124,7 @@ export function CartPage() {
             <p className="mt-2 text-muted">
               Thank you. We will call you on {order.phone} to confirm your order and arrange delivery. {error ? "" : "You pay when it arrives."}
             </p>
+            {whatsapp && <SendInvoice link={whatsapp} number={order.number} />}
             <ul className="mt-5 divide-y divide-line rounded-xl border border-line text-left text-sm">
               {order.items.map((i) => (
                 <li key={i.name} className="flex justify-between gap-3 px-4 py-2.5">

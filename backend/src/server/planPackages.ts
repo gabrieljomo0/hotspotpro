@@ -7,7 +7,8 @@
 
 import crypto from "node:crypto";
 import { platformSettings, setPlatformSettings, type PlanPackageRecord, type PlanPrices } from "./store";
-import { listProducts } from "./shop";
+import { listProducts, shopCurrency } from "./shop";
+import { billingCurrency } from "./pricing";
 import { DATA_IMAGE, MAX_DATA_IMAGE, siteView } from "./siteSettings";
 
 export const PLAN_TIERS = ["Mini", "Standard", "Pro", "Pro+"] as const;
@@ -48,9 +49,12 @@ export function planCatalog(p: PlanPrices, includeHidden = false): CatalogItem[]
     { key: "base:transport", name: "Transport to the site", unit: "job", price: p.transport, category: work, base: true },
     ...siteView().planSubs.map((sub) => ({ key: `sub:${sub.id}`, name: sub.name, unit: "month", price: sub.price, category: "Starlink subscription", base: true })),
   ].filter((i) => includeHidden || i.price > 0);
+  // Shop prices in another currency cannot be added up with these.
+  const same = shopCurrency() === billingCurrency();
   const shop = listProducts()
+    .filter((s) => includeHidden || same)
     .filter((s) => includeHidden || (s.show && !s.starter && s.available))
-    .map((s) => ({ key: `shop:${s.id}`, name: s.name, unit: "piece", price: s.starter ? 0 : s.priceNow, category: s.category, photoUrl: s.photoUrl || undefined, base: false }));
+    .map((s) => ({ key: `shop:${s.id}`, name: s.name, unit: "piece", price: s.starter || !same ? 0 : s.priceNow, category: s.category, photoUrl: s.photoUrl || undefined, base: false }));
   return [...base, ...shop];
 }
 

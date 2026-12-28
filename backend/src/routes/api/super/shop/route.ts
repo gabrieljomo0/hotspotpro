@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { isDenied, requireSuper } from "@/server/superGuard";
 import { addAudit } from "@/server/store";
 import { billingCurrency } from "@/server/billing";
-import { SHOP_CATEGORIES, acceptStarterPrices, listOrders, listProducts, removeOrder, removeProduct, saveOffer, saveProduct, setOrderStatus, setPrice, shopOffer, shopOpen, showProducts } from "@/server/shop";
+import { CURRENCIES } from "@/server/region";
+import { SHOP_CATEGORIES, acceptStarterPrices, listOrders, listProducts, removeOrder, removeProduct, saveOffer, saveProduct, setOrderStatus, setPrice, setShopCurrency, shopCurrency, shopOffer, shopOpen, showProducts } from "@/server/shop";
 import { dueBy, orderAlertSettings, saveOrderAlerts, testOrderAlert } from "@/server/shopAlerts";
 
 // Super admin → Shop. GET: products, orders and categories.
@@ -12,13 +13,13 @@ export async function GET(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
   const alerts = orderAlertSettings();
-  return NextResponse.json({ open: shopOpen(), categories: SHOP_CATEGORIES, products: listProducts(), alerts, orders: listOrders().map((o) => ({ ...o, dueBy: dueBy(o, alerts.hours) })), currency: billingCurrency(), offer: shopOffer() });
+  return NextResponse.json({ open: shopOpen(), categories: SHOP_CATEGORIES, products: listProducts(), alerts, orders: listOrders().map((o) => ({ ...o, dueBy: dueBy(o, alerts.hours) })), currency: shopCurrency(), payCurrency: billingCurrency(), currencies: CURRENCIES, offer: shopOffer() });
 }
 
 export async function POST(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
-  const body = (await request.json().catch(() => ({}))) as { action?: string; id?: string; status?: string; product?: Record<string, unknown>; price?: unknown; offer?: Record<string, unknown>; ids?: unknown; show?: unknown; alerts?: Record<string, unknown> };
+  const body = (await request.json().catch(() => ({}))) as { action?: string; id?: string; status?: string; product?: Record<string, unknown>; price?: unknown; offer?: Record<string, unknown>; ids?: unknown; currency?: unknown; show?: unknown; alerts?: Record<string, unknown> };
   if (body.action === "save" && body.product && typeof body.product === "object") {
     const result = saveProduct(body.product);
     if ("error" in result) return NextResponse.json({ message: result.error }, { status: 400 });
@@ -41,6 +42,12 @@ export async function POST(request: Request) {
     const count = showProducts(body.ids, body.show);
     addAudit({ type: "site", text: body.show ? `Put ${count} shop item(s) back in the shop` : `Archived ${count} shop item(s)`, actor: guard.email });
     return NextResponse.json({ ok: true, count });
+  }
+  if (body.action === "currency") {
+    const result = setShopCurrency(body.currency);
+    if ("error" in result) return NextResponse.json({ message: result.error }, { status: 400 });
+    addAudit({ type: "settings", text: `Shop prices are now in ${result.currency}`, actor: guard.email });
+    return NextResponse.json(result);
   }
   if (body.action === "alerts" && body.alerts && typeof body.alerts === "object") {
     const result = saveOrderAlerts(body.alerts);

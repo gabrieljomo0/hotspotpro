@@ -563,6 +563,8 @@ export type ShopOrderRecord = {
   /** Before the shop's online discount, and that discount (only when there was one). */
   subtotal?: number; discount?: { label: string; percent: number; amount: number };
   total: number;
+  /** The currency of the prices above. */
+  currency?: string;
   status: "new" | "confirmed" | "shipped" | "delivered" | "cancelled";
   updatedAt?: string;
   /** How the buyer pays: online with Paystack (card or Mobile Money) at checkout, or on delivery. */
@@ -691,7 +693,9 @@ type Root = {
     /** Tell the super admin when any business's router or network device goes off (superAlerts.ts). */
     deviceAlerts?: { sms?: boolean; email?: boolean; phone?: string };
     /** Tell the super admin about shop orders, and how many hours they have to deliver (shopAlerts.ts). */
-    orderAlerts?: { sms?: boolean; email?: boolean; phone?: string; hours?: number };
+    orderAlerts?: { sms?: boolean; email?: boolean; phone?: string; hours?: number; /** Digits with the country code: buyers send their invoice here. */ whatsapp?: string };
+    /** The currency the Shop's prices are in. Missing = the platform's payment currency. */
+    shopCurrency?: string;
     /** Updates pushed from the test copy to all businesses, and reverts, newest last. */
     releases?: ReleaseRecord[];
     /** Announcements and adverts, newest first. */

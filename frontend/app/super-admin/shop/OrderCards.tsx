@@ -16,6 +16,7 @@ export type Order = {
   items: { productId: string; name: string; price: number; qty: number; total: number }[]; subtotal?: number; discount?: { label: string; percent: number; amount: number }; total: number;
   status: "new" | "confirmed" | "shipped" | "delivered" | "cancelled";
   payment?: { method: "online" | "delivery"; status: "pending" | "paid" | "failed"; channel?: string; amount?: number; paidAt?: string };
+  currency?: string;
   gps?: { lat: number; lng: number }; dueBy?: string | null;
 };
 type Act = (body: Record<string, unknown>, text: string) => Promise<void>;
@@ -99,7 +100,7 @@ function OrderCard({ o, cash, act }: { o: Order; cash: (n: number) => string; ac
   );
 }
 
-export function OrderCards({ orders, cash, act, searching }: { orders: Order[]; cash: (n: number) => string; act: Act; searching: boolean }) {
+export function OrderCards({ orders, cash, act, searching }: { orders: Order[]; cash: (n: number, currency?: string) => string; act: Act; searching: boolean }) {
   const [filter, setFilter] = useState("todo");
   const [limit, setLimit] = useState(30);
   const test = searching ? () => true : FILTERS.find((f) => f[0] === filter)![2];
@@ -117,7 +118,7 @@ export function OrderCards({ orders, cash, act, searching }: { orders: Order[]; 
         ))}
       </div>
       {!rows.length && <p className="rounded-2xl border border-dashed border-line bg-surface px-5 py-12 text-center text-sm text-muted">{searching ? "No order matches." : filter === "todo" ? "Nothing to deliver right now." : "No orders here."}</p>}
-      <div className="grid gap-4">{rows.slice(0, limit).map((o) => <OrderCard key={o.id} o={o} cash={cash} act={act} />)}</div>
+      <div className="grid gap-4">{rows.slice(0, limit).map((o) => <OrderCard key={o.id} o={o} cash={(n) => cash(n, o.currency)} act={act} />)}</div>
       {rows.length > limit && <p className="mt-4 text-center"><button type="button" className={quietButton} onClick={() => setLimit(limit + 30)}>Show more</button></p>}
     </>
   );
