@@ -4,8 +4,10 @@
 // who, what kind of hotspot, how many people and the expected total. Call them back, download the list.
 
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
-import { useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Download, Search, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
+import { ArrowLeft, ChevronDown, ChevronUp, Download, Search, Trash2 } from "lucide-react";
 
 import { Card, Loading, ago, api, downloadPdf, inputClass, quietButton, useApi, PageInfo } from "../ui";
 import { dayText } from "@/lib/dates";
@@ -42,11 +44,12 @@ function answers(c: NonNullable<Estimate["choices"]>, mode?: string) {
 
 const cedis = (n: number) => platformMoney(n);
 
-export default function HotspotPlansPage() {
+/** `asked`: the one invoice to show, from the address (?invoice=…, the link on the Requests page). */
+function HotspotPlans({ asked }: { asked: string | null }) {
   const currency = usePlatformCurrency();
   const { data, error, reload } = useApi<{ estimates: Estimate[] }>("/api/super/estimates", 30000);
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(asked);
 
   /** A video someone sent: a link that works for an hour, opened in a new tab. */
   async function watch(path: string) {
@@ -64,8 +67,9 @@ export default function HotspotPlansPage() {
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = data?.estimates ?? [];
+    if (asked) return list.filter((e) => e.id === asked);
     return q ? list.filter((e) => `${e.number} ${e.name} ${e.phone} ${e.email ?? ""} ${e.location ?? ""} ${e.typeName}`.toLowerCase().includes(q)) : list;
-  }, [data, query]);
+  }, [data, query, asked]);
 
   function download() {
     const rows = [["Number", "Date", "Name", "Phone", "Email", "Area", "Kind", "People", `Total (${currencyLabel()})`],
@@ -87,20 +91,20 @@ export default function HotspotPlansPage() {
   return (
     <>
     <PageInfo>The ready-made setups and the invoices people made on the Hotspot Plan page (/hotspot-plan). Prices and kinds of hotspot are set under Website.</PageInfo>
-    <SetupsEditor />
-    <Card title="Invoices">
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+    {asked ? <Link href="/super-admin/hotspot-plans" className={`${quietButton} mb-4 inline-flex items-center gap-1.5`} data-testid="all-invoices"><ArrowLeft size={14} /> All invoices</Link> : <SetupsEditor />}
+    <Card title={asked ? "Invoice" : "Invoices"}>
+      {!asked && <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="relative w-full max-w-xs">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input className={`${inputClass} pl-9`} placeholder="Search number, name, phone or area" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         <button type="button" className={`${quietButton} inline-flex items-center gap-1.5`} disabled={shown.length === 0} onClick={download}><Download size={14} /> Download PDF ({shown.length})</button>
-      </div>
+      </div>}
       {message && <p className={`mb-3 text-sm ${message.ok ? "text-ink" : "text-red-600"}`}>{message.text}</p>}
       {!data ? (
         <Loading error={error} />
       ) : shown.length === 0 ? (
-        <p className="text-sm text-muted">{(data.estimates ?? []).length === 0 ? "Nobody has made a hotspot plan yet." : "No invoice matches that."}</p>
+        <p className="text-sm text-muted">{asked ? "This invoice is not here any more. It may have been deleted." : (data.estimates ?? []).length === 0 ? "Nobody has made a hotspot plan yet." : "No invoice matches that."}</p>
       ) : (
         <ul className="divide-y divide-line">
           {shown.map((e) => (
@@ -111,9 +115,9 @@ export default function HotspotPlansPage() {
                   <p className="text-sm text-ink-2">{[e.phone, e.email, [e.location, e.region].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</p>
                   <p className="text-xs text-muted">{e.typeName}{e.users > 0 ? ` · ${e.users.toLocaleString(undefined)} users` : ""} · {ago(e.createdAt)}</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-right text-lg font-black">{e.total > 0 ? cedis(e.total) : "To price"}{e.total > 0 && e.lines.some((l) => !(l.price > 0)) && <span className="block text-xs font-semibold text-muted">some items to price</span>}</span>
-                  <button type="button" className={quietButton} onClick={() => setOpen(open === e.id ? null : e.id)}>
+                  <button type="button" className={`${quietButton} inline-flex items-center gap-1`} onClick={() => setOpen(open === e.id ? null : e.id)}>
                     {open === e.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Items
                   </button>
                   <button type="button" className={`${quietButton} inline-flex items-center gap-1`} data-testid="estimate-pdf" onClick={() => downloadEstimatePdf(e, { currency, address: BUSINESS_LOCATION })}><Download size={14} /> PDF</button>
@@ -160,5 +164,19 @@ export default function HotspotPlansPage() {
       )}
     </Card>
     </>
+  );
+}
+
+/** Starts afresh when the invoice in the address changes. */
+function HotspotPlansByAddress() {
+  const asked = useSearchParams().get("invoice");
+  return <HotspotPlans key={asked ?? "all"} asked={asked} />;
+}
+
+export default function HotspotPlansPage() {
+  return (
+    <Suspense fallback={<Loading error={null} />}>
+      <HotspotPlansByAddress />
+    </Suspense>
   );
 }

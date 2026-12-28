@@ -20,13 +20,19 @@ export type RequestItem = {
 export type Requests = { items?: RequestItem[] };
 
 const KINDS: { id: RequestItem["kind"]; label: string; page: string; open: string }[] = [
-  { id: "order", label: "Shop orders", page: "/super-admin/shop", open: "Open orders" },
-  { id: "estimate", label: "Hotspot setups", page: "/super-admin/hotspot-plans", open: "Open invoices" },
+  { id: "order", label: "Shop orders", page: "/super-admin/shop", open: "Open order" },
+  { id: "estimate", label: "Hotspot setups", page: "/super-admin/hotspot-plans", open: "Open invoice" },
   { id: "withdrawal", label: "Withdrawals", page: "/super-admin/referrals", open: "Open referrals" },
   { id: "isp", label: "ISP bills", page: "/super-admin/isp", open: "Open ISP bills" },
   { id: "installer", label: "Installers", page: "/super-admin/installers", open: "Open application" },
   { id: "gateway", label: "Payment gateways", page: "", open: "" },
 ];
+/** The page for one request. An order or an invoice opens that person's own one. */
+function pageFor(r: RequestItem, page: string) {
+  if (r.kind === "estimate") return `${page}?invoice=${encodeURIComponent(r.id)}`;
+  if (r.kind === "order") return `${page}?order=${encodeURIComponent(r.what.split(" · ").pop()!)}`;
+  return page;
+}
 const chip = (on: boolean) => `rounded-full border px-3.5 py-1.5 text-sm font-semibold ${on ? "border-primary bg-tint ring-1 ring-primary" : "border-line bg-surface text-ink-2 hover:border-line-strong"}`;
 
 export default function RequestsPage() {
@@ -125,7 +131,7 @@ export default function RequestsPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     {!r.waiting && <Badge tone={/Rejected|Cancelled/.test(r.state) ? "red" : r.state === "Expired" ? "grey" : "green"}>{r.state}</Badge>}
                     {actions(r)}
-                    {k.page && <Link href={k.page} className="text-xs font-semibold underline">{k.open}</Link>}
+                    {k.page && <Link href={pageFor(r, k.page)} data-testid="request-open" className="text-xs font-semibold underline">{k.open}</Link>}
                   </div>
                 </Td>
               </tr>
