@@ -1,7 +1,7 @@
 "use client";
 
 // Super admin -> Receive payments. The platform's own Paystack account: subscriptions, courses, shop orders,
-// site blocking and ISP bills are paid into it. The key goes to the server and is never shown again.
+// site blocking and ISP bills are paid into it. Shop buyers can also send money to the shop's own MoMo or bank (ShopPayCard). The key goes to the server and is never shown again.
 
 import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useState } from "react";
@@ -12,6 +12,7 @@ import { PasswordInput } from "@/components/shared/PasswordInput";
 import { dateTimeText } from "@/lib/dates";
 import { CONNECTIONS, type Connections } from "../connections";
 import { PricesCard } from "./PricesCard";
+import { ShopPayCard } from "./ShopPayCard";
 import { Badge, Card, Loading, PageInfo, api, dangerButton, inputClass, primaryButton, quietButton, useApi } from "../ui";
 
 export default function ReceivePaymentsPage() {
@@ -127,6 +128,7 @@ export default function ReceivePaymentsPage() {
         </div>
       </Card>
 
+      <ShopPayCard data={data} onSaved={reload} />
       <PricesCard data={data} onSaved={reload} />
     </>
   );

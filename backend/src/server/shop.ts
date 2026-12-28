@@ -1,20 +1,20 @@
 // The public Shop: networking equipment (routers, access points, switches, cables…) the super admin
 // lists under Super admin → Shop, and the orders people place on /shop. The buyer pays online with
-// Paystack (card or Mobile Money, when the platform key is set) or on delivery; the super admin
-// confirms and ships.
+// Paystack (card or Mobile Money, when the platform key is set), sends the money to the shop's own MoMo or
+// bank account, or pays on delivery; the super admin confirms and ships.
 // Prices always come from the product list on the server, never from the buyer's cart.
 
 import crypto from "node:crypto";
-import { addAudit, platformSettings, setPlatformSettings, type ShopOffer, type ShopOrderRecord, type ShopProductRecord } from "./store";
+import { addAudit, platformSettings, setPlatformSettings, type ShopOffer, type ShopOrderRecord, type ShopPay, type ShopProductRecord } from "./store";
 import { SHOP_MODELS } from "./shopModels";
-import { siteView, DATA_IMAGE, MAX_DATA_IMAGE } from "./siteSettings";
+import { siteView, saveSite, DATA_IMAGE, MAX_DATA_IMAGE } from "./siteSettings";
 import { billingCurrency, paystack, paystackEnabled } from "./billing";
 import { readGps } from "./gps";
 import { CURRENCIES } from "./region";
 
 export const SHOP_CATEGORIES = [
   "Bundles", "Routers", "Access points", "Switches", "CPE & wireless bridges", "Starlink", "Mounts & poles",
-  "Power & UPS", "Cables & accessories", "Home & electronics", "Other",
+  "CCTV cameras", "CCTV recorders", "Video intercoms", "Power & UPS", "Cables & accessories", "Home & electronics", "Other",
 ] as const;
 const STATUSES: ShopOrderRecord["status"][] = ["new", "confirmed", "shipped", "delivered", "cancelled"];
 const MAX_PRODUCTS = 2000;
@@ -29,6 +29,10 @@ const money = (v: unknown) => {
 
 export function shopOpen(): boolean {
   return !!siteView().nav.shop;
+}
+/** Super admin: open or close the shop. The same switch as Shop under Landing menu; the other menu items stay as they are. */
+export function setShopOpen(on: boolean) {
+  saveSite({ nav: { ...siteView().nav, shop: on } });
 }
 
 /**
@@ -84,6 +88,28 @@ export const shopCurrency = () => platformSettings().shopCurrency ?? billingCurr
 const SUGGESTED_IN = "GHS";
 /** Buyers can pay online when Paystack is connected and takes the Shop's currency. */
 const payOnline = () => paystackEnabled() && shopCurrency() === billingCurrency();
+/** Where buyers can send the money themselves: the shop's own MoMo or bank account. */
+export const shopPay = (): ShopPay => platformSettings().shopPay ?? {};
+const WAYS = ["momo", "bank"] as const;
+type Way = (typeof WAYS)[number];
+/** Super admin: the MoMo number and bank account of the shop. An empty number takes it away. */
+export function saveShopPay(v: Record<string, unknown>): { pay: ShopPay } | { error: string } {
+  const m = (v.momo ?? {}) as Record<string, unknown>, b = (v.bank ?? {}) as Record<string, unknown>;
+  const number = text(m.number, 30), account = text(b.account, 40);
+  const pay: ShopPay = {};
+  if (number) {
+    if (!/^\+?[0-9][0-9 ()-]{7,19}$/.test(number)) return { error: "That MoMo number does not look right." };
+    pay.momo = { network: text(m.network, 40), number, name: text(m.name, 80) };
+    if (!pay.momo.network || !pay.momo.name) return { error: "Enter the network and the name on the MoMo number, so buyers can check it." };
+  }
+  if (account) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9 -]{4,39}$/.test(account)) return { error: "That bank account number does not look right." };
+    pay.bank = { bank: text(b.bank, 80), account, name: text(b.name, 80) };
+    if (!pay.bank.bank || !pay.bank.name) return { error: "Enter the bank and the name on the account, so buyers can check it." };
+  }
+  setPlatformSettings({ shopPay: pay });
+  return { pay };
+}
 /** Super admin: what currency the prices are in. The numbers stay as they were typed. */
 export function setShopCurrency(v: unknown): { currency: string } | { error: string } {
   if (typeof v !== "string" || !CURRENCIES.includes(v)) return { error: "Choose a currency from the list." };
@@ -181,6 +207,8 @@ export function publicShop() {
     products: list,
     // Pay online at checkout (card or Mobile Money) when the platform's Paystack key is set.
     payOnline: payOnline(),
+    // Sending the money themselves: which ways there are. The numbers are shown with the order (transferView).
+    payTo: WAYS.filter((w) => shopPay()[w]),
     currency: shopCurrency(),
     offer: offer ? { label: offer.label, percent: offer.percent, minTotal: offer.minTotal, until: offer.until } : undefined,
   };
@@ -277,6 +305,15 @@ export function setPrice(id: string, value: unknown): { product: ShopProductReco
   return saveProduct({ ...p, photoUrl: undefined, price: value, oldPrice: p.oldPrice && price && p.oldPrice > price ? p.oldPrice : "", promoPrice: p.promoPrice && price && p.promoPrice < price ? p.promoPrice : "" });
 }
 
+/** Super admin: a promotion price from the item's card, until its last day (empty = until it is ended). No price ends it. */
+export function setPromo(id: string, value: unknown, until: unknown): { product: ShopProductRecord } | { error: string } {
+  const p = products().find((x) => x.id === id);
+  if (!p) return { error: "That product no longer exists." };
+  if (p.starter) return { error: "Give the item its price first." };
+  if (typeof until === "string" && until && until < today()) return { error: "The last day is already over." };
+  return saveProduct({ ...p, photoUrl: undefined, promoPrice: value ?? "", promoFrom: "", promoUntil: until });
+}
+
 /** Super admin: archive items (kept here, gone from the shop) or put them back. Prices stay as they are. */
 export function showProducts(ids: unknown, show: boolean): number {
   const want = new Set(Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string").slice(0, MAX_PRODUCTS) : []);
@@ -348,6 +385,8 @@ export function placeOrder(input: Record<string, unknown>, who?: { customerId: s
   const orders = settings.shopOrders ?? [];
   if (orders.length >= MAX_ORDERS) return { error: "We can't take more orders right now. Try again later." };
   const seq = (settings.shopOrderSeq ?? 0) + 1;
+  const way = WAYS.find((w) => w === input.pay && shopPay()[w]);
+  if (!way && WAYS.some((w) => w === input.pay)) return { error: "That way to pay was just switched off. Choose another." };
   const order: ShopOrderRecord = {
     id: `so_${crypto.randomBytes(5).toString("hex")}`,
     number: `ORD-${String(seq).padStart(4, "0")}`,
@@ -357,7 +396,7 @@ export function placeOrder(input: Record<string, unknown>, who?: { customerId: s
     ...(off > 0 ? { subtotal, discount: { label: offer!.label, percent: offer!.percent, amount: off } } : {}),
     currency: shopCurrency(),
     status: "new",
-    payment: { method: input.pay === "online" && payOnline() ? "online" : "delivery", status: "pending" },
+    payment: way ? { method: "transfer", status: "pending", channel: way } : { method: input.pay === "online" && payOnline() ? "online" : "delivery", status: "pending" },
   };
   if (order.payment!.method === "online" && !email) return { error: "Enter your email to pay online. Paystack sends the receipt there." };
   // Counted stock goes down when the order is placed (and back up if it is cancelled).
@@ -377,7 +416,7 @@ export function setOrderStatus(id: string, status: unknown): ShopOrderRecord | {
   if (!order) return { error: "Order not found." };
   const next: ShopOrderRecord = { ...order, status: status as ShopOrderRecord["status"], updatedAt: new Date().toISOString() };
   // Paid on delivery: the money is in when it is delivered, and not when that is taken back.
-  if (order.payment?.method !== "online" && (status === "delivered") !== (order.payment?.status === "paid")) next.payment = status === "delivered" ? { method: "delivery", status: "paid", amount: order.total, paidAt: next.updatedAt } : { method: "delivery", status: "pending" };
+  if ((order.payment?.method ?? "delivery") === "delivery" && (status === "delivered") !== (order.payment?.status === "paid")) next.payment = status === "delivered" ? { method: "delivery", status: "paid", amount: order.total, paidAt: next.updatedAt } : { method: "delivery", status: "pending" };
   // Cancelling gives counted stock back; un-cancelling takes it again.
   let list = products();
   const delta = order.status !== "cancelled" && next.status === "cancelled" ? 1 : order.status === "cancelled" && next.status !== "cancelled" ? -1 : 0;
@@ -392,6 +431,52 @@ export function removeOrder(id: string) {
   if (next.length === orders.length) return false;
   setPlatformSettings({ shopOrders: next });
   return true;
+}
+
+// ---- paying by sending the money (the shop's own MoMo or bank account) -----------------------
+
+/** What the buyer of a transfer order sees: how much to send, to whom, and how far it is. */
+export function transferView(o: ShopOrderRecord) {
+  const p = o.payment;
+  if (p?.method !== "transfer") return null;
+  const pay = shopPay();
+  return {
+    id: o.id, number: o.number, total: o.total, currency: o.currency ?? shopCurrency(), way: p.channel === "bank" ? "bank" : "momo",
+    to: p.status === "paid" || o.status === "cancelled" ? undefined : p.channel === "bank" ? pay.bank : pay.momo,
+    state: o.status === "cancelled" ? "cancelled" : p.status === "paid" ? "paid" : p.status === "failed" ? "missing" : p.saidAt ? "checking" : "waiting",
+    reference: p.reference,
+  };
+}
+
+/** The buyer says the money is sent, with the transaction ID from the MoMo or bank message. */
+export function sayTransferSent(id: string, reference: unknown): { order: ShopOrderRecord } | { error: string } {
+  const order = listOrders().find((o) => o.id === id);
+  if (order?.payment?.method !== "transfer" || order.status === "cancelled") return { error: "Unknown order." };
+  if (order.payment.status === "paid") return { order };
+  const ref = text(reference, 41).replace(/\s+/g, " ");
+  if (!/^[A-Za-z0-9][A-Za-z0-9 ./-]{3,39}$/.test(ref)) return { error: "Type the transaction ID from the message you got after sending the money." };
+  const now = new Date().toISOString();
+  const next: ShopOrderRecord = { ...order, payment: { method: "transfer", channel: order.payment.channel, status: "pending", reference: ref, saidAt: now }, updatedAt: now };
+  saveOrder(next);
+  return { order: next };
+}
+
+/** Super admin: the money was found on the MoMo or bank account, or it was not. */
+export function checkTransfer(id: string, received: boolean): { order: ShopOrderRecord } | { error: string } {
+  const order = listOrders().find((o) => o.id === id);
+  const p = order?.payment;
+  if (!order || p?.method !== "transfer") return { error: "Order not found." };
+  const now = new Date().toISOString();
+  const next: ShopOrderRecord = { ...order, updatedAt: now, payment: received ? { ...p, status: "paid", amount: order.total, paidAt: now } : { method: "transfer", channel: p.channel, reference: p.reference, status: "failed" } };
+  saveOrder(next);
+  return { order: next };
+}
+
+/** Another order that carries the same transaction ID: one payment cannot pay for two. */
+export function sameReference(o: ShopOrderRecord, all: ShopOrderRecord[]): string | undefined {
+  const key = (x: ShopOrderRecord) => (x.payment?.method === "transfer" ? (x.payment.reference ?? "").replace(/[^A-Za-z0-9]/g, "").toLowerCase() : "");
+  const mine = key(o);
+  return mine ? all.find((x) => x.id !== o.id && key(x) === mine)?.number : undefined;
 }
 
 // ---- paying online (Paystack, the platform's own key) ---------------------------------------

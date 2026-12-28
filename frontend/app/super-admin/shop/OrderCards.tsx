@@ -15,9 +15,11 @@ export type Order = {
   id: string; number: string; createdAt: string; name: string; phone: string; email?: string; region: string; address: string; note?: string;
   items: { productId: string; name: string; price: number; qty: number; total: number }[]; subtotal?: number; discount?: { label: string; percent: number; amount: number }; total: number;
   status: "new" | "confirmed" | "shipped" | "delivered" | "cancelled";
-  payment?: { method: "online" | "delivery"; status: "pending" | "paid" | "failed"; channel?: string; amount?: number; paidAt?: string };
+  payment?: { method: "online" | "delivery" | "transfer"; status: "pending" | "paid" | "failed"; channel?: string; amount?: number; paidAt?: string; reference?: string; saidAt?: string };
   currency?: string;
   gps?: { lat: number; lng: number }; dueBy?: string | null;
+  /** Another order with the same transaction ID. */
+  sameId?: string;
 };
 type Act = (body: Record<string, unknown>, text: string) => Promise<void>;
 const STATUS: Record<Order["status"], string> = { new: "New", confirmed: "Confirmed", shipped: "On its way", delivered: "Delivered", cancelled: "Cancelled" };
@@ -25,14 +27,19 @@ const TONE = { new: "blue", confirmed: "amber", shipped: "amber", delivered: "gr
 
 const paid = (o: Order) => o.payment?.status === "paid";
 const unpaidOnline = (o: Order) => o.payment?.method === "online" && !paid(o);
+/** Money the buyer sends to your own MoMo or bank account, not seen yet; and: they say it is sent. */
+const unpaidSent = (o: Order) => o.payment?.method === "transfer" && !paid(o);
+const toCheck = (o: Order) => unpaidSent(o) && !!o.payment!.saidAt && o.status !== "cancelled";
+const place = (o: Order) => (o.payment?.channel === "bank" ? "bank account" : "MoMo");
 const FILTERS: [string, string, (o: Order) => boolean][] = [
   ["todo", "To deliver", (o) => !!o.dueBy],
-  ["unpaid", "Not paid", (o) => unpaidOnline(o) && o.status !== "cancelled" && o.status !== "delivered"],
+  ["check", "Check money", toCheck],
+  ["unpaid", "Not paid", (o) => (unpaidOnline(o) || unpaidSent(o)) && !toCheck(o) && o.status !== "cancelled" && o.status !== "delivered"],
   ["done", "Delivered", (o) => o.status === "delivered"],
   ["off", "Cancelled", (o) => o.status === "cancelled"],
   ["", "All", () => true],
 ];
-const payText = (o: Order, cash: (n: number) => string) => (paid(o) ? `PAID ${cash(o.payment?.amount ?? o.total)}` : unpaidOnline(o) ? `NOT PAID ${cash(o.total)}` : `Collect ${cash(o.total)} on delivery`);
+const payText = (o: Order, cash: (n: number) => string) => (paid(o) ? `PAID ${cash(o.payment?.amount ?? o.total)}` : toCheck(o) ? `CHECK ${cash(o.total)}, they say it is sent` : unpaidOnline(o) || unpaidSent(o) ? `NOT PAID ${cash(o.total)}` : `Collect ${cash(o.total)} on delivery`);
 const map = (o: Order) => (o.gps ? `https://maps.google.com/?q=${o.gps.lat},${o.gps.lng}` : "");
 
 const invoiceText = (o: Order, cash: (n: number) => string) => [
@@ -57,7 +64,7 @@ function left(dueBy: string) {
 
 function OrderCard({ o, cash, act }: { o: Order; cash: (n: number) => string; act: Act }) {
   const status = (s: Order["status"]) => void act({ action: "status", id: o.id, status: s }, `${o.number}: ${STATUS[s].toLowerCase()}.`);
-  const next: [Order["status"], string] | null = unpaidOnline(o) ? null
+  const next: [Order["status"], string] | null = unpaidOnline(o) || unpaidSent(o) ? null
     : o.status === "new" ? ["confirmed", "Confirm order"] : o.status === "confirmed" ? ["shipped", "Send it out"] : o.status === "shipped" ? ["delivered", paid(o) ? "Delivered" : "Delivered and paid"] : null;
   const due = o.dueBy ? left(o.dueBy) : null;
   const small = `${quietButton} inline-flex items-center gap-1.5 px-3! py-2!`;
@@ -67,7 +74,7 @@ function OrderCard({ o, cash, act }: { o: Order; cash: (n: number) => string; ac
         <div className="flex flex-wrap items-center gap-2">
           <strong className="text-base text-ink">{o.number}</strong>
           <Badge tone={TONE[o.status]}>{STATUS[o.status]}</Badge>
-          <span data-testid="order-pay"><Badge tone={paid(o) ? "green" : unpaidOnline(o) ? "red" : "grey"}>{payText(o, cash)}{paid(o) && o.payment?.channel === "mobile_money" ? " · MoMo" : ""}</Badge></span>
+          <span data-testid="order-pay"><Badge tone={paid(o) ? "green" : toCheck(o) ? "amber" : unpaidOnline(o) || unpaidSent(o) ? "red" : "grey"}>{payText(o, cash)}{paid(o) && (o.payment?.channel === "mobile_money" || o.payment?.channel === "momo") ? " · MoMo" : ""}</Badge></span>
           <span className="text-xs text-faint">{ago(o.createdAt)}</span>
           {due && <span className={`ml-auto inline-flex items-center gap-1 text-sm font-bold ${due.late ? "text-red-700" : "text-ink"}`} title={`Deliver by ${dateTimeText(o.dueBy)}`} data-testid="order-due"><Clock size={14} /> {due.text}</span>}
         </div>
@@ -85,6 +92,16 @@ function OrderCard({ o, cash, act }: { o: Order; cash: (n: number) => string; ac
             {o.note && <p className="mt-1 break-words text-muted">Note: {o.note}</p>}
           </div>
         </div>
+        {unpaidSent(o) && o.status !== "cancelled" && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-tint px-4 py-3 text-sm" data-testid="order-transfer">
+            <p className="mr-auto">
+              {toCheck(o) ? <>They say they sent {cash(o.total)} to your {place(o)}. Transaction ID <strong>{o.payment!.reference}</strong>. Look for it before you send anything out.</> : o.payment!.status === "failed" ? <>You did not find the money{o.payment!.reference ? ` (ID ${o.payment!.reference})` : ""}. They were asked to check the ID.</> : <>They chose to send {cash(o.total)} to your {place(o)} and have not said it is sent.</>}
+              {o.sameId && <strong className="block text-red-700">Order {o.sameId} has the same transaction ID.</strong>}
+            </p>
+            <button type="button" className={`${primaryButton} py-2!`} onClick={() => confirmThen(`Did you see ${cash(o.total)} from ${o.name} on your ${place(o)}?${o.sameId ? ` Order ${o.sameId} has the same transaction ID.` : ""}`, "Yes, money received", () => act({ action: "transfer", id: o.id, on: true }, `${o.number} is paid.`))} data-testid="order-received">Money received</button>
+            {toCheck(o) && <button type="button" className={`${quietButton} py-2!`} onClick={() => void act({ action: "transfer", id: o.id, on: false }, `${o.number}: the buyer is asked to check the ID.`)} data-testid="order-not-found">Not found</button>}
+          </div>
+        )}
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {next && <button type="button" className={`${primaryButton} py-2!`} onClick={() => (next[0] === "delivered" && !paid(o) ? confirmThen(`Did ${o.name} get the items and pay ${cash(o.total)}?`, "Yes, delivered and paid", () => status("delivered")) : status(next[0]))} data-testid="order-next">{next[1]}</button>}
           <a className={small} href={`https://wa.me/?text=${encodeURIComponent(invoiceText(o, cash))}`} target="_blank" rel="noreferrer" data-testid="order-whatsapp"><MessageCircle size={14} /> Send to rider</a>
@@ -101,7 +118,7 @@ function OrderCard({ o, cash, act }: { o: Order; cash: (n: number) => string; ac
 }
 
 export function OrderCards({ orders, cash, act, searching }: { orders: Order[]; cash: (n: number, currency?: string) => string; act: Act; searching: boolean }) {
-  const [filter, setFilter] = useState("todo");
+  const [filter, setFilter] = useState(() => (orders.some(toCheck) ? "check" : "todo"));
   const [limit, setLimit] = useState(30);
   const test = searching ? () => true : FILTERS.find((f) => f[0] === filter)![2];
   const rows = orders.filter(test);

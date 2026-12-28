@@ -2,22 +2,32 @@
 
 // The Shop's cart and checkout: change quantities, then place the order with where to deliver.
 // The buyer pays online (Paystack: card or Mobile Money) when it is set up, or pays on delivery.
+// The buyer can also send the money to the shop's own MoMo or bank account (SendMoney, ?send=<order id>).
 // Coming back from Paystack (?paid=<order id>), the page asks the server whether the order is paid.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CheckCircle2, CreditCard, Loader2, Minus, Package, Plus, Trash2, Truck } from "lucide-react";
+import { CheckCircle2, CreditCard, Landmark, Loader2, Minus, Package, Plus, Smartphone, Trash2, Truck } from "lucide-react";
 
 import { TowerLoading } from "@/components/TowerLoader";
 import { PlaceLocation, type Gps } from "../../hotspot-plan/PlaceLocation";
 import { SendInvoice } from "./SendInvoice";
+import { SendMoney, type Transfer } from "./SendMoney";
 import { ShopHeader } from "../ShopHeader";
 import { ShopAccountForm, useShopper } from "../shopAccount";
-import { money, useCart, useShopProducts } from "../shopCart";
+import { money, saving, useCart, useShopProducts } from "../shopCart";
 
 const field = "h-12 w-full rounded-lg border border-line bg-surface px-4 text-sm text-ink outline-none focus:border-focus";
 type Order = { number: string; total: number; subtotal?: number; discount?: { label: string; percent: number; amount: number }; phone: string; items: { name: string; qty: number; total: number }[]; payment?: { method: "online" | "delivery"; status: string } };
 type Back = { state: "checking" } | { state: "paid" | "unpaid" | "error"; number?: string; message: string; whatsapp?: string };
+
+type Way = "online" | "momo" | "bank" | "delivery";
+const WAYS: [Way, string, string, typeof Truck][] = [
+  ["online", "Pay now", "Mobile Money or card", CreditCard],
+  ["momo", "Send Mobile Money", "To our MoMo number", Smartphone],
+  ["bank", "Bank transfer", "To our bank account", Landmark],
+  ["delivery", "Pay on delivery", "We call to confirm", Truck],
+];
 
 export function CartPage() {
   const shop = useShopProducts();
@@ -31,9 +41,15 @@ export function CartPage() {
   const [error, setError] = useState("");
   const [order, setOrder] = useState<Order | null>(null);
   const [whatsapp, setWhatsapp] = useState("");
-  const [pay, setPay] = useState<"online" | "delivery">("online");
+  const [picked, setPay] = useState<Way | null>(null);
+  const [send, setSend] = useState<{ id: string; start?: Transfer } | null>(null);
   const [back, setBack] = useState<Back | null>(null);
-  const payOnline = !!shop?.payOnline && pay === "online";
+  const ways = WAYS.filter(([k]) => k === "delivery" || (k === "online" ? shop?.payOnline : shop?.payTo?.includes(k)));
+  const pay = ways.some(([k]) => k === picked) ? picked! : ways[0][0];
+  const payOnline = pay === "online";
+
+  // Opened again to send the money: ?send=<order id>.
+  useEffect(() => { const id = new URLSearchParams(window.location.search).get("send"); if (id) queueMicrotask(() => setSend({ id })); }, []);
 
   // Back from Paystack checkout: is the order paid?
   useEffect(() => {
@@ -63,6 +79,7 @@ export function CartPage() {
   const offer = shop?.offer;
   const off = offer && subtotal >= offer.minTotal ? Math.round(subtotal * offer.percent) / 100 : 0;
   const total = Math.round((subtotal - off) * 100) / 100;
+  const saved = Math.round((rows.reduce((s, r) => s + saving(r.product!) * r.line.qty, 0) + off) * 100) / 100;
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   async function placeOrder(event: React.FormEvent) {
@@ -73,11 +90,18 @@ export function CartPage() {
       const r = await fetch("/api/shop/order", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...form, gps, pay: payOnline ? "online" : "delivery", items: rows.map((r) => ({ productId: r.line.productId, qty: r.line.qty })) }),
+        body: JSON.stringify({ ...form, gps, pay, items: rows.map((r) => ({ productId: r.line.productId, qty: r.line.qty })) }),
       });
-      const d = (await r.json().catch(() => ({}))) as { message?: string; order?: Order; payUrl?: string; payError?: string; whatsapp?: string; needAccount?: boolean };
+      const d = (await r.json().catch(() => ({}))) as { message?: string; order?: Order; payUrl?: string; payError?: string; whatsapp?: string; needAccount?: boolean; transfer?: Transfer };
       if (d.needAccount) { setAnswer({ customer: null, history: [] }); return; }
       if (!r.ok || !d.order) { setError(d.message || "Something went wrong. Try again."); return; }
+      if (d.transfer) {
+        clear();
+        window.history.replaceState(null, "", `/shop/cart?send=${encodeURIComponent(d.transfer.id)}`);
+        setSend({ id: d.transfer.id, start: d.transfer });
+        window.scrollTo({ top: 0 });
+        return;
+      }
       if (d.payUrl) {
         // Paystack's own page takes the card or Mobile Money payment, then sends the buyer back here.
         clear();
@@ -100,7 +124,12 @@ export function CartPage() {
     <main className="min-h-screen bg-soft text-ink">
       <ShopHeader />
       <div className="mx-auto max-w-[1100px] px-5 py-10 lg:px-8">
-        {back ? (
+        {send ? (
+          <div className="mx-auto max-w-xl rounded-2xl border border-line bg-surface p-5 text-center sm:p-8">
+            <SendMoney id={send.id} start={send.start} />
+            <Link href="/shop" className="mt-6 inline-block text-sm font-bold underline">Back to the shop</Link>
+          </div>
+        ) : back ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-line bg-surface p-8 text-center" data-testid="pay-back">
             {back.state === "checking" ? (
               <p className="flex items-center justify-center gap-2 text-muted"><Loader2 size={18} className="animate-spin" /> Checking your payment…</p>
@@ -176,7 +205,7 @@ export function CartPage() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-bold">{p!.name}</p>
-                      <p className="text-sm text-muted">{money(p!.price)} each</p>
+                      <p className="text-sm text-muted">{money(p!.price)} each{saving(p!) > 0 && <span className="ml-1.5 line-through">{money(p!.oldPrice!)}</span>}</p>
                       <div className="mt-2 flex items-center gap-2">
                         <button type="button" aria-label="One less" onClick={() => setQty(line.productId, line.qty - 1)} className="grid h-8 w-8 place-items-center rounded-lg border border-line hover:bg-soft"><Minus size={14} /></button>
                         <span className="w-8 text-center font-bold tabular-nums" data-testid="cart-qty">{line.qty}</span>
@@ -196,6 +225,7 @@ export function CartPage() {
                   </>
                 )}
                 <p className="flex justify-between text-lg font-black" data-testid="cart-total"><span>Total</span><span>{money(total)}</span></p>
+                {saved > 0 && <p className="text-right text-sm font-bold text-red-700" data-testid="cart-saved">You save {money(saved)}</p>}
                 {offer && !off && <p className="text-xs text-muted">Order for {money(offer.minTotal)} or more to get {offer.percent}% off.</p>}
               </div>
               {shop.planOpen && <Link href="/hotspot-plan?cart=1" className="mt-3 inline-block text-sm font-bold underline" data-testid="cart-estimate">Get an estimate of these items (PDF)</Link>}
@@ -204,15 +234,13 @@ export function CartPage() {
 
             {!shopper ? (shopper === undefined ? <div /> : <ShopAccountForm title="First, your name and number" hint="This opens your shop account, so we can send your invoice and reach you. No password needed." button="Continue" onDone={setAnswer} />) : <form onSubmit={placeOrder} className="h-fit rounded-2xl border border-line bg-surface p-5" data-testid="checkout">
               <h2 className="text-xl font-black">Where should we deliver?</h2>
-              {shop.payOnline ? (
+              {ways.length > 1 ? (
                 <div className="mt-3 grid grid-cols-2 gap-2" data-testid="checkout-pay">
-                  {([
-                    ["online", "Pay now", "Card or Mobile Money", CreditCard],
-                    ["delivery", "Pay on delivery", "We call to confirm", Truck],
-                  ] as const).map(([key, title, sub, Icon]) => (
+                  {ways.map(([key, title, sub, Icon]) => (
                     <button
                       key={key}
                       type="button"
+                      data-testid={`pay-${key}`}
                       onClick={() => setPay(key)}
                       aria-pressed={pay === key}
                       className={`rounded-xl border px-3 py-2.5 text-left ${pay === key ? "border-ink ring-1 ring-ink" : "border-line hover:bg-soft"}`}

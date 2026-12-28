@@ -18,6 +18,8 @@ export type ShopProduct = {
 export type ShopOffer = { label: string; percent: number; minTotal: number; until?: string };
 /** Whole percent off the old price (0 = none). */
 export const percentOff = (p: ShopProduct) => (!p.soon && p.oldPrice && p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0);
+/** What a buyer saves on one, in money. */
+export const saving = (p: ShopProduct) => (percentOff(p) > 0 ? Math.round((p.oldPrice! - p.price) * 100) / 100 : 0);
 export type CartLine = { productId: string; qty: number };
 
 const KEY = "hotspotpro:shop-cart";
@@ -81,7 +83,7 @@ export function useCart() {
 }
 
 export function useShopProducts() {
-  const [state, setState] = useState<{ open: boolean; categories: string[]; products: ShopProduct[]; payOnline?: boolean; planOpen?: boolean; currency?: string; offer?: ShopOffer } | null | undefined>(undefined);
+  const [state, setState] = useState<{ open: boolean; categories: string[]; products: ShopProduct[]; payOnline?: boolean; /** Sending the money themselves. */ payTo?: ("momo" | "bank")[]; planOpen?: boolean; currency?: string; offer?: ShopOffer } | null | undefined>(undefined);
   useEffect(() => {
     let cancelled = false;
     fetch("/api/shop", { cache: "no-store" })

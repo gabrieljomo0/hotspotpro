@@ -1,8 +1,7 @@
 // Sends text messages through the gateway chosen in Settings → SMS.
 //
-// Supported: Arkesel, Hubtel (Ghana) and Africa's Talking. Mambo SMS and JulySMS are
-// listed in the settings but not connected yet — a message to them is logged
-// as "failed: not supported". Every attempt is kept in the SMS log.
+// Supported: Arkesel, Hubtel and BulkClix (Ghana), Africa's Talking, BulkSMS Nigeria, InTouch (Rwanda), Keccel
+// (DR Congo), and UGSMS, Pandora SMS and JulySMS (Uganda). Every attempt is kept in the SMS log.
 
 import { region } from "./region";
 import crypto from "node:crypto";
@@ -12,6 +11,22 @@ export type SmsSettings = {
   enabled?: boolean; gateway?: string; senderId?: string;
   creds?: Record<string, { apiKey?: string; apiSecret?: string; username?: string }>;
 };
+
+/** The companies that work, and what each one needs from its account. The settings pages show the same list. */
+export const SMS_GATEWAYS: Record<string, { name: string; user: boolean; secret: "apiKey" | "apiSecret" }> = {
+  arkesel: { name: "Arkesel", user: false, secret: "apiKey" },
+  hubtel: { name: "Hubtel", user: true, secret: "apiSecret" },
+  africastalking: { name: "Africa's Talking", user: true, secret: "apiKey" },
+  bulkclix: { name: "BulkClix", user: false, secret: "apiKey" },
+  bulksmsnigeria: { name: "BulkSMS Nigeria", user: false, secret: "apiKey" },
+  intouch: { name: "InTouch", user: true, secret: "apiSecret" },
+  keccel: { name: "Keccel", user: false, secret: "apiKey" },
+  ugsms: { name: "UGSMS", user: false, secret: "apiKey" },
+  pandora: { name: "Pandora SMS", user: true, secret: "apiSecret" },
+  julysms: { name: "JulySMS", user: true, secret: "apiSecret" },
+};
+/** BulkClix knows a sender by the long ID on its site, the others by a name of up to 11 letters. */
+export const senderMax = (gateway: string) => (gateway === "bulkclix" ? 40 : 11);
 
 /** 0244123456 / +233244123456 / 233244123456 -> 233244123456. A number written with + or 00 keeps its own country. */
 export function toInternational(phone: string, country = region().dialCode) {
@@ -44,9 +59,9 @@ export async function arkeselBalance(apiKey: string): Promise<{ ok: boolean; sms
   }
 }
 
-async function timedFetch(url: string, init: RequestInit = {}) {
+async function timedFetch(url: string, init: RequestInit = {}, ms = 10_000) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10000);
+  const timer = setTimeout(() => controller.abort(), ms);
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } finally {
@@ -54,12 +69,69 @@ async function timedFetch(url: string, init: RequestInit = {}) {
   }
 }
 
+type Answer = { ok: true; detail: string } | { ok: false; why: string };
+/** What went wrong, from the usual places a company writes it. */
+function why(answer: Record<string, unknown>, status: number): string {
+  const e = answer.error as { message?: unknown } | string | undefined;
+  const words = [typeof e === "string" ? e : e?.message, answer.error_message, answer.message, answer.description, answer.response].find((x) => typeof x === "string" && x);
+  if (words) return String(words);
+  return status === 401 || status === 403 ? "it did not accept the key" : status === 402 ? "the balance is finished" : `it answered ${status}`;
+}
+type Call = { url: string; headers?: Record<string, string>; json?: unknown; form?: Record<string, string>; ms?: number; good: (a: Record<string, unknown>) => boolean };
+type Send = { to: string; message: string; sender: string; /** The sender name the user typed, if any. */ own: string; user: string; secret: string };
+const first = (v: unknown) => (Array.isArray(v) ? (v[0] ?? {}) : {}) as Record<string, unknown>;
+
+/** The companies with a plain "send" address: what to post, and when the answer means it was sent. */
+const CALLS: Record<string, (s: Send) => Call | string> = {
+  bulkclix: (s) => !s.own ? "Add your BulkClix sender ID first." : {
+    url: "https://api.bulkclix.com/api/v1/sms-api/send", headers: { "x-api-key": s.secret },
+    json: { sender_id: s.own, message: s.message, recipients: [s.to] }, good: (a) => !!a.data,
+  },
+  bulksmsnigeria: (s) => ({
+    url: "https://www.bulksmsnigeria.com/api/v2/sms", headers: { Authorization: `Bearer ${s.secret}` },
+    json: { from: s.sender, to: s.to, body: s.message }, good: (a) => a.status === "success",
+  }),
+  intouch: (s) => ({
+    url: "https://www.intouchsms.co.rw/api/sendsms/.json", headers: { Authorization: `Basic ${Buffer.from(`${s.user}:${s.secret}`).toString("base64")}` },
+    form: { recipients: `+${s.to}`, sender: s.sender, message: s.message }, good: (a) => a.success === true,
+  }),
+  keccel: (s) => ({
+    url: "https://api.keccel.com/sms/v2/message.asp",
+    json: { token: s.secret, to: s.to, from: s.sender, message: s.message }, good: (a) => String(a.status).toUpperCase() === "SENT",
+  }),
+  ugsms: (s) => ({
+    url: "https://www.ugsms.com/api/v2/sms/send", headers: { "X-API-Key": s.secret },
+    json: { numbers: `+${s.to}`, message_body: s.message, ...(s.own ? { sender_id: s.sender } : {}) }, good: (a) => a.success === true,
+  }),
+  pandora: (s) => !/^256\d{9}$/.test(s.to) ? "Pandora SMS only texts numbers in Uganda." : {
+    url: "https://www.sms.thepandoranetworks.com/API/send_sms/",
+    form: { number: `0${s.to.slice(3)}`, message: s.message, username: s.user, password: s.secret, sender: s.sender, sender_id: s.sender, message_type: "Info", message_category: "bulk" }, good: (a) => a.success === true,
+  },
+  // It answers only after the networks did, which can take a while.
+  julysms: (s) => ({
+    url: "https://app.julysms.com/api/v1/sms/send", headers: { "Client-ID": s.user, "Client-Secret": s.secret }, ms: 40_000,
+    json: { phone: s.to.startsWith("256") ? s.to : `+${s.to}`, message: s.message }, good: (a) => a.success === true && first(a.details).status !== "failed",
+  }),
+};
+async function post(call: Call): Promise<Answer> {
+  const response = await timedFetch(call.url, {
+    method: "POST",
+    headers: { Accept: "application/json", ...(call.json ? { "Content-Type": "application/json" } : {}), ...call.headers },
+    body: call.json ? JSON.stringify(call.json) : new URLSearchParams(call.form),
+  }, call.ms);
+  const text = await response.text();
+  const answer = parse(text) as Record<string, unknown>;
+  if (response.ok && call.good(answer)) return { ok: true, detail: text.slice(0, 200) };
+  const one = first(answer.details);
+  return { ok: false, why: why(one.status === "failed" ? { ...answer, ...one } : answer, response.status).slice(0, 160) };
+}
+
 /** Is an SMS account switched on here, with a gateway that works and its key? */
 export function smsReady(): boolean {
   const s = (getState("smsSettings")?.value ?? {}) as SmsSettings;
   const c = s.creds?.[s.gateway ?? ""] ?? {};
-  if (!s.enabled) return false;
-  return s.gateway === "arkesel" ? !!c.apiKey : s.gateway === "hubtel" ? !!c.username && !!c.apiSecret : s.gateway === "africastalking" ? !!c.username && !!c.apiKey : false;
+  const g = Object.hasOwn(SMS_GATEWAYS, s.gateway ?? "") ? SMS_GATEWAYS[s.gateway!] : undefined;
+  return !!s.enabled && !!g && !!c[g.secret] && (!g.user || !!c.username) && (s.gateway !== "bulkclix" || !!s.senderId);
 }
 
 export async function sendSms(to: string, message: string, meta: { agentId?: string; /** What the log shows instead of a number the business may not see. */ shownTo?: string } = {}): Promise<{ ok: boolean; detail: string }> {
@@ -113,7 +185,16 @@ export async function sendSms(to: string, message: string, meta: { agentId?: str
       const body = await response.text();
       return response.ok ? record("sent", body.slice(0, 200)) : record("failed", `Africa's Talking answered ${response.status}: ${body.slice(0, 200)}`);
     }
-    return record("failed", `The "${gateway || "no"}" gateway is not connected yet. Use Arkesel, Hubtel or Africa's Talking.`);
+    const g = Object.hasOwn(CALLS, gateway) ? SMS_GATEWAYS[gateway] : undefined;
+    if (g) {
+      const secret = creds[g.secret];
+      if (!secret || (g.user && !creds.username)) return record("failed", `The ${g.name} keys are missing.`);
+      const call = CALLS[gateway]({ to: toInternational(to), message, sender, own: settings.senderId ?? "", user: creds.username ?? "", secret });
+      if (typeof call === "string") return record("failed", call);
+      const r = await post(call);
+      return r.ok ? record("sent", r.detail) : record("failed", `${g.name}: ${r.why}`);
+    }
+    return record("failed", `The "${gateway || "no"}" gateway is not connected. Choose another SMS company.`);
   } catch (error) {
     return record("failed", `Could not reach the SMS gateway: ${(error as Error).message}`);
   }

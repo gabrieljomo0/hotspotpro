@@ -1,9 +1,10 @@
 // Equipment the Shop starts with besides the first suggestions in shop.ts: MikroTik, Ruijie Reyee and Cudy models
 // (names, facts and photos from each maker's own product page), cables and tools, and a few bundles.
-// The other makers, and further models of these three, are in shopCatalog.ts.
+// The other makers, and further models of these three, are in shopCatalog.ts; CCTV and branded cable in shopCctv.ts.
 // Some have a suggested price. The super admin accepts or types one under Super admin → Shop, and only then is it on sale.
 
 import { AP, CABLE, GRANDSTREAM, LINK, MORE_CUDY, MORE_MIKROTIK, MORE_RUIJIE, MOUNT, NO_PHOTO, POWER, R, STARLINK, SUGGESTED, SW, TENDA, TPLINK, UBIQUITI, type Model } from "./shopCatalog";
+import { CABLE_MAKERS, DAHUA, HIKVISION } from "./shopCctv";
 import type { ShopProductRecord } from "./store";
 
 const MIKROTIK: Model[] = [
@@ -127,8 +128,8 @@ const OTHER: Model[] = [
 
 const seed = { price: 0, stock: null, starter: true as const, show: true, createdAt: "2026-12-27T00:00:00.000Z" };
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 34);
-const rows = (list: Model[], brand?: string): ShopProductRecord[] =>
-  list.map(([photo, name, category, description]) => ({ ...seed, price: (brand && SUGGESTED[photo]) || 0, id: `sp_m_${brand ? photo : slug(name)}`, name, category, brand, description, photoUrl: NO_PHOTO.has(photo) ? undefined : `/shop/${photo}.webp` }));
+const rows = (list: Model[], brand?: string, photos = true): ShopProductRecord[] =>
+  list.map(([photo, name, category, description]) => ({ ...seed, price: (brand && SUGGESTED[photo]) || 0, id: `sp_m_${brand ? photo : slug(name)}`, name, category, brand, description, photoUrl: !photos || NO_PHOTO.has(photo) ? undefined : `/shop/${photo}.webp` }));
 
 const bundle = (id: string, name: string, description: string, photoUrl: string, parts: Array<[string, number]>): ShopProductRecord => ({
   ...seed, id: `sp_m_bundle-${id}`, name, category: "Bundles", description, photoUrl, bundle: parts.map(([productId, qty]) => ({ productId, qty })),
@@ -150,5 +151,8 @@ export const SHOP_MODELS: ShopProductRecord[] = [
   ...rows(TPLINK, "TP-Link"),
   ...rows(TENDA, "Tenda"),
   ...rows(GRANDSTREAM, "Grandstream"),
+  ...rows(HIKVISION, "Hikvision", false),
+  ...rows(DAHUA, "Dahua", false),
+  ...CABLE_MAKERS.flatMap(([brand, list]) => rows(list, brand, false)),
   ...rows(OTHER),
 ];

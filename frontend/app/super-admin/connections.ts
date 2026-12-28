@@ -12,6 +12,8 @@ export type Connections = {
   price: { monthly: number; chosen: boolean; currency: string };
   pricing: Pricing;
   charging: boolean;
+  /** Where shop buyers send money themselves. */
+  shopPay: { momo?: { network: string; number: string; name: string }; bank?: { bank: string; account: string; name: string } };
   sms: { enabled: boolean; gateway: string; senderId: string; saved: Record<string, { username: string; last4: string }> };
   email: KeyInfo & { from: string };
   ai: KeyInfo & { on: boolean };

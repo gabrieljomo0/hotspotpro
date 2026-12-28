@@ -7,7 +7,8 @@ import { EXTRAS, pricing, setPricing } from "@/server/pricing";
 import { limited } from "@/server/limit";
 import { mailConfig, sendMailDetailed } from "@/server/mail";
 import { checkPaystackKey } from "@/server/payments";
-import { arkeselBalance, sendSms, type SmsSettings } from "@/server/sms";
+import { SMS_GATEWAYS, arkeselBalance, senderMax, sendSms, type SmsSettings } from "@/server/sms";
+import { saveShopPay, shopPay } from "@/server/shop";
 import { siteView } from "@/server/siteSettings";
 import { addAudit, getState, listAccounts, platformSettings, setPlatformSettings, setState, withTenant } from "@/server/store";
 import { isDenied, requireSuper } from "@/server/superGuard";
@@ -18,12 +19,6 @@ import { keyInfo, removeKey, saveKey } from "@/server/vault";
 //   GET   what is connected. Keys are never returned, only their last four characters.
 //   POST  { action, ... }: see the switch below. Changing where the money goes needs the password again.
 
-/** The SMS gateways and the fields each one needs. */
-const GATEWAYS: Record<string, { user: boolean; secret: "apiKey" | "apiSecret" }> = {
-  arkesel: { user: false, secret: "apiKey" },
-  hubtel: { user: true, secret: "apiSecret" },
-  africastalking: { user: true, secret: "apiKey" },
-};
 const fail = (message: string, status = 400) => NextResponse.json({ message }, { status });
 const superAccount = () => listAccounts().find((a) => a.role === "superadmin");
 
@@ -41,11 +36,12 @@ function view() {
     price: { monthly: monthlyPrice(), chosen: monthlyPriceChosen(), currency: billingCurrency() },
     pricing: { ...pricing(), extraNames: EXTRAS },
     charging: siteView().charging,
+    shopPay: shopPay(),
     sms: {
       enabled: sms.enabled === true,
-      gateway: sms.gateway && GATEWAYS[sms.gateway] ? sms.gateway : "",
+      gateway: sms.gateway && SMS_GATEWAYS[sms.gateway] ? sms.gateway : "",
       senderId: sms.senderId ?? "",
-      saved: Object.fromEntries(Object.entries(GATEWAYS).map(([id, g]) => {
+      saved: Object.fromEntries(Object.entries(SMS_GATEWAYS).map(([id, g]) => {
         const c = sms.creds?.[id];
         return [id, { username: g.user ? c?.username ?? "" : "", last4: (c?.[g.secret] ?? "").slice(-4) }];
       })),
@@ -104,6 +100,14 @@ export async function POST(request: Request) {
       log("disconnected the Paystack account");
       break;
     }
+    case "shop-pay": {
+      const no = passwordProblem(guard, body.password);
+      if (no) return no;
+      const r = saveShopPay(body);
+      if ("error" in r) return fail(r.error);
+      log(`changed where shop buyers send money: ${[r.pay.momo && "MoMo", r.pay.bank && "bank"].filter(Boolean).join(" and ") || "nowhere"}`);
+      break;
+    }
     case "price": {
       const price = Math.round(Number(body.monthly) * 100) / 100;
       if (!(price >= 0.5 && price <= 1_000_000)) return fail("Enter the price for one month.");
@@ -126,15 +130,16 @@ export async function POST(request: Request) {
     }
     case "sms": {
       const gateway = text("gateway", 30);
-      const g = GATEWAYS[gateway];
+      const g = Object.hasOwn(SMS_GATEWAYS, gateway) ? SMS_GATEWAYS[gateway] : undefined;
       if (!g) return fail("Choose your SMS company.");
       const old = smsSettings();
       const was = old.creds?.[gateway] ?? {};
       const secret = text("key", 300) || was[g.secret] || "";
       const username = g.user ? text("username", 200) || was.username || "" : "";
       const enabled = body.enabled === true;
-      const senderId = text("senderId", 11);
+      const senderId = text("senderId", senderMax(gateway));
       if (enabled && (!secret || (g.user && !username))) return fail("Paste the key from your SMS company first.");
+      if (enabled && gateway === "bulkclix" && !senderId) return fail("Paste the sender ID from BulkClix too. It is the long ID, not the name.");
       if (gateway === "arkesel" && text("key", 300)) {
         const checked = await arkeselBalance(secret);
         if (!checked.ok) return fail(checked.detail);

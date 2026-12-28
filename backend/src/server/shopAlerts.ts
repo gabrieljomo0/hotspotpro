@@ -1,6 +1,7 @@
 // Tells the super admin about a shop order by text and email, with the whole invoice: who bought, what, how much,
 // paid or not, and where to deliver. An order paid online is told when the money is in, one paid on delivery as soon
-// as it is placed. One reminder follows when an order is close to its delivery time and not delivered yet.
+// as it is placed, and one paid by sending MoMo or a bank transfer when the buyer says it is sent. One reminder
+// follows when an order is close to its delivery time and not delivered yet.
 
 import { platformSms, platformSmsReady } from "./installers";
 import { mailConfig, sendMail } from "./mail";
@@ -61,13 +62,19 @@ export function saveOrderAlerts(v: Record<string, unknown>): { ok: true } | { er
 }
 
 const online = (o: ShopOrderRecord) => o.payment?.method === "online";
+/** The buyer sends the money to the shop's own MoMo or bank account. */
+const sent = (o: ShopOrderRecord) => o.payment?.method === "transfer";
+const WAIT = 30 * 60_000;
 const paid = (o: ShopOrderRecord) => o.payment?.status === "paid";
-/** When it became an order to deliver: paid, or placed when it is paid on delivery. Null while an online payment is open. */
-const startOf = (o: ShopOrderRecord) => (!online(o) ? o.createdAt : paid(o) ? o.payment!.paidAt ?? o.createdAt : o.payment?.status === "failed" ? o.createdAt : null);
+/**
+ * When it became an order to deliver: paid, or placed when it is paid on delivery. Null while an online payment is open.
+ * Money the buyer sends themselves: when they say it is sent, or half an hour after the order when they say nothing.
+ */
+const startOf = (o: ShopOrderRecord, now = Date.now()) => (sent(o) ? (paid(o) ? o.payment!.paidAt! : o.payment!.saidAt ?? (o.payment!.status === "failed" || now - Date.parse(o.createdAt) >= WAIT ? o.createdAt : null)) : !online(o) ? o.createdAt : paid(o) ? o.payment!.paidAt ?? o.createdAt : o.payment?.status === "failed" ? o.createdAt : null);
 /** Deliver before this time; null when it is not to be delivered (yet, or any more). */
 export function dueBy(o: ShopOrderRecord, hours = orderAlertSettings().hours): string | null {
   const from = startOf(o);
-  if (!from || o.status === "delivered" || o.status === "cancelled" || (online(o) && !paid(o))) return null;
+  if (!from || o.status === "delivered" || o.status === "cancelled" || ((online(o) || sent(o)) && !paid(o))) return null;
   return new Date(Date.parse(from) + hours * HOUR).toISOString();
 }
 
@@ -75,7 +82,7 @@ const line = (s: string, max: number) => s.replace(/\s+/g, " ").trim().slice(0, 
 const cash = (o: ShopOrderRecord, n: number) => `${o.currency ?? shopCurrency()} ${n.toFixed(2)}`;
 const time = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC", timeZoneName: "short" }).format(new Date(iso)).replace("UTC", "GMT");
 const mapLink = (o: ShopOrderRecord) => (o.gps ? `https://maps.google.com/?q=${o.gps.lat},${o.gps.lng}` : "");
-const payWords = (o: ShopOrderRecord) => (paid(o) ? `PAID ${cash(o, o.payment?.amount ?? o.total)}` : online(o) ? `NOT PAID ${cash(o, o.total)} (online payment did not start, call them)` : `Collect ${cash(o, o.total)} on delivery`);
+const payWords = (o: ShopOrderRecord) => (sent(o) && !paid(o) ? (o.payment!.saidAt ? `CHECK YOUR ${o.payment!.channel === "bank" ? "BANK" : "MOMO"}: they say they sent ${cash(o, o.total)}, ID ${o.payment!.reference}` : `NOT PAID ${cash(o, o.total)} (they chose to send it by ${o.payment!.channel === "bank" ? "bank" : "MoMo"})`) : paid(o) ? `PAID ${cash(o, o.payment?.amount ?? o.total)}` : online(o) ? `NOT PAID ${cash(o, o.total)} (online payment did not start, call them)` : `Collect ${cash(o, o.total)} on delivery`);
 
 /** The words of one order's message. The text is short; the email is the whole invoice. */
 export function orderWords(o: ShopOrderRecord, late = false) {
@@ -94,7 +101,7 @@ export function orderWords(o: ShopOrderRecord, late = false) {
   };
 }
 
-const CHANNEL: Record<string, string> = { mobile_money: "Mobile Money", card: "card", bank: "bank", bank_transfer: "bank transfer", ussd: "USSD" };
+const CHANNEL: Record<string, string> = { momo: "Mobile Money", mobile_money: "Mobile Money", card: "card", bank: "bank", bank_transfer: "bank transfer", ussd: "USSD" };
 /** Opens the buyer's own WhatsApp with their whole invoice written to the shop's number: they only press send. "" without a number. */
 export function invoiceLink(o: ShopOrderRecord): string {
   const to = orderAlertSettings().whatsapp;
@@ -102,8 +109,8 @@ export function invoiceLink(o: ShopOrderRecord): string {
   const p = o.payment;
   const text = [
     `*INVOICE ${o.number}*`, `Ordered: ${time(o.createdAt)}`, "",
-    "*Payment*", payWords(o).replace("(online payment did not start, call them)", "(the online payment did not start)"),
-    paid(o) && online(o) ? [CHANNEL[p?.channel ?? ""] ? `Paid with ${CHANNEL[p!.channel!]}` : "Paid online", p?.paidAt ? time(p.paidAt) : "", p?.reference ? `Reference ${p.reference}` : ""].filter(Boolean).join(", ") : "", "",
+    "*Payment*", (sent(o) && !paid(o) && p?.saidAt ? `Sent ${cash(o, o.total)} by ${CHANNEL[p.channel ?? ""]}, transaction ID ${p.reference}` : payWords(o)).replace("(online payment did not start, call them)", "(the online payment did not start)"),
+    paid(o) && (online(o) || sent(o)) ? [CHANNEL[p?.channel ?? ""] ? `Paid with ${CHANNEL[p!.channel!]}` : "Paid online", p?.paidAt ? time(p.paidAt) : "", p?.reference ? `Reference ${p.reference}` : ""].filter(Boolean).join(", ") : "", "",
     "*Items*", ...o.items.slice(0, 40).map((i) => `${i.qty} x ${line(i.name, 80)} = ${cash(o, i.total)}`), o.items.length > 40 ? `and ${o.items.length - 40} more` : "",
     o.discount ? `${o.discount.label} (${o.discount.percent}%): -${cash(o, o.discount.amount)}` : "", `*Total: ${cash(o, o.total)}*`, "",
     "*Deliver to*", o.name, o.phone, `${line(o.address, 300)}, ${o.region}`, mapLink(o), o.note ? `Note: ${line(o.note, 300)}` : "",
@@ -129,7 +136,7 @@ export async function sendOrderAlerts(now = Date.now()): Promise<number> {
   try {
     const { hours } = orderAlertSettings();
     for (const o of listOrders()) {
-      const from = startOf(o);
+      const from = startOf(o, now);
       if (!from || o.status === "delivered" || o.status === "cancelled") continue;
       const a = o.alert ?? {}, age = now - Date.parse(from), due = dueBy(o, hours);
       const fresh = !a.at && (a.tries ?? 0) < TRIES && age < 24 * HOUR;

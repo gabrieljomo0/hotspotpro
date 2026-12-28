@@ -1,7 +1,7 @@
 "use client";
 
 // Settings → SMS. The gateway the server sends every text through (backend server/sms.ts), a test send,
-// and the real log of the last texts. Arkesel, Hubtel and Africa's Talking are connected on the server.
+// and the real log of the last texts. The server knows the same companies (SMS_GATEWAYS in backend server/sms.ts).
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { CheckCircle2, Eye, EyeOff, MessageSquare, RefreshCw, Send, XCircle, MinusCircle } from "lucide-react";
@@ -14,10 +14,10 @@ import { InfoTip } from "../shared/InfoTip";
 import { useMe } from "../shared/useMe";
 
 type GatewayField = { key: "apiKey" | "apiSecret" | "username"; label: string; secret?: boolean };
-type Gateway = { id: string; label: string; signupUrl: string; fields: GatewayField[] };
+type Gateway = { id: string; label: string; signupUrl: string; fields: GatewayField[]; /** Hidden until this feature is released (New features). */ feature?: "arkesel-sms" | "more-sms" };
 
 export const SMS_GATEWAYS: Gateway[] = [
-  { id: "arkesel", label: "Arkesel", signupUrl: "https://arkesel.com", fields: [{ key: "apiKey", label: "API Key", secret: true }] },
+  { id: "arkesel", label: "Arkesel", signupUrl: "https://arkesel.com", feature: "arkesel-sms", fields: [{ key: "apiKey", label: "API Key", secret: true }] },
   {
     id: "hubtel",
     label: "Hubtel (Ghana)",
@@ -36,6 +36,13 @@ export const SMS_GATEWAYS: Gateway[] = [
       { key: "apiKey", label: "API Key", secret: true },
     ],
   },
+  { id: "bulkclix", label: "BulkClix (Ghana)", signupUrl: "https://bulkclix.com", feature: "more-sms", fields: [{ key: "apiKey", label: "API Key", secret: true }] },
+  { id: "bulksmsnigeria", label: "BulkSMS Nigeria", signupUrl: "https://www.bulksmsnigeria.com", feature: "more-sms", fields: [{ key: "apiKey", label: "API Token", secret: true }] },
+  { id: "intouch", label: "InTouch (Rwanda)", signupUrl: "https://www.intouchsms.co.rw", feature: "more-sms", fields: [{ key: "username", label: "Username" }, { key: "apiSecret", label: "Password", secret: true }] },
+  { id: "keccel", label: "Keccel (DR Congo)", signupUrl: "https://keccel.com", feature: "more-sms", fields: [{ key: "apiKey", label: "Token", secret: true }] },
+  { id: "ugsms", label: "UGSMS (Uganda)", signupUrl: "https://www.ugsms.com", feature: "more-sms", fields: [{ key: "apiKey", label: "API Key", secret: true }] },
+  { id: "pandora", label: "Pandora SMS (Uganda)", signupUrl: "https://www.sms.thepandoranetworks.com", feature: "more-sms", fields: [{ key: "username", label: "Username" }, { key: "apiSecret", label: "Password", secret: true }] },
+  { id: "julysms", label: "JulySMS (Uganda)", signupUrl: "https://julysms.com", feature: "more-sms", fields: [{ key: "username", label: "Client ID" }, { key: "apiSecret", label: "Client Secret", secret: true }] },
 ];
 
 export type SmsState = {
@@ -87,7 +94,7 @@ export function SmsSettingsPanel({ middle }: { middle?: ReactNode }) {
   // Older accounts may have a gateway that is no longer offered; show the first one instead.
   const me = useMe();
   // Arkesel shows once it is released (Platform Admin → New features), or when it is already in use here.
-  const offered = SMS_GATEWAYS.filter((g) => g.id !== "arkesel" || canUse(me, "arkesel-sms") || saved.gateway === "arkesel");
+  const offered = SMS_GATEWAYS.filter((g) => !g.feature || canUse(me, g.feature) || saved.gateway === g.id);
   const gateway = offered.find((g) => g.id === view.gateway) ?? offered.find((g) => g.id === INITIAL.gateway)!;
   const creds = view.creds[gateway.id] ?? EMPTY;
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(saved);
@@ -197,11 +204,11 @@ export function SmsSettingsPanel({ middle }: { middle?: ReactNode }) {
             <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink-2">
               Sender ID
               <InfoTip label="About the Sender ID">
-                The name the phone shows as the sender, up to 11 letters. Most networks only allow a Sender ID you registered with the provider. Empty uses
+                {gateway.id === "bulkclix" ? "For BulkClix, paste the long ID of a sender it approved, not the name. For the others: " : ""}The name the phone shows as the sender, up to 11 letters. Most networks only allow a Sender ID you registered with the provider. Empty uses
                 &quot;HotspotPro&quot;. The name written at the start of each message is set under Name customers see, below.
               </InfoTip>
             </span>
-            <input data-testid="sms-sender" value={view.senderId} maxLength={11} onChange={(e) => edit({ senderId: e.target.value })} placeholder="HotspotPro" className={input} />
+            <input data-testid="sms-sender" value={view.senderId} maxLength={gateway.id === "bulkclix" ? 40 : 11} onChange={(e) => edit({ senderId: e.target.value })} placeholder="HotspotPro" className={input} />
           </label>
         </div>
 

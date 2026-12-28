@@ -47,7 +47,7 @@ export function AccountPage() {
                     {history.map((h) => (
                       <li key={h.number} className="flex items-center justify-between gap-3 py-3 text-sm">
                         <span><strong className="block">{h.number}</strong><span className="text-muted">{dayText(h.at)} · {STATUS[h.status] ?? h.status}</span></span>
-                        <strong className="tabular-nums">{money(h.total, h.currency)}</strong>
+                        <span className="text-right"><strong className="block tabular-nums">{money(h.total, h.currency)}</strong>{h.payId && <Link href={`/shop/cart?send=${h.payId}`} className="font-bold underline">Payment</Link>}</span>
                       </li>
                     ))}
                   </ul>

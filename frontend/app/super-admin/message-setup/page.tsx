@@ -17,6 +17,13 @@ const GATEWAYS: Record<string, { name: string; key: string; user?: string; where
   arkesel: { name: "Arkesel", key: "API key", where: "Sign in at sms.arkesel.com and open SMS API in the menu. Copy the main API key." },
   hubtel: { name: "Hubtel", key: "Client secret", user: "Client ID", where: "Copy the Client ID and Client secret from the API settings of your Hubtel account." },
   africastalking: { name: "Africa's Talking", key: "API key", user: "Username", where: "Copy the username and API key from the settings of your Africa's Talking app." },
+  bulkclix: { name: "BulkClix (Ghana)", key: "API key", where: "Sign in to BulkClix and copy your API key. Under Sender IDs, copy the long ID of an approved sender too: it goes in the Sender ID box." },
+  bulksmsnigeria: { name: "BulkSMS Nigeria", key: "API token", where: "Sign in at bulksmsnigeria.com and copy the API token from your account." },
+  intouch: { name: "InTouch (Rwanda)", key: "Password", user: "Username", where: "Use the username and password of your InTouch SMS account." },
+  keccel: { name: "Keccel (DR Congo)", key: "Token", where: "Copy the API token of your Keccel account." },
+  ugsms: { name: "UGSMS (Uganda)", key: "API key", where: "Sign in at ugsms.com and copy the API key." },
+  pandora: { name: "Pandora SMS (Uganda)", key: "Password", user: "Username", where: "Use the username and password of your Pandora SMS account. It texts MTN and Airtel numbers in Uganda." },
+  julysms: { name: "JulySMS (Uganda)", key: "Client secret", user: "Client ID", where: "Sign in at julysms.com and copy the Client ID and Client secret. JulySMS chooses the sender name itself." },
 };
 const WHO: Record<Kind, string> = { owner: "New business owners", agent: "New agents", installer: "New installers" };
 const label = "block text-xs font-semibold text-ink-2";
@@ -52,7 +59,7 @@ function SmsCard({ data, reload }: { data: Connections; reload: () => Promise<vo
   const [enabled, setEnabled] = useState(sms.gateway ? sms.enabled : true);
   const [to, setTo] = useState("");
   const { busy, note, run } = useAction(reload);
-  const g = GATEWAYS[gateway];
+  const g = GATEWAYS[gateway], uuid = gateway === "bulkclix";
   const last4 = sms.saved[gateway]?.last4 ?? "";
   const working = sms.enabled && !!sms.saved[sms.gateway]?.last4;
 
@@ -69,7 +76,7 @@ function SmsCard({ data, reload }: { data: Connections; reload: () => Promise<vo
             SMS company
             <select
               value={gateway}
-              onChange={(e) => { setGateway(e.target.value); setKey(""); setUsername(sms.saved[e.target.value]?.username ?? ""); }}
+              onChange={(e) => { setGateway(e.target.value); setKey(""); setUsername(sms.saved[e.target.value]?.username ?? ""); if ((e.target.value === "bulkclix") !== uuid) setSenderId(e.target.value === sms.gateway ? sms.senderId : ""); }}
               className={`${inputClass} mt-1`}
               data-testid="sms-company"
             >
@@ -88,10 +95,10 @@ function SmsCard({ data, reload }: { data: Connections; reload: () => Promise<vo
           </label>
           <label className={label}>
             <span className="mb-1 flex items-center gap-1">
-              Sender name
-              <InfoTip label="About the sender name">What people see as the sender, up to 11 letters. Register the name with your SMS company first, or texts can be refused. Empty means HotspotPro.</InfoTip>
+              {uuid ? "Sender ID" : "Sender name"}
+              <InfoTip label="About the sender name">{uuid ? "BulkClix wants the long ID of a sender it approved, not the name. Copy it from Sender IDs on BulkClix." : "What people see as the sender, up to 11 letters. Register the name with your SMS company first, or texts can be refused. Empty means HotspotPro."}</InfoTip>
             </span>
-            <input value={senderId} maxLength={11} onChange={(e) => setSenderId(e.target.value)} placeholder="HotspotPro" className={inputClass} data-testid="sms-sender" />
+            <input value={senderId} maxLength={uuid ? 40 : 11} onChange={(e) => setSenderId(e.target.value)} placeholder={uuid ? "Paste the ID" : "HotspotPro"} className={inputClass} data-testid="sms-sender" />
           </label>
         </div>
         <div className="flex flex-wrap items-center gap-3">

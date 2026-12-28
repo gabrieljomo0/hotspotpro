@@ -2,7 +2,7 @@
 
 // Super admin → Shop. The orders people place on the public Shop (/shop) and the items for sale there.
 // Orders: OrderCards.tsx, and the messages about them in OrderAlertCard.tsx. Items: ItemCards.tsx and the form here.
-// The Shop is switched on or off under Landing menu.
+// The Shop is opened and closed with the switch here (the same one as under Landing menu).
 
 import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useMemo, useState } from "react";
@@ -12,13 +12,15 @@ import { Package, Plus, Search, Trash2, X } from "lucide-react";
 import { money } from "@/app/shop/shopCart";
 import { currencyLabel } from "@/lib/platformMoney";
 import { ShopOfferCard, type Offer } from "./ShopOfferCard";
+import { BrandSelect } from "./BrandSelect";
 import { ItemCards, stateOf, type Product } from "./ItemCards";
 import { Customers } from "./Customers";
 import { OrderAlertCard, type OrderAlerts } from "./OrderAlertCard";
 import { OrderCards, type Order } from "./OrderCards";
-import { Badge, Loading, PageInfo, api, inputClass, primaryButton, quietButton, useApi } from "../ui";
+import { Toggle } from "../Toggle";
+import { Loading, PageInfo, api, inputClass, primaryButton, quietButton, useApi } from "../ui";
 
-type Data = { open: boolean; categories: string[]; products: Product[]; orders: Order[]; alerts: OrderAlerts; currency?: string; payCurrency?: string; currencies?: string[]; offer: Offer };
+type Data = { open: boolean; pay: { paystack: boolean; momo?: string; bank?: string }; categories: string[]; products: Product[]; orders: Order[]; alerts: OrderAlerts; currency?: string; payCurrency?: string; currencies?: string[]; offer: Offer };
 
 /** The shop's currency, chosen above the items. */
 let currency = "GHS";
@@ -129,7 +131,7 @@ function ProductForm({ draft, categories, products, onClose, onSaved }: { draft:
           <div className="grid gap-3">
             <label className="text-sm font-semibold">Name<input className={`${inputClass} mt-1`} value={d.name} onChange={set("name")} required maxLength={120} placeholder="e.g. MikroTik hAP ax3" data-testid="shop-form-name" /></label>
             <div className="grid grid-cols-2 gap-3">
-              <label className="text-sm font-semibold">Brand<input className={`${inputClass} mt-1`} value={d.brand} onChange={set("brand")} maxLength={40} placeholder="e.g. MikroTik" /></label>
+              <BrandSelect value={d.brand} used={products.map((p) => p.brand ?? "").filter(Boolean)} onChange={(brand) => setD((x) => ({ ...x, brand }))} />
               <label className="text-sm font-semibold">Category
                 <select className={`${inputClass} mt-1`} value={d.category} onChange={set("category")}>
                   {categories.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -243,8 +245,8 @@ export default function SuperShopPage() {
   return (
     <>
       <PageInfo>
-        Orders: people pay online (card or Mobile Money, through the platform&apos;s Paystack key) or on delivery. Confirm, send it out, then mark it delivered. Send to rider opens WhatsApp with the whole invoice and the address.
-        Items: Live means people can buy it. No price means it shows as &quot;Price coming soon&quot; until you type a price. Archived means only you see it here. Tap a photo to change it and a name to change anything else. Suggested prices are accepted together under No price. The discount for buying online is under Promotions, where a promotion price replaces the price between its days. A bundle is sold as one item and takes its parts out of stock. Customers: people with a shop account (name and phone), asked before Hotspot Plan, an invoice or an order; you can text them or open WhatsApp. Switch the Shop on or off under Landing menu.
+        Orders: people pay online (Mobile Money or card, through your Paystack account), send the money to your own MoMo or bank account, or pay on delivery. When someone says they sent it, look for the transaction ID on your phone or bank, then press Money received. Confirm, send it out, then mark it delivered. Send to rider opens WhatsApp with the whole invoice and the address.
+        Items: Live means people can buy it. No price means it shows as &quot;Price coming soon&quot; until you type a price. Archived means only you see it here. Tap a photo to change it and a name to change anything else. Suggested prices are accepted together under No price. The discount for buying online is under Promotions, where a promotion price replaces the price between its days. A bundle is sold as one item and takes its parts out of stock. Customers: people with a shop account (name and phone), asked before Hotspot Plan, an invoice or an order; you can text them or open WhatsApp. Promotion on a card sets a lower price: buyers see the old price crossed out and what they save. The switch opens and closes the shop for everybody.
       </PageInfo>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {(["orders", "products", "customers"] as const).map((t) => (
@@ -253,7 +255,7 @@ export default function SuperShopPage() {
             {t === "orders" ? `Orders${fresh ? ` · ${fresh} new` : ""}` : t === "products" ? `Items · ${data.products.length}` : "Customers"}
           </button>
         ))}
-        <Badge tone={data.open ? "green" : "grey"}>{data.open ? "Shop is open" : "Shop is switched off"}</Badge>
+        <span className="inline-flex items-center gap-2 text-sm font-semibold"><Toggle on={data.open} label="Shop open" testId="shop-open" onChange={(on) => (on ? void act({ action: "open", on }, "The shop is open. Everybody can see it.") : confirmThen("Close the shop? Nobody can see it or order until you open it again. Your items and orders stay here.", "Close the shop", () => act({ action: "open", on }, "The shop is closed.")))} /> {data.open ? "Shop is open" : "Shop is closed"}</span>
         <Link href="/shop" target="_blank" className="text-sm font-semibold underline">Open the shop</Link>
         <label className="ml-auto flex h-10 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm">
           <Search size={15} className="text-faint" />
@@ -305,6 +307,7 @@ export default function SuperShopPage() {
 
       {tab === "orders" ? (
         <>
+          <p className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="shop-ways"><strong>Buyers pay:</strong> {[data.pay.paystack && data.payCurrency === currency && "online with Mobile Money or card (Paystack)", data.pay.momo && `to your MoMo ${data.pay.momo}`, data.pay.bank && `to your bank account ${data.pay.bank}`, "on delivery"].filter(Boolean).join(", ")}. <Link href="/super-admin/receive-payments" className="font-semibold underline">{data.pay.momo || data.pay.bank ? "Change" : "Add your MoMo number"}</Link></p>
           <OrderAlertCard alerts={data.alerts} reload={reload} />
           <OrderCards orders={orders} cash={cedis} act={act} searching={!!query.trim()} />
         </>

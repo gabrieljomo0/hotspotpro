@@ -4,11 +4,11 @@
 // type the price, archive it or put it back. Ticked items are archived or put back together.
 
 import { useState } from "react";
-import { Archive, Camera, Package, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, Camera, Package, Pencil, RotateCcw, Tag, Trash2 } from "lucide-react";
 
 import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { dayText } from "@/lib/dates";
-import { Badge, primaryButton, quietButton } from "../ui";
+import { Badge, inputClass, primaryButton, quietButton } from "../ui";
 
 export type Product = {
   id: string; name: string; category: string; brand?: string; price: number; oldPrice?: number; description: string;
@@ -37,7 +37,28 @@ function PriceBox({ p, currency, onSave }: { p: Product; currency: string; onSav
   );
 }
 
+/** Start, change or end a promotion without opening the form. */
+function PromoBox({ p, cash, act, onClose }: { p: Product; cash: (n: number) => string; act: Act; onClose: () => void }) {
+  const [price, setPrice] = useState(p.promoPrice ? String(p.promoPrice) : "");
+  const [until, setUntil] = useState(p.promoUntil ?? "");
+  const n = Number(price), ok = n > 0 && n < p.price;
+  const small = `${inputClass} mt-1 w-full min-w-0 px-2! py-1.5!`;
+  return (
+    <form className="grid grid-cols-[minmax(0,1fr)] gap-2 rounded-lg bg-soft p-2 text-xs font-semibold" data-testid="promo-box" onSubmit={(e) => { e.preventDefault(); onClose(); void act({ action: "promo", id: p.id, price, until }, `${p.name} is on promotion: ${cash(n)} instead of ${cash(p.price)}.`); }}>
+      <label>Promotion price<input type="number" min={0} step="any" required autoFocus value={price} onChange={(e) => setPrice(e.target.value)} className={small} data-testid="promo-price" /></label>
+      <label>Last day (optional)<input type="date" value={until} onChange={(e) => setUntil(e.target.value)} className={small} data-testid="promo-until" /></label>
+      <p className={price && !ok ? "text-red-700" : "font-normal text-muted"} data-testid="promo-words">{!price ? `The price now is ${cash(p.price)}.` : ok ? `Buyers save ${cash(p.price - n)} (${Math.round((1 - n / p.price) * 100)}%).` : `It must be less than ${cash(p.price)}.`}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={!ok} className={`${primaryButton} flex-1 px-2! py-2! text-xs!`} data-testid="promo-save">{p.promoPrice ? "Save" : "Start"}</button>
+        {p.promoPrice && <button type="button" className={`${quietButton} px-2! py-2! text-xs!`} onClick={() => { onClose(); void act({ action: "promo", id: p.id, price: "" }, `${p.name} is back to ${cash(p.price)}.`); }} data-testid="promo-end">End it</button>}
+        <button type="button" className={`${quietButton} px-2! py-2! text-xs!`} onClick={onClose}>Close</button>
+      </div>
+    </form>
+  );
+}
+
 function ItemCard({ p, currency, cash, ticked, onTick, onEdit, onPhoto, act }: { p: Product; currency: string; cash: (n: number) => string; ticked: boolean; onTick: () => void; onEdit: () => void; onPhoto: (f: File) => void; act: Act }) {
+  const [promo, setPromo] = useState(false);
   const state = stateOf(p), icon = "inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-line-strong px-2.5 text-xs font-bold text-ink-2 hover:bg-soft";
   return (
     <article className={`flex min-w-0 flex-col rounded-2xl border bg-surface p-3 ${ticked ? "border-primary ring-1 ring-primary" : "border-line"}`} data-testid="shop-product-row" data-state={state}>
@@ -62,6 +83,8 @@ function ItemCard({ p, currency, cash, ticked, onTick, onEdit, onPhoto, act }: {
       </p>
       <div className="mt-auto grid grid-cols-[minmax(0,1fr)] gap-2">
         <PriceBox key={`${p.price}-${p.starter ? 1 : 0}`} p={p} currency={currency} onSave={(price) => void act({ action: "price", id: p.id, price }, `${p.name} is ${cash(Number(price))}.${p.show ? "" : " It is still archived."}`)} />
+        {promo && <PromoBox p={p} cash={cash} act={act} onClose={() => setPromo(false)} />}
+        {state === "live" && !promo && <button type="button" className={`${icon} ${p.promoPrice ? "border-red-600! text-red-700!" : ""}`} onClick={() => setPromo(true)} data-testid="shop-promo"><Tag size={14} /> {p.promoPrice ? "Promotion on" : "Promotion"}</button>}
         <div className="flex flex-wrap gap-2 sm:flex-nowrap">
           {p.show
             ? <button type="button" className={`${icon} flex-1`} onClick={() => void act({ action: "show", ids: [p.id], show: false }, `${p.name} is archived. Only you see it.`)} data-testid="shop-archive"><Archive size={14} /> Archive</button>

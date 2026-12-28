@@ -8,7 +8,7 @@ import { UserRound } from "lucide-react";
 
 export type Reach = "both" | "sms" | "whatsapp";
 export type Shopper = { name: string; phone: string; reach: Reach; offers: boolean };
-export type Done = { kind: "order" | "invoice"; number: string; at: string; total: number; currency: string; status: string };
+export type Done = { kind: "order" | "invoice"; number: string; at: string; total: number; currency: string; status: string; payId?: string };
 type Answer = { customer: Shopper | null; history: Done[] };
 
 /** undefined while it is being looked up, null when this browser has no account. */

@@ -42,7 +42,7 @@ export function requestItems(now = Date.now()): RequestItem[] {
   for (const o of listOrders()) out.push({
     key: `order:${o.id}`, kind: "order", id: o.id, at: o.createdAt, from: o.name, contact: person(o.name, o.phone, o.email),
     what: `Ordered from the shop · ${o.number}`,
-    detail: [o.items.map((i) => `${i.qty} × ${i.name}`).join(", "), `${o.address}, ${o.region}`, o.payment?.method === "online" ? (o.payment.status === "paid" ? "Paid online" : "Online payment not finished") : "Pays on delivery"].join(" · "),
+    detail: [o.items.map((i) => `${i.qty} × ${i.name}`).join(", "), `${o.address}, ${o.region}`, o.payment?.method === "online" ? (o.payment.status === "paid" ? "Paid online" : "Online payment not finished") : o.payment?.method === "transfer" ? (o.payment.status === "paid" ? "Paid" : o.payment.saidAt ? `Says it is sent, ID ${o.payment.reference}: check it on the Shop page` : "Has not sent the money yet") : "Pays on delivery"].join(" · "),
     amount: o.total, currency: o.currency, waiting: o.status === "new", state: o.status === "new" ? "Waiting" : cap(o.status),
   });
   for (const e of listEstimates()) {

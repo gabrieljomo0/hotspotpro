@@ -54,11 +54,11 @@ export function openShopAccount(input: Record<string, unknown>, now: Shopper | n
   return { customer, device: now?.customer.id === customer.id ? now.device : crypto.randomBytes(8).toString("hex") };
 }
 
-type Done = { kind: "order" | "invoice"; number: string; at: string; total: number; currency: string; status: string };
+type Done = { kind: "order" | "invoice"; number: string; at: string; total: number; currency: string; status: string; /** Money still to be sent: opens the page that says where to. */ payId?: string };
 const ordersOf = (test: (r: { customerId?: string; device?: string }) => boolean): Done[] => {
   const s = platformSettings();
   return [
-    ...(s.shopOrders ?? []).filter(test).map((o) => ({ kind: "order" as const, number: o.number, at: o.createdAt, total: o.total, currency: o.currency ?? billingCurrency(), status: o.payment?.status === "paid" && o.status !== "delivered" && o.status !== "cancelled" ? "paid" : o.status })),
+    ...(s.shopOrders ?? []).filter(test).map((o) => ({ kind: "order" as const, number: o.number, at: o.createdAt, total: o.total, currency: o.currency ?? billingCurrency(), status: o.payment?.status === "paid" && o.status !== "delivered" && o.status !== "cancelled" ? "paid" : o.status, payId: o.payment?.method === "transfer" && o.payment.status !== "paid" && o.status !== "cancelled" ? o.id : undefined })),
     ...(s.estimates ?? []).filter(test).map((e) => ({ kind: "invoice" as const, number: e.number, at: e.createdAt, total: e.total, currency: billingCurrency(), status: Date.parse(e.validUntil) < Date.now() ? "expired" : "valid" })),
   ].sort((a, b) => b.at.localeCompare(a.at));
 };

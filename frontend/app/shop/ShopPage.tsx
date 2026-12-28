@@ -12,7 +12,7 @@ import { Check, Package, Plus, Search, ShoppingCart, X } from "lucide-react";
 import { TowerLoading } from "@/components/TowerLoader";
 import { ShopHeader } from "./ShopHeader";
 import { dayText } from "@/lib/dates";
-import { money, percentOff, useCart, useShopProducts, type ShopProduct } from "./shopCart";
+import { money, percentOff, saving, useCart, useShopProducts, type ShopProduct } from "./shopCart";
 
 function Photo({ p, className = "" }: { p: ShopProduct; className?: string }) {
   return p.photoUrl ? (
@@ -31,6 +31,7 @@ function Price({ p }: { p: ShopProduct }) {
         <span className="text-xl font-black text-ink">{money(p.price)}</span>
         {p.oldPrice && <span className="text-sm text-muted line-through">{money(p.oldPrice)}</span>}
       </p>
+      {saving(p) > 0 && <p className="text-sm font-bold text-red-700" data-testid="shop-save">You save {money(saving(p))}</p>}
       {p.promoUntil && <p className="text-xs font-semibold text-muted">Offer ends {dayText(p.promoUntil)}</p>}
     </div>
   );
@@ -42,9 +43,9 @@ const StockTag = ({ p: { inStock, soon } }: { p: ShopProduct }) => soon ? null :
   </span>
 );
 
-/** "-20%" on the photo while an item costs less than before. */
+/** "Promo -20%" on the photo while an item costs less than before. */
 const OffTag = ({ p }: { p: ShopProduct }) => percentOff(p) > 0 ? (
-  <span className="absolute left-4 top-4 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white" data-testid="shop-off">{p.promo ? "Offer " : ""}-{percentOff(p)}%</span>
+  <span className="absolute left-4 top-4 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white" data-testid="shop-off">{p.promo ? "Promo " : ""}-{percentOff(p)}%</span>
 ) : null;
 
 /** Items shown at first, and added by each "Show more". */
@@ -66,10 +67,10 @@ export function ShopPage() {
     const q = query.trim().toLowerCase();
     return (shop?.products ?? []).filter(
       (p) => (category === "All" || p.category === category) && (!brand || p.brand === brand) && (!offers || percentOff(p) > 0) && (!q || `${p.name} ${p.brand ?? ""} ${p.description} ${p.category}`.toLowerCase().includes(q)),
-    ).sort((a, b) => Number(!!a.soon) - Number(!!b.soon)); // on sale first
+    ).sort((a, b) => Number(!!a.soon) - Number(!!b.soon) || Number(percentOff(b) > 0) - Number(percentOff(a) > 0)); // on sale first, promotions on top
   }, [shop, category, query, brand, offers]);
   const brands = useMemo(() => [...new Set((shop?.products ?? []).map((p) => p.brand).filter(Boolean))].sort() as string[], [shop]);
-  const anyOffer = !!shop?.products.some((p) => percentOff(p) > 0);
+  const offerCount = (shop?.products ?? []).filter((p) => percentOff(p) > 0).length;
 
   function addToCart(p: ShopProduct) {
     add(p.id);
@@ -92,8 +93,8 @@ export function ShopPage() {
           <p className="font-bold uppercase tracking-widest text-muted">Shop</p>
           <h1 className="mt-3 max-w-3xl text-4xl font-black leading-tight md:text-5xl">Networking gear for your hotspot</h1>
           <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
-            Routers, access points, switches and cables.{" "}
-            {shop?.products.some((p) => !p.soon) && `Add what you need to your cart, pay ${shop.payOnline ? "online with card or Mobile Money or " : ""}on delivery, and we ship it to you.`}
+            Routers, access points, switches, cables and CCTV.{" "}
+            {shop?.products.some((p) => !p.soon) && `Add what you need to your cart, pay ${shop.payOnline || shop.payTo?.includes("momo") ? "with Mobile Money or " : shop.payTo?.length ? "by bank transfer or " : ""}on delivery, and we ship it to you.`}
           </p>
           {shop?.planOpen && (
             <Link href="/hotspot-plan" className="mt-5 inline-block text-sm font-bold underline">
@@ -115,6 +116,9 @@ export function ShopPage() {
             </p>
           )}
           <div className="mb-6 flex flex-wrap items-center gap-2">
+            {offerCount > 0 && (
+              <button type="button" aria-pressed={offers} onClick={() => { setOffers(!offers); setLimit(PER_PAGE); }} data-testid="shop-offers" className={`rounded-full border px-4 py-2 text-sm font-bold ${offers ? "border-red-600 bg-red-600 text-white" : "border-red-600 text-red-700 hover:bg-red-50"}`}>Promotions {offerCount}</button>
+            )}
             {["All", ...shop.categories].map((c) => (
               <button
                 key={c}
@@ -127,9 +131,6 @@ export function ShopPage() {
                 {c} {c !== "All" && <span className="text-xs text-muted">{countIn(c)}</span>}
               </button>
             ))}
-            {anyOffer && (
-              <button type="button" aria-pressed={offers} onClick={() => setOffers(!offers)} data-testid="shop-offers" className={`rounded-full border px-4 py-2 text-sm font-semibold ${offers ? "border-primary bg-tint ring-1 ring-primary" : "border-line text-ink-2 hover:border-line-strong"}`}>On offer</button>
-            )}
             {brands.length > 1 && (
               <select aria-label="Brand" value={brand} onChange={(e) => { setBrand(e.target.value); setLimit(PER_PAGE); }} data-testid="shop-brand" className="h-10 rounded-lg border border-line bg-surface px-3 text-sm font-semibold sm:ml-auto">
                 <option value="">Every brand</option>

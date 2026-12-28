@@ -7,7 +7,7 @@ import type { Me } from "./useMe";
 /** One thing to try yourself on the live site before releasing. */
 export type TestStep = { id: string; text: string; href?: string };
 
-export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps" | "ip-binding" | "rewards" | "voucher-move" | "running-out" | "device-page" | "slow-down";
+export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps" | "ip-binding" | "rewards" | "voucher-move" | "running-out" | "device-page" | "slow-down" | "more-sms";
 
 export type Feature = {
   key: FeatureKey;
@@ -119,6 +119,18 @@ export const FEATURES: Feature[] = [
       { id: "voucher", text: "In your own business, send a voucher by SMS and check it arrives." },
     ],
     checkedOnTestCopy: ["Sending, a wrong key, an empty balance and a wrong number, against a stand-in for Arkesel"],
+  },
+  {
+    key: "more-sms",
+    name: "More SMS companies",
+    about: "Settings → SMS: a business can choose BulkClix, BulkSMS Nigeria, InTouch, Keccel, UGSMS, Pandora SMS or JulySMS. Your own platform texts can use them already (Message setup).",
+    tryHref: "/dashboards/settings",
+    paths: [],
+    steps: [
+      { id: "connect", text: "Connect your own account with one of them and send yourself a test.", href: "/super-admin/message-setup" },
+      { id: "voucher", text: "In your own business, send a voucher by SMS and check it arrives." },
+    ],
+    checkedOnTestCopy: ["What is sent to each company, a refusal, a page that is down and missing keys, against stand-in answers. No real text was sent"],
   },
   {
     key: "network-map",

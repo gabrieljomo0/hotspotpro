@@ -566,6 +566,8 @@ export type ShopCustomerRecord = {
   lastTextAt?: string;
 };
 
+export type ShopPay = { momo?: { network: string; number: string; name: string }; bank?: { bank: string; account: string; name: string } };
+
 export type ShopOrderRecord = {
   /** The shop account and browser it was made with. */
   customerId?: string; device?: string;
@@ -579,8 +581,12 @@ export type ShopOrderRecord = {
   currency?: string;
   status: "new" | "confirmed" | "shipped" | "delivered" | "cancelled";
   updatedAt?: string;
-  /** How the buyer pays: online with Paystack (card or Mobile Money) at checkout, or on delivery. */
-  payment?: { method: "online" | "delivery"; status: "pending" | "paid" | "failed"; reference?: string; amount?: number; channel?: string; paidAt?: string };
+  /**
+   * How the buyer pays: online with Paystack (card or Mobile Money) at checkout, on delivery, or "transfer": they send the
+   * money to the shop's own MoMo or bank account and type the transaction ID (reference, at saidAt). The super admin
+   * looks for the money and marks it paid, or failed when it is not there.
+   */
+  payment?: { method: "online" | "delivery" | "transfer"; status: "pending" | "paid" | "failed"; reference?: string; amount?: number; channel?: string; paidAt?: string; saidAt?: string };
   /** Where to deliver, from the buyer's phone when they pressed "Use my location". */
   gps?: { lat: number; lng: number; accuracy?: number };
   /** When the super admin was told about it, and reminded that it is still to be delivered. */
@@ -737,6 +743,8 @@ type Root = {
     shopOrderSeq?: number;
     /** Built-in models (shopModels.ts) the super admin removed, so they do not come back. */
     shopRemoved?: string[];
+    /** The shop's own MoMo and bank account, which buyers send money to themselves. */
+    shopPay?: ShopPay;
     /** Percent off every order placed on the site. */
     shopOffer?: ShopOffer;
     /** ISP subscriptions (Starlink by default): settings and the subscriptions people pay through HotspotPro. */

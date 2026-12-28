@@ -1,25 +1,25 @@
 import { NextResponse } from "next/server";
 import { isDenied, requireSuper } from "@/server/superGuard";
 import { addAudit } from "@/server/store";
-import { billingCurrency } from "@/server/billing";
+import { billingCurrency, paystackEnabled } from "@/server/billing";
 import { CURRENCIES } from "@/server/region";
-import { SHOP_CATEGORIES, acceptStarterPrices, listOrders, listProducts, removeOrder, removeProduct, saveOffer, saveProduct, setOrderStatus, setPrice, setShopCurrency, shopCurrency, shopOffer, shopOpen, showProducts } from "@/server/shop";
+import { SHOP_CATEGORIES, acceptStarterPrices, checkTransfer, listOrders, listProducts, removeOrder, removeProduct, sameReference, saveOffer, saveProduct, setOrderStatus, setPrice, setPromo, setShopCurrency, setShopOpen, shopCurrency, shopOffer, shopOpen, shopPay, showProducts } from "@/server/shop";
 import { dueBy, orderAlertSettings, saveOrderAlerts, testOrderAlert } from "@/server/shopAlerts";
 
 // Super admin → Shop. GET: products, orders and categories.
-// POST { action: "show", ids, show } archives items or puts them back | { action: "alerts", alerts } | { action: "testAlert" } |
+// POST { action: "open", on } | { action: "promo", id, price, until } | { action: "transfer", id, on } (the money came, or not) | { action: "show", ids, show } archives items or puts them back | { action: "alerts", alerts } | { action: "testAlert" } |
 // { action: "save", product } | { action: "price", id, price } | { action: "offer", offer } | { action: "remove", id } | { action: "status", id, status } | { action: "removeOrder", id }.
 export async function GET(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
-  const alerts = orderAlertSettings();
-  return NextResponse.json({ open: shopOpen(), categories: SHOP_CATEGORIES, products: listProducts(), alerts, orders: listOrders().map((o) => ({ ...o, dueBy: dueBy(o, alerts.hours) })), currency: shopCurrency(), payCurrency: billingCurrency(), currencies: CURRENCIES, offer: shopOffer() });
+  const alerts = orderAlertSettings(), orders = listOrders();
+  return NextResponse.json({ open: shopOpen(), pay: { paystack: paystackEnabled(), momo: shopPay().momo?.number, bank: shopPay().bank?.account }, categories: SHOP_CATEGORIES, products: listProducts(), alerts, orders: orders.map((o) => ({ ...o, dueBy: dueBy(o, alerts.hours), sameId: sameReference(o, orders) })), currency: shopCurrency(), payCurrency: billingCurrency(), currencies: CURRENCIES, offer: shopOffer() });
 }
 
 export async function POST(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
-  const body = (await request.json().catch(() => ({}))) as { action?: string; id?: string; status?: string; product?: Record<string, unknown>; price?: unknown; offer?: Record<string, unknown>; ids?: unknown; currency?: unknown; show?: unknown; alerts?: Record<string, unknown> };
+  const body = (await request.json().catch(() => ({}))) as { action?: string; id?: string; status?: string; product?: Record<string, unknown>; price?: unknown; offer?: Record<string, unknown>; ids?: unknown; currency?: unknown; show?: unknown; alerts?: Record<string, unknown>; on?: unknown; until?: unknown };
   if (body.action === "save" && body.product && typeof body.product === "object") {
     const result = saveProduct(body.product);
     if ("error" in result) return NextResponse.json({ message: result.error }, { status: 400 });
@@ -30,6 +30,23 @@ export async function POST(request: Request) {
     const result = setPrice(body.id, body.price);
     if ("error" in result) return NextResponse.json({ message: result.error }, { status: 400 });
     addAudit({ type: "site", text: `Set the price of "${result.product.name}" to ${result.product.price}`, actor: guard.email });
+    return NextResponse.json(result);
+  }
+  if (body.action === "open" && typeof body.on === "boolean") {
+    setShopOpen(body.on);
+    addAudit({ type: "site", text: body.on ? "Opened the shop" : "Closed the shop", actor: guard.email });
+    return NextResponse.json({ open: shopOpen() });
+  }
+  if (body.action === "promo" && typeof body.id === "string") {
+    const result = setPromo(body.id, body.price, body.until);
+    if ("error" in result) return NextResponse.json({ message: result.error }, { status: 400 });
+    addAudit({ type: "site", text: result.product.promoPrice ? `Promotion on "${result.product.name}": ${result.product.promoPrice}` : `Ended the promotion on "${result.product.name}"`, actor: guard.email });
+    return NextResponse.json(result);
+  }
+  if (body.action === "transfer" && typeof body.id === "string" && typeof body.on === "boolean") {
+    const result = checkTransfer(body.id, body.on);
+    if ("error" in result) return NextResponse.json({ message: result.error }, { status: 400 });
+    addAudit({ type: "site", text: `Shop order ${result.order.number}: money ${body.on ? "received" : "not found"}`, actor: guard.email });
     return NextResponse.json(result);
   }
   if (body.action === "offer" && body.offer && typeof body.offer === "object") {

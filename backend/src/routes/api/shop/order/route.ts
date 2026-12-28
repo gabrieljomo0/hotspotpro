@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { clientIp, limited } from "@/server/limit";
-import { placeOrder, startOrderPayment } from "@/server/shop";
+import { placeOrder, startOrderPayment, transferView } from "@/server/shop";
 import { shopperOf } from "@/server/shopCustomers";
 import { invoiceLink, sendOrderAlerts } from "@/server/shopAlerts";
 import { addAudit } from "@/server/store";
 import { portalOrigin, publicOrigin } from "@/server/provision";
 
-// Public: POST { items: [{ productId, qty }], name, phone, email?, region, address, note?, pay?: "online" | "delivery" }.
+// Public: POST { items: [{ productId, qty }], name, phone, email?, region, address, note?, pay?: "online" | "momo" | "bank" | "delivery" }.
 // Places the order. With pay "online" it also returns a Paystack checkout link (card or Mobile Money);
+// "momo" and "bank" return the shop's own account to send the money to (order/transfer goes on from there);
 // otherwise the buyer pays on delivery and the super admin calls back to confirm.
 export async function POST(request: Request) {
   if (limited(`shop-order|${clientIp(request)}`, 10, 10 * 60 * 1000)) {
@@ -22,6 +23,8 @@ export async function POST(request: Request) {
   addAudit({ type: "site", text: `New shop order ${result.order.number} from ${result.order.name}`, actor: "shop" });
   // The super admin is told straight away; the buyer does not wait for it.
   const tell = () => void sendOrderAlerts().catch(() => undefined);
+  // The buyer sends the money next; the super admin hears of it when they say it is sent (or say nothing for a while).
+  if (result.order.payment?.method === "transfer") return NextResponse.json({ ...result, transfer: transferView(result.order) });
   if (result.order.payment?.method !== "online") { tell(); return NextResponse.json({ ...result, whatsapp: invoiceLink(result.order) }); }
   const site = portalOrigin(publicOrigin(request));
   const pay = await startOrderPayment(result.order.id, `${site}/shop/cart?paid=${encodeURIComponent(result.order.id)}`);
