@@ -29,13 +29,15 @@ export const SMS_GATEWAYS: Record<string, { name: string; user: boolean; secret:
 /** BulkClix knows a sender by the long ID on its site, the others by a name of up to 11 letters. */
 export const senderMax = (gateway: string) => (gateway === "bulkclix" ? 40 : 11);
 
+/** Côte d'Ivoire, Benin and Congo: the 0 is part of the number, also when dialled from abroad. */
+const KEEPS_ZERO = new Set(["225", "229", "242"]);
 /** 0244123456 / +233244123456 / 233244123456 -> 233244123456. A number written with + or 00 keeps its own country. */
 export function toInternational(phone: string, country = region().dialCode) {
   const digits = phone.replace(/[^0-9]/g, "");
   if (phone.trim().startsWith("+")) return digits;
   if (digits.startsWith("00")) return digits.slice(2);
   if (digits.startsWith(country)) return digits;
-  if (digits.startsWith("0")) return country + digits.slice(1);
+  if (digits.startsWith("0")) return country + (KEEPS_ZERO.has(country) ? digits : digits.slice(1));
   return country + digits;
 }
 

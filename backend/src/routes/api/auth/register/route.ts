@@ -12,6 +12,8 @@ import {
   tooManyAttempts,
 } from "@/server/auth";
 import { addAudit, findAccountByEmail, findAccountByPhone, saveAccount, setState, withTenant } from "@/server/store";
+import { REGIONS } from "@/server/region";
+import { toInternational } from "@/server/sms";
 import { welcomeAccount } from "@/server/groupInvites";
 import { recordReferral } from "@/server/referrals";
 
@@ -25,6 +27,8 @@ type RegisterBody = {
   /** WhatsApp number, and "add me to the owners' group" (the join link is sent to it). */
   whatsapp?: string;
   phone?: string;
+  /** Where the business is: its Mobile Money companies, currency, phone code and time zone follow it. */
+  country?: string;
   joinGroup?: boolean;
   /** Referral code of the business that sent them (from the ?ref= link). */
   ref?: string;
@@ -62,7 +66,11 @@ export async function POST(request: Request) {
   if (first && required && !safeEqual(body.setupCode ?? "", required)) {
     return fail("The setup code is not correct. It is the HOTSPOTPRO_SETUP_CODE set on the server.", 403);
   }
-  const phone = String(body.phone ?? body.whatsapp ?? "").replace(/[^0-9+]/g, "").slice(0, 16);
+  const place = REGIONS.find((r) => r.country === body.country);
+  if (body.country && !place) return fail("Choose your country.");
+  const typed = String(body.phone ?? body.whatsapp ?? "").replace(/[^0-9+]/g, "").slice(0, 16);
+  // Texts to the owner go out from the platform's own country, so a number from elsewhere keeps its country code.
+  const phone = place && place.country !== "Ghana" && typed.replace(/[^0-9]/g, "").length >= 7 ? `+${toInternational(typed, place.dialCode)}`.slice(0, 16) : typed;
   if (name.length < 2) return fail("Enter your full name.");
   const hasPhone = phone.replace(/[^0-9]/g, "").length >= 9;
   if (!email) return fail("Enter your email.");
@@ -76,6 +84,7 @@ export async function POST(request: Request) {
   const account = createAccountWithBusiness({ email, phone: hasPhone ? phone : undefined, password, name, businessName, role: first ? "superadmin" : "admin" });
   // Signing up also signs them in.
   saveAccount({ ...account, lastLoginAt: new Date().toISOString() });
+  if (place && account.tenantId) withTenant(account.tenantId, () => setState("region", { country: place.country }, `admin:${account.id}`));
   // The company name from sign-up is the business name on the dashboard and, if they ticked it, on printed vouchers.
   if (businessName && account.tenantId) {
     withTenant(account.tenantId, () =>

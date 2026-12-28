@@ -12,6 +12,8 @@ import {
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
+import { isCurrencyCode, setCurrencySettings } from "@/components/dashboard/shared/currency";
+import { REGIONS } from "@/lib/regions";
 import { InstallAppButton } from "@/components/InstallAppButton";
 
 type LinkInfo = { name: string; email: string } | null;
@@ -95,6 +97,7 @@ function LoginForm() {
 
   const [form, setForm] = useState({
     name: "",
+    country: "",
     phone: "",
     email: "",
     password: "",
@@ -109,6 +112,11 @@ function LoginForm() {
   useEffect(() => {
     const stored = localStorage.getItem("hotspotpro-theme");
     setTheme(stored === "dark" || stored === "blue" || stored === "navy" ? stored : "yellow");
+    // The country this phone or computer is set to, as a start; they can change it.
+    // Windows in Ghana says Atlantic/Reykjavik (its one name for all of GMT without summer time).
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone.replace("Atlantic/Reykjavik", "Africa/Accra");
+    const here = REGIONS.find((r) => r.timezone === zone)?.country;
+    if (here) setForm((f) => ({ ...f, country: f.country || here }));
   }, []);
   useEffect(() => {
     if (agentLinkId) return;
@@ -123,6 +131,7 @@ function LoginForm() {
       cancelled = true;
     };
   }, [agentLinkId]);
+  const place = REGIONS.find((r) => r.country === form.country);
   const signupClosed = registerMode && setup?.signupOpen === false;
 
   // The website's guard sent this visitor back here: say why instead of a silent bounce.
@@ -176,6 +185,7 @@ function LoginForm() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             name: form.name,
+            country: form.country,
             phone: form.phone,
             email: form.email.trim() || undefined,
             businessName: form.businessName.trim() || undefined,
@@ -191,7 +201,7 @@ function LoginForm() {
           return;
         }
         try {
-          window.sessionStorage.setItem("hotspotpro:currencyCheck", "1"); window.localStorage.removeItem("hotspotpro:ref");
+          window.localStorage.removeItem("hotspotpro:ref");
           const signIn = form.email.trim();
           const mailed = `Account created. You are signed in. Next time, sign in with ${signIn} and your password.`;
           window.sessionStorage.setItem("hotspotpro:welcome", mailed);
@@ -200,6 +210,8 @@ function LoginForm() {
         }
         if (!(await sessionWorks())) return;
         purgeLocalCache();
+        // Prices in the money of the country they chose.
+        if (place && isCurrencyCode(place.currency)) setCurrencySettings({ code: place.currency, mode: "manual" });
         // e.g. Register as an installer → straight to the application page. Same-site paths only.
         const wanted = searchParams.get("next");
         window.location.assign(sameSitePath(wanted) ?? "/dashboards");
@@ -341,11 +353,25 @@ function LoginForm() {
           {registerMode && (
             <>
               <label className="relative block">
+                <select
+                  required
+                  data-testid="signup-country"
+                  autoComplete="country-name"
+                  value={form.country}
+                  onChange={(event) => setForm({ ...form, country: event.target.value })}
+                  className={input}
+                >
+                  <option value="">Choose…</option>
+                  {REGIONS.map((r) => <option key={r.country} value={r.country}>{r.country}</option>)}
+                </select>
+                <span className="pointer-events-none absolute left-3 top-0 -translate-y-1/2 bg-surface px-1 text-xs text-muted">Country</span>
+              </label>
+              <label className="relative block">
                 <input
                   type="tel"
                   data-testid="signup-phone"
                   autoComplete="tel"
-                  placeholder="024 123 4567"
+                  placeholder={!place || place.country === "Ghana" ? "024 123 4567" : `+${place.dialCode} …`}
                   value={form.phone}
                   onChange={(event) => setForm({ ...form, phone: event.target.value })}
                   className={input}

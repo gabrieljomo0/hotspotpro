@@ -20,6 +20,9 @@ import {
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { sym } from "@/components/dashboard/shared/currency";
+import { useCountry } from "@/components/dashboard/shared/useCountry";
+import { BANK, OTHER, payoutChoices } from "@/lib/momoNetworks";
+import { regionOf } from "@/lib/regions";
 import { isClientView, useMe } from "@/components/dashboard/shared/useMe";
 
 type Withdrawal = { id: string; at: string; amount: number; method: string; account: string; accountName: string; status: "pending" | "paid" | "rejected"; note?: string; settledAt?: string };
@@ -98,7 +101,7 @@ export default function ReferralsPage() {
               <span className="block font-bold">How it works</span>
               1. Share your link or code with other hotspot businesses. 2. They sign up with it. 3. For their first{" "}
               {data?.months ?? 6} months, {data?.rate ?? 20}% of every subscription payment they make goes to your balance.
-              Withdraw it to mobile money.
+              Withdraw it to Mobile Money or a bank account.
             </InfoTip>}
             <InfoTip label="Referral terms">
               <span className="block font-bold">Terms</span>
@@ -142,7 +145,7 @@ export default function ReferralsPage() {
             <li className="flex gap-2"><Link2 size={16} className="mt-0.5 shrink-0 text-muted" /><span><strong className="text-ink">Share</strong> your code or link with other WiFi business owners.</span></li>
             <li className="flex gap-2"><UserCheck size={16} className="mt-0.5 shrink-0 text-muted" /><span><strong className="text-ink">They sign up</strong> for HotspotPro with your code.</span></li>
             <li className="flex gap-2"><BadgePercent size={16} className="mt-0.5 shrink-0 text-muted" /><span><strong className="text-ink">You earn {data.rate}%</strong> of every subscription payment they make for their first {data.months} months.</span></li>
-            <li className="flex gap-2"><Wallet size={16} className="mt-0.5 shrink-0 text-muted" /><span><strong className="text-ink">Cash out</strong> to Mobile Money once you have {money(data.minWithdrawal)}.</span></li>
+            <li className="flex gap-2"><Wallet size={16} className="mt-0.5 shrink-0 text-muted" /><span><strong className="text-ink">Cash out</strong> to Mobile Money or your bank once you have {money(data.minWithdrawal)}.</span></li>
           </ol>
         </div>
       )}
@@ -375,11 +378,14 @@ function WithdrawalHistory({ withdrawals }: { withdrawals: Withdrawal[] }) {
   );
 }
 
-const METHODS = ["MTN Mobile Money", "Telecel Cash", "AirtelTigo Money"];
-
 function WithdrawModal({ summary, onClose, onDone }: { summary: Summary; onClose: () => void; onDone: (next: Summary) => void }) {
   const [amount, setAmount] = useState(String(summary.available));
-  const [method, setMethod] = useState(METHODS[0]);
+  // The companies of the country this business is in.
+  const country = useCountry();
+  const [picked, setPicked] = useState("");
+  const method = picked || (country ? payoutChoices(country)[0]! : "");
+  const [company, setCompany] = useState("");
+  const typed = method === BANK || method === OTHER;
   const [account, setAccount] = useState("");
   const [accountName, setAccountName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -392,7 +398,7 @@ function WithdrawModal({ summary, onClose, onDone }: { summary: Summary; onClose
     const r = await fetch("/api/business/referrals/withdraw", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ amount: Number(amount), method, account, accountName }),
+      body: JSON.stringify({ amount: Number(amount), method: method === BANK ? `Bank: ${company.trim()}` : method === OTHER ? company.trim() : method, account, accountName }),
     }).catch(() => null);
     const body = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
@@ -420,13 +426,21 @@ function WithdrawModal({ summary, onClose, onDone }: { summary: Summary; onClose
         </label>
         <label className="mb-3 block text-sm font-semibold text-ink-2">
           Pay to
-          <select value={method} onChange={(e) => setMethod(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus">
-            {METHODS.map((m) => <option key={m}>{m}</option>)}
+          <select value={method} onChange={(e) => { setPicked(e.target.value); setCompany(""); }} disabled={!country} data-testid="withdraw-method" className="mt-1 h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus">
+            {country ? payoutChoices(country).map((m) => <option key={m}>{m}</option>) : <option value="">Loading…</option>}
           </select>
+          {country && <span className="mt-1 block text-xs font-normal text-faint">Your country is {country}. Change it in Settings → General.</span>}
         </label>
+        {typed && (
+          <label className="mb-3 block text-sm font-semibold text-ink-2">
+            {method === BANK ? "Bank" : "Company"}
+            <input required value={company} onChange={(e) => setCompany(e.target.value)} maxLength={34} placeholder={method === BANK ? "Name of the bank" : "Name of the Mobile Money company"} data-testid="withdraw-company"
+              className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-sm outline-none focus:border-focus" />
+          </label>
+        )}
         <label className="mb-3 block text-sm font-semibold text-ink-2">
-          Mobile money number
-          <input value={account} onChange={(e) => setAccount(e.target.value)} inputMode="tel" placeholder="055 123 4567"
+          {method === BANK ? "Account number" : "Mobile Money number"}
+          <input value={account} onChange={(e) => setAccount(e.target.value)} inputMode={method === BANK ? "text" : "tel"} placeholder={method === BANK ? "" : !country || country === "Ghana" ? "055 123 4567" : `+${regionOf(country).dialCode} …`}
             className="mt-1 h-11 w-full rounded-xl border border-line px-3 text-sm outline-none focus:border-focus" />
         </label>
         <label className="mb-4 block text-sm font-semibold text-ink-2">

@@ -6,7 +6,9 @@
 
 import crypto from "node:crypto";
 import type { Session } from "./auth";
-import { getState, getTenant, listTenants, tenantByTag, updateTenant, type ReferralWithdrawal, type TenantRecord } from "./store";
+import { region } from "./region";
+import { toInternational } from "./sms";
+import { getState, getTenant, listTenants, tenantByTag, updateTenant, withTenant, type ReferralWithdrawal, type TenantRecord } from "./store";
 
 export const REFERRAL_RATE = 0.2;
 export const REFERRAL_MONTHS = 6;
@@ -144,13 +146,18 @@ export function requestWithdrawal(tenantId: string, input: { amount?: unknown; m
   if (!summary) return { error: "Unknown business." };
   const amount = round2(Number(input.amount));
   const method = String(input.method ?? "").trim().slice(0, 40);
-  const account = String(input.account ?? "").replace(/[^0-9+]/g, "").slice(0, 16);
+  const bank = method.startsWith("Bank:");
+  const country = withTenant(tenantId, region);
+  let account = bank ? String(input.account ?? "").replace(/[^0-9A-Za-z]/g, "").slice(0, 34) : String(input.account ?? "").replace(/[^0-9+]/g, "").slice(0, 16);
   const accountName = String(input.accountName ?? "").trim().slice(0, 80);
   if (!Number.isFinite(amount) || amount <= 0) return { error: "Enter the amount to withdraw." };
   if (amount < MIN_WITHDRAWAL) return { error: `The smallest withdrawal is ${MIN_WITHDRAWAL}.` };
   if (amount > summary.available) return { error: "That is more than your available balance." };
   if (!method) return { error: "Choose how you want to be paid." };
-  if (account.replace(/[^0-9]/g, "").length < 9) return { error: "Enter the mobile money number to pay." };
+  if (bank && method.length < 8) return { error: "Enter the name of the bank." };
+  if (bank ? account.length < 6 : account.replace(/[^0-9]/g, "").length < (country.country === "Ghana" ? 9 : 8)) return { error: bank ? "Enter the bank account number." : "Enter the mobile money number to pay." };
+  // Outside Ghana the number is kept with its country code, so whoever pays it sees where it is.
+  if (!bank && country.country !== "Ghana") account = `+${toInternational(account, country.dialCode)}`;
   if (accountName.length < 2) return { error: "Enter the name on the account." };
   if (summary.withdrawals.some((w) => w.status === "pending")) return { error: "You already have a withdrawal waiting. Wait for it to be paid first." };
   const withdrawal: ReferralWithdrawal = { id: crypto.randomUUID(), at: new Date().toISOString(), amount, method, account, accountName, status: "pending" };

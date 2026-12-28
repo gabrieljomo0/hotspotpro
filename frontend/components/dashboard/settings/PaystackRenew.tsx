@@ -9,6 +9,7 @@ import { CheckCircle2, Loader2, Smartphone, X } from "lucide-react";
 
 import { accessChanged, formatAccessDate, useAccess } from "@/components/dashboard/shared/useAccess";
 import { billingChanged, billingMoney, billAmount, flatBillFor, type BillingInfo, type ExtraKey, type PayPlan } from "@/components/dashboard/shared/useBilling";
+import { useCountry } from "@/components/dashboard/shared/useCountry";
 import { BillLines } from "./BillLines";
 
 const PERIOD_OPTIONS = [
@@ -49,6 +50,10 @@ export type PaystackAddon = { product: "siteblock" | "sms" | ExtraKey; /** Which
 
 export function PaystackRenew({ billing, onClose, addon, plan = billing.plan, routerIds }: { billing: BillingInfo; onClose: () => void; addon?: PaystackAddon; plan?: PayPlan; /** Flat fee: the routers ticked to start with. */ routerIds?: string[] }) {
   const access = useAccess();
+  // The PIN prompt only reaches Ghana's networks. Owners elsewhere pay by card, unless they have a Ghana number.
+  const country = useCountry();
+  const [ghanaNumber, setGhanaNumber] = useState(false);
+  const byCard = !!country && country !== "Ghana" && !ghanaNumber;
   const [months, setMonths] = useState(1);
   const [autoRenew, setAutoRenew] = useState(true);
   const [phone, setPhone] = useState(billing.momoPhone ?? "");
@@ -105,6 +110,7 @@ export function PaystackRenew({ billing, onClose, addon, plan = billing.plan, ro
 
   async function sendPrompt(event: FormEvent) {
     event.preventDefault();
+    if (byCard) return payByCard();
     if (!net) {
       setError("Enter an MTN, Telecel or AirtelTigo Mobile Money number, like 0241234567.");
       return;
@@ -230,11 +236,11 @@ export function PaystackRenew({ billing, onClose, addon, plan = billing.plan, ro
           </span>
           <p data-testid="paystack-total" className="mt-0.5 text-base font-black text-ink">Total: {billingMoney(total, billing.currency)}</p>
         </div>}
-        <label className="block">
-          <span className="mb-1.5 block text-sm font-semibold text-ink-2">Mobile Money number</span>
+        {!byCard && <label className="block">
+          <span className="mb-1.5 block text-sm font-semibold text-ink-2">{country && country !== "Ghana" ? "Ghana Mobile Money number" : "Mobile Money number"}</span>
           <input data-testid="momo-phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="0241234567" className={input} />
           <span className="mt-1 block text-xs text-faint">{net ? `${net} — the PIN prompt comes to this phone.` : "MTN, Telecel or AirtelTigo."}</span>
-        </label>
+        </label>}
         {!addon && (
         <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line px-4 py-3 text-sm">
           <input type="checkbox" data-testid="paystack-auto-renew" checked={autoRenew} onChange={(e) => setAutoRenew(e.target.checked)} className="mt-0.5 h-4 w-4" />
@@ -249,14 +255,14 @@ export function PaystackRenew({ billing, onClose, addon, plan = billing.plan, ro
         {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
         <div className="flex flex-wrap gap-2 pt-2">
           <button type="submit" data-testid="momo-pay" disabled={!!busy || total <= 0 || noneTicked} className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-600 disabled:opacity-60">
-            {busy === "momo" ? "Sending prompt…" : `Pay ${billingMoney(total, billing.currency)}`}
+            {busy === "momo" ? "Sending prompt…" : byCard && busy === "card" ? "Opening Paystack…" : `Pay ${billingMoney(total, billing.currency)}${byCard ? " by card" : ""}`}
           </button>
           <button type="button" onClick={onClose} className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-bold text-ink-2 hover:bg-soft-2">
             Cancel
           </button>
         </div>
-        <button type="button" onClick={payByCard} disabled={!!busy || noneTicked} className="text-xs font-semibold text-muted underline disabled:opacity-60">
-          {busy === "card" ? "Opening Paystack…" : "Pay with a card instead"}
+        <button type="button" onClick={byCard ? () => { setGhanaNumber(true); setError(""); } : payByCard} disabled={!!busy || noneTicked} data-testid="pay-other-way" className="text-xs font-semibold text-muted underline disabled:opacity-60">
+          {byCard ? "Pay with a Ghana Mobile Money number instead" : busy === "card" ? "Opening Paystack…" : "Pay with a card instead"}
         </button>
       </form>
     );

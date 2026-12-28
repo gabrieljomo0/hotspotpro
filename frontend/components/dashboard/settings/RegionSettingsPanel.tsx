@@ -60,7 +60,7 @@ export function RegionSettingsPanel() {
         <Globe2 size={18} /> Country &amp; region
         <InfoTip label="About country and region">
           Where this business runs its hotspots. The country sets the routers&apos; clock and schedules, the phone code for SMS, and the currency customers see on the
-          login page. Online payments currently go through Hubtel (Ghana).
+          login page. It also decides which Mobile Money companies you and your customers see.
         </InfoTip>
       </h3>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">

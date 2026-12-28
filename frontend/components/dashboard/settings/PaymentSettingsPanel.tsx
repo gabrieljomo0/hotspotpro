@@ -9,6 +9,8 @@ import { Check, Copy, Download, Eye, EyeOff, X } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { Field, inputClass, textareaClass } from "./SettingsFormControls";
+import { onlinePayWith } from "@/lib/momoNetworks";
+import { useCountry } from "../shared/useCountry";
 import { InfoTip } from "../shared/InfoTip";
 import { PaymentAccountsCard } from "./PaymentAccountsCard";
 import { AgentPayoutsCard } from "./AgentPayoutsCard";
@@ -19,7 +21,7 @@ import { ServerConnectionPanel } from "./ServerConnectionPanel";
 const GATEWAYS = ["Hubtel", "Paystack"];
 
 // What the dropdown shows. The stored value stays the plain name.
-const GATEWAY_LABELS: Record<string, string> = { Hubtel: "Hubtel (Ghana)", Paystack: "Paystack (Ghana, Kenya, Côte d'Ivoire, Nigeria, South Africa)" };
+const GATEWAY_LABELS: Record<string, string> = { Hubtel: "Hubtel (Ghana)", Paystack: "Paystack" };
 
 type KeyCheck = { ok: boolean; live: boolean; currencies: string[]; message: string; businessCurrency?: string; currencyMatches?: boolean };
 
@@ -115,7 +117,12 @@ export function PaymentSettingsPanel() {
 
   // Edits are a draft over the saved settings; with no draft the form shows what is saved.
   const [draft, setForm] = useState<ReturnType<typeof supported<typeof paymentSettings>> | null>(null);
-  const form = draft ?? supported(paymentSettings);
+  // Hubtel works in Ghana only: elsewhere it is offered only to a business that already saved its keys.
+  const country = useCountry() ?? "Ghana";
+  const payWith = onlinePayWith(country);
+  const gateways = country === "Ghana" || paymentSettings.consumerKey?.trim() ? GATEWAYS : GATEWAYS.filter((g) => g !== "Hubtel");
+  const kept = supported(paymentSettings);
+  const form = draft ?? (gateways.includes(kept.gateway) ? kept : { ...kept, gateway: gateways[0]! });
   const [showKey, setShowKey] = useState(false);
   const [checking, setChecking] = useState(false);
   const [keyCheck, setKeyCheck] = useState<KeyCheck | null>(null);
@@ -215,7 +222,7 @@ export function PaymentSettingsPanel() {
       <div className="space-y-5">
         <Field
           label="Payment Gateway"
-          hint="Hubtel or Paystack takes Mobile Money from your customers. Need another gateway? Use Request Payment Gateway above."
+          hint={payWith ? `Your country is ${country}: customers pay with ${payWith}. Need another gateway? Use Request Payment Gateway above.` : `Online payment does not work in ${country} yet. Tell us the company you use with Request Payment Gateway above. Your vouchers can still be sold for cash.`}
         >
           <select
             value={form.gateway}
@@ -225,7 +232,7 @@ export function PaymentSettingsPanel() {
             }}
             className={inputClass}
           >
-            {GATEWAYS.map((g) => (
+            {gateways.map((g) => (
               <option key={g} value={g}>
                 {GATEWAY_LABELS[g] ?? g}
               </option>
@@ -310,7 +317,7 @@ export function PaymentSettingsPanel() {
               </button>
             </div>
             <p className="mt-1 text-xs text-faint">
-              What customers see follows your country in Settings → General (Country &amp; region): Ghana MTN, Telecel or AirtelTigo; Kenya M-PESA or Airtel Money; Côte d&apos;Ivoire MTN, Orange Money or Wave; Nigeria a one-time bank account to pay into; South Africa Capitec Pay. Your Paystack account must be in the same country. The money goes to your Paystack account.
+              {payWith ? `Your country is ${country}, so customers pay with ${payWith}.` : `Paystack does not take payments in ${country} yet.`} Change your country in Settings → General (Country &amp; region). Your Paystack account must be in the same country. The money goes to your Paystack account.
             </p>
           </div>
         </div>
