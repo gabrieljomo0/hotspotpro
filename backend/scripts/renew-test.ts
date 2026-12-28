@@ -98,6 +98,9 @@ globalThis.fetch = (async (u: unknown, init?: { body?: string }) => {
     const account = (senderId: string) => ({ enabled: true, gateway: "arkesel", senderId, creds: { arkesel: { apiKey: "test" } } });
     s.withTenant(boss.id, () => s.setState("smsSettings", account("Platform"), "t"));
     id = await purchase(); buy.markPaid(id);
+    check("a trial (sandbox) payment does not spend the platform's SMS", (await sms(id)) === "failed" && texts.length === 0, texts);
+    const real = () => purchase().then((p) => { const r = s.getPayment(p)!; r.gateway = "paystack"; s.savePayment(r); return p; });
+    id = await real(); buy.markPaid(id);
     check("the business has no SMS account: the platform's sends it", (await sms(id)) === "sent" && texts.length === 1 && texts[0].sender === "Platform" && texts[0].to === "233241234567", texts);
     s.setState("smsSettings", account("Shop"), "t");
     id = await purchase(); buy.markPaid(id);

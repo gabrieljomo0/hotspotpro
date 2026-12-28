@@ -16,7 +16,8 @@ import {
 } from "./packages";
 import { payCountry, paymentMode } from "./payments";
 import { portalOrigin } from "./provision";
-import { createPurchase, refreshPending, textBuyer } from "./purchase";
+import { createPurchase, refreshPending } from "./purchase";
+import { sendSms } from "./sms";
 import { usedBytes, usedSeconds } from "./radius";
 import { senderNameFor } from "./senderName";
 import { SITE_ADDRESS } from "./siteAddress";
@@ -185,10 +186,11 @@ function warn(v: Vch, left: Left, by: "time" | "data", s: RunningOutSettings): s
     if (macs.length && queueJob(router.provisioningToken, `# hotspotpro-action:running-out\n${openPageLines(name, v.password || v.code, macs).join("\n")}\n`, "server:running-out").status === "queued") done.push("page");
   }
   if (s.sms) {
-    const phone = lastPaid(v)?.phone || v.redeemerPhone;
+    // The business's own SMS (its account, or SMS it bought): only the code after paying is on the platform.
+    const paidWith = lastPaid(v)?.phone, phone = paidWith || v.redeemerPhone;
     if (phone) {
       const link = router?.provisioningToken ? ` Top up: ${portalOrigin(SITE_ADDRESS)}/portal/status?rt=${router.provisioningToken}#u=${encodeURIComponent(v.code)}` : "";
-      void textBuyer(phone, `${senderNameFor(router?.ip)}: Your internet is about to finish, ${leftWords(left, by)} left.${link}`).catch(() => undefined);
+      void sendSms(phone, `${senderNameFor(router?.ip)}: Your internet is about to finish, ${leftWords(left, by)} left.${link}`, paidWith ? { shownTo: "Online buyer" } : {}).catch(() => undefined);
       done.push("sms");
     }
   }

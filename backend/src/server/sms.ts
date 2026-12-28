@@ -5,7 +5,8 @@
 
 import { region } from "./region";
 import crypto from "node:crypto";
-import { addSms, getState } from "./store";
+import { putBackSms, smsLeft, smsParts, takeSms } from "./smsCredit";
+import { addSms, currentTenantId, getState, listAccounts, withTenant } from "./store";
 
 export type SmsSettings = {
   enabled?: boolean; gateway?: string; senderId?: string;
@@ -126,8 +127,24 @@ async function post(call: Call): Promise<Answer> {
   return { ok: false, why: why(one.status === "failed" ? { ...answer, ...one } : answer, response.status).slice(0, 160) };
 }
 
-/** Is an SMS account switched on here, with a gateway that works and its key? */
+/** The super admin's own business: its SMS account sends the platform's texts and the SMS businesses bought. */
+export const platformTenant = () => listAccounts().find((a) => a.role === "superadmin")?.tenantId ?? "";
+/** SMS bought from the platform are used while the business has no SMS account of its own switched on. */
+function creditHere(): string {
+  const here = currentTenantId();
+  const own = (getState("smsSettings")?.value as SmsSettings | undefined)?.enabled;
+  return !own && here && here !== platformTenant() && smsLeft(here) > 0 ? here : "";
+}
+
+/** Can this business send texts: its own SMS account, or SMS it bought from the platform? */
 export function smsReady(): boolean {
+  if (ownSmsReady()) return true;
+  const platform = platformTenant();
+  return !!platform && !!creditHere() && withTenant(platform, ownSmsReady);
+}
+
+/** Is an SMS account switched on here, with a gateway that works and its key? */
+export function ownSmsReady(): boolean {
   const s = (getState("smsSettings")?.value ?? {}) as SmsSettings;
   const c = s.creds?.[s.gateway ?? ""] ?? {};
   const g = Object.hasOwn(SMS_GATEWAYS, s.gateway ?? "") ? SMS_GATEWAYS[s.gateway!] : undefined;
@@ -136,14 +153,40 @@ export function smsReady(): boolean {
 
 export async function sendSms(to: string, message: string, meta: { agentId?: string; /** What the log shows instead of a number the business may not see. */ shownTo?: string } = {}): Promise<{ ok: boolean; detail: string }> {
   const settings = (getState("smsSettings")?.value ?? {}) as SmsSettings;
-  const gateway = settings.gateway ?? "";
-  const creds = settings.creds?.[gateway] ?? {};
-  const record = (status: "sent" | "failed" | "skipped", detail: string) => {
+  const keep = (gateway: string, status: Tried["status"], detail: string) => {
     addSms({ id: crypto.randomUUID(), to: meta.shownTo ?? to, text: message, gateway: gateway || "none", status, detail: meta.shownTo ? detail.replace(/\d{6,}/g, "…") : detail, createdAt: new Date().toISOString(), ...(meta.agentId ? { agentId: meta.agentId } : {}) });
     return { ok: status === "sent", detail };
   };
 
-  if (!settings.enabled) return record("skipped", "SMS is switched off in Settings → SMS.");
+  const buyer = creditHere();
+  if (buyer) {
+    const platform = platformTenant();
+    if (!platform || !withTenant(platform, ownSmsReady)) return keep("hotspotpro", "failed", "HotspotPro cannot send texts right now. Your SMS are kept.");
+    const parts = smsParts(message);
+    if (!takeSms(buyer, parts)) return keep("hotspotpro", "failed", `This text needs ${parts} SMS and you have ${smsLeft(buyer)} left. Buy more in Settings → Messages & alerts.`);
+    // Written with its country code here: the platform's business may be in another country.
+    const number = `+${toInternational(to)}`;
+    let r: Tried = { status: "failed", detail: "" };
+    try {
+      r = await withTenant(platform, () => deliver((getState("smsSettings")?.value ?? {}) as SmsSettings, number, message));
+    } finally {
+      if (r.status !== "sent") putBackSms(buyer, parts);
+    }
+    // What the company answered is about the platform's account, not the business's.
+    if (r.status !== "sent") { console.warn("[sms] bought SMS not sent:", r.detail.replace(/\d{6,}/g, "…")); return keep("hotspotpro", "failed", "The text was not accepted. Check the number. Your SMS are kept."); }
+    return keep("hotspotpro", "sent", `${parts} SMS used, ${smsLeft(buyer)} left.`);
+  }
+  if (!settings.enabled) return keep(settings.gateway ?? "", "skipped", "SMS is switched off in Settings → SMS.");
+  const r = await deliver(settings, to, message);
+  return keep(settings.gateway ?? "", r.status, r.detail);
+}
+
+type Tried = { status: "sent" | "failed" | "skipped"; detail: string };
+/** One text through one SMS account. The country code is that of the business it runs in. */
+async function deliver(settings: SmsSettings, to: string, message: string): Promise<Tried> {
+  const gateway = settings.gateway ?? "";
+  const creds = settings.creds?.[gateway] ?? {};
+  const record = (status: Tried["status"], detail: string): Tried => ({ status, detail });
   const sender = (settings.senderId || "HotspotPro").slice(0, 11);
 
   try {

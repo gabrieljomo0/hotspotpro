@@ -3,6 +3,7 @@
 // is not checked, so an account opens nothing private: a person only sees the orders and invoices made in the
 // browser they are using (every sign-in gets its own device id), never what somebody else made with that number.
 
+import { welcomeAccount } from "./groupInvites";
 import crypto from "node:crypto";
 import { shopperFromRequest } from "./auth";
 import { platformSms, platformSmsReady } from "./installers";
@@ -51,6 +52,7 @@ export function openShopAccount(input: Record<string, unknown>, now: Shopper | n
     name, phone, reach, offers, offersAt: offers ? (found?.offers ? found.offersAt : at) : undefined, seenAt: at,
   });
   if (!found) addAudit({ type: "site", text: `New shop account: ${name}`, actor: "shop" });
+  if (!found) void welcomeAccount("customer", { name, phone, email: "", business: "" }).catch(() => undefined);
   return { customer, device: now?.customer.id === customer.id ? now.device : crypto.randomBytes(8).toString("hex") };
 }
 

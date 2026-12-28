@@ -33,6 +33,8 @@ export type BillingInfo = {
   /** A smaller bill waits for the next month. */
   minBill: number;
   extras: { key: ExtraKey; label: string; price: number; state: "owned" | "free" | "bill" | "buy" }[];
+  /** SMS bought from HotspotPro: what is left and what can be bought. Null = not offered here. */
+  sms?: { left: number; bundles: { id: string; sms: number; price: number }[] } | null;
   enabled: boolean;
   monthlyFee: number;
   currency: string;

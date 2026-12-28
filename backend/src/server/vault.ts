@@ -1,4 +1,4 @@
-// The platform's own account keys (Paystack, Resend, Claude), pasted by the super admin on "Receive payments",
+// The platform's own account keys (Paystack, Resend, Claude, WhatsApp), pasted by the super admin on "Receive payments",
 // "Message setup" and "Help tickets". They are encrypted before they are saved, so the data file and its backups never hold a
 // readable key, and no page ever gets one back: only the last four characters are shown.
 
@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import { deriveKey } from "./auth";
 import { platformSettings, setPlatformSettings, type VaultItem } from "./store";
 
-export type VaultName = "paystack" | "resend" | "anthropic";
+export type VaultName = "paystack" | "resend" | "anthropic" | "whatsapp";
 const cache = new Map<string, string>();
 
 export function saveKey(name: VaultName, value: string) {

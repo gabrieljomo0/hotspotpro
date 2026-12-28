@@ -67,7 +67,7 @@ export function RunningOutSettingsPanel() {
           <Row title="Open it on their phone" help="The router opens the login page on the phone, once, and the message is on it. The internet stops for that moment. If the customer does nothing, the router puts the phone back online after about a minute. Off: they see it only on the page with their voucher details. Works on MikroTik routers.">
             <Toggle label="Open it on their phone" checked={settings.openPage} onChange={() => void save({ openPage: !settings.openPage })} />
           </Row>
-          <Row title="Send a text too" help="To the number they paid with or gave with the voucher. Uses your own SMS account, so each text costs you.">
+          <Row title="Send a text too" help="To the number they paid with or gave with the voucher. Uses your own SMS account, or the SMS you bought, so each text costs you.">
             <Toggle label="Send a text too" checked={settings.sms} onChange={() => void save({ sms: !settings.sms })} />
           </Row>
           <Row title="Auto renew" help="Customers who buy online can choose it. When little is left, the payment request comes to their phone by itself. After they approve it, the same voucher carries on. After two requests that are not approved it goes off.">

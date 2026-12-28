@@ -45,7 +45,7 @@ async function call(method: string, url: string, body?: unknown) {
 }
 
 /** Paying for an add-on (Site blocking, or a one-time extra) instead of the bill: its own price, no automatic renewal. */
-export type PaystackAddon = { product: "siteblock" | ExtraKey; title: string; once?: boolean; monthlyFee: number; intro: string; onPaid: () => void };
+export type PaystackAddon = { product: "siteblock" | "sms" | ExtraKey; /** Which SMS bundle. */ bundle?: string; title: string; once?: boolean; monthlyFee: number; intro: string; onPaid: () => void };
 
 export function PaystackRenew({ billing, onClose, addon, plan = billing.plan, routerIds }: { billing: BillingInfo; onClose: () => void; addon?: PaystackAddon; plan?: PayPlan; /** Flat fee: the routers ticked to start with. */ routerIds?: string[] }) {
   const access = useAccess();
@@ -74,7 +74,7 @@ export function PaystackRenew({ billing, onClose, addon, plan = billing.plan, ro
   const byMonth = addon ? !addon.once : plan === "flat";
   const fee = addon?.monthlyFee ?? 0;
   const total = bill ? billAmount(bill, byMonth ? months : 0) : byMonth ? months * fee : fee;
-  const extra = addon ? { product: addon.product } : { plan, ...(routers.length ? { routers: chosen } : {}) };
+  const extra = addon ? { product: addon.product, bundle: addon.bundle } : { plan, ...(routers.length ? { routers: chosen } : {}) };
   const noneTicked = routers.length > 0 && chosen.length === 0;
   const net = network(phone);
 

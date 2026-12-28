@@ -12,7 +12,7 @@ import { addAudit, platformSettings, setPlatformSettings, type PayAccountRecord,
 
 export const MONEY_KINDS = [
   { key: "subscription", label: "Subscriptions", what: "What businesses pay for HotspotPro" },
-  { key: "extras", label: "Add-ons", what: "Site blocking and one-time extras" },
+  { key: "extras", label: "Add-ons", what: "Site blocking, SMS and one-time extras" },
   { key: "course", label: "Courses", what: "Learners paying for a course" },
   { key: "shop", label: "Shop", what: "Orders paid online" },
   { key: "isp", label: "ISP bills", what: "Internet bills and your fee on them" },

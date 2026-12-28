@@ -48,7 +48,7 @@ export default function InstallersPage() {
 
   return (
     <>
-    <PageInfo>Applications from the Certified Installers page (/installers). Approve someone to list them publicly. Switch the page on or off under Landing menu.</PageInfo>
+    <PageInfo>Applications from the Certified Installers page (/installers). Approve someone to list them publicly. Switch the page on or off under Super admin → Landing page.</PageInfo>
     <ListBar
       query={query} onQuery={setQuery} placeholder="Search by name, phone or place" testId="installers" value={tab} onPick={setTab}
       pills={TABS.map(([id, label]) => ({ id, label, count: all.filter((a) => a.status === id).length }))}

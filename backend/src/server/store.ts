@@ -101,6 +101,8 @@ export type TenantRecord = {
   salesLedger?: Record<string, import("./pricing").LedgerDay>;
   /** Paid twice by accident: taken off the next bill. */
   billCredit?: number;
+  /** SMS bought from (or given by) the platform: what is left, and everything ever added. */
+  smsCredit?: { left: number; added: number };
   /** Site blocking add-on: paid up to this time (Super admin charges for it separately). */
   siteBlockUntilMs?: number;
   /** The installer account that built this business for its owner (see installerAccess.ts). */
@@ -637,6 +639,8 @@ export type SubscriberRecord = { id: string; name: string; email?: string; phone
 export type SiteSettings = {
   /** Built-in menu items shown or hidden. Missing = shown. */
   nav?: Record<string, boolean>;
+  /** Parts of the landing page switched on or off (see LANDING_PARTS). Missing = shown. */
+  sections?: Record<string, boolean>;
   /** Extra menu items for pages to come (or any link). */
   customNav?: Array<{ id: string; label: string; url: string; show: boolean; comingSoon: boolean }>;
   /** The pricing shown on the landing page. */
@@ -726,6 +730,12 @@ type Root = {
     monthlyFeeBefore?: { price: number; untilMs: number };
     /** What a new owner, agent or installer is sent when the account is created (groupInvites.ts). */
     welcome?: Record<string, { sms: boolean; email: boolean; text: string }>;
+    /** Texts with the code to people who buy a voucher online, from the platform's own account. Missing = on. */
+    textBuyersOff?: boolean;
+    /** SMS sold to businesses that have no SMS company of their own. */
+    smsBundles?: { id: string; sms: number; price: number }[];
+    /** WhatsApp through Arkesel KOVA IQ (see whatsappSend.ts); the token is in the vault. */
+    whatsapp?: import("./whatsappSend").WhatsAppSettings;
     /** Who was sent a welcome, by "<sms|mail>:<kind>:<phone key or email>". */
     welcomed?: Record<string, string>;
     /** Business web addresses open a public page (super admin switch; off until switched on). */

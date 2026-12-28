@@ -32,7 +32,7 @@ const money = (v: unknown) => {
 export function shopOpen(): boolean {
   return !!siteView().nav.shop;
 }
-/** Super admin: open or close the shop. The same switch as Shop under Landing menu; the other menu items stay as they are. */
+/** Super admin: open or close the shop. The same switch as Shop under Landing page; the other menu items stay as they are. */
 export function setShopOpen(on: boolean) {
   saveSite({ nav: { ...siteView().nav, shop: on } });
 }

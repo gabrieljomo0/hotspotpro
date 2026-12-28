@@ -2,7 +2,7 @@
 
 // Super admin → Shop. The orders people place on the public Shop (/shop) and the items for sale there.
 // Tabs: Orders (OrderCards.tsx), Items (ItemCards.tsx, one item in ItemDetails.tsx, the form here), Promotions, Customers, and
-// Settings: open or closed (the same switch as under Landing menu), the currency, ways to pay and messages about orders.
+// Settings: open or closed (the same switch as under Landing page), the currency, ways to pay and messages about orders.
 
 import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useMemo, useState } from "react";

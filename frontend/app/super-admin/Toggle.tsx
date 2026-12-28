@@ -1,6 +1,6 @@
 "use client";
 
-/** On/off switch used on the Super admin Website and Landing menu pages. */
+/** On/off switch used on the Super admin Website and Landing page pages. */
 export function Toggle({ on, onChange, label, testId }: { on: boolean; onChange: (v: boolean) => void; label: string; testId?: string }) {
   return (
     <button

@@ -2,18 +2,20 @@ import { NextResponse } from "next/server";
 import { aiKeyOnServer, aiSupportConfigured, askAiSupport, checkAiKey } from "@/server/aiSupport";
 import { verifyPassword, type Session } from "@/server/auth";
 import { billingCurrency, monthlyPrice, monthlyPriceChosen, paystackEnabled, paystackKey, setMonthlyPrice } from "@/server/billing";
-import { CONTACT_KINDS, inviteLinks, WELCOME_TEXT, welcomeSettings } from "@/server/groupInvites";
+import { inviteLinks, WELCOME_KINDS, WELCOME_TEXT, welcomeSettings } from "@/server/groupInvites";
 import { EXTRAS, pricing, setPricing } from "@/server/pricing";
 import { limited } from "@/server/limit";
 import { mailConfig, sendMailDetailed } from "@/server/mail";
 import { addPayAccount, payAccountsView, payoutBanks, recheckPayAccounts, removePayAccount, savePayRoutes, whoseAccount } from "@/server/payAccounts";
 import { checkPaystackKey } from "@/server/payments";
 import { SMS_GATEWAYS, arkeselBalance, senderMax, sendSms, type SmsSettings } from "@/server/sms";
+import { giveSms, saveSmsBundles, smsBundles, smsHolders } from "@/server/smsCredit";
+import { ORG_ID, saveWhatsApp, sendWhatsApp, whatsappInboxes, whatsappSettings, whatsappTemplates, WHATSAPP_USES, type WhatsAppUse } from "@/server/whatsappSend";
 import { saveShopPay, shopPay } from "@/server/shop";
 import { siteView } from "@/server/siteSettings";
-import { addAudit, getState, listAccounts, platformSettings, setPlatformSettings, setState, withTenant } from "@/server/store";
+import { addAudit, getState, listAccounts, listTenants, platformSettings, setPlatformSettings, setState, withTenant } from "@/server/store";
 import { isDenied, requireSuper } from "@/server/superGuard";
-import { keyInfo, removeKey, saveKey } from "@/server/vault";
+import { keyInfo, readKey, removeKey, saveKey } from "@/server/vault";
 
 // Super admin → Receive payments and Message setup: the platform's own Paystack, SMS and email accounts,
 // the subscription price, and what new accounts are sent.
@@ -27,6 +29,12 @@ const superAccount = () => listAccounts().find((a) => a.role === "superadmin");
 function smsSettings(): SmsSettings {
   const me = superAccount();
   return ((me && withTenant(me.tenantId, () => getState("smsSettings")?.value)) ?? {}) as SmsSettings;
+}
+
+/** Which kinds of account have a WhatsApp group link. Learners and shop customers have no group. */
+function inviteGroups() {
+  const links: Record<string, string> = inviteLinks();
+  return Object.fromEntries(WELCOME_KINDS.map((k) => [k, k in links ? !!links[k] : null]));
 }
 
 function view() {
@@ -52,7 +60,11 @@ function view() {
     ai: { ...keyInfo("anthropic", aiKeyOnServer()), on: !platformSettings().aiOff },
     welcome: welcomeSettings(),
     welcomeDefaults: WELCOME_TEXT,
-    groups: Object.fromEntries(CONTACT_KINDS.map((k) => [k, !!inviteLinks()[k]])),
+    groups: inviteGroups(),
+    // Who the platform texts besides new accounts, and the SMS it sells to businesses.
+    textBuyers: !platformSettings().textBuyersOff,
+    smsSale: { bundles: smsBundles(), holders: smsHolders(), currency: billingCurrency(), businesses: listTenants().filter((t) => t.id !== superAccount()?.tenantId).map((t) => ({ id: t.id, name: t.name })) },
+    whatsapp: { ...keyInfo("whatsapp", false), ...whatsappSettings(), uses: WHATSAPP_USES },
   };
 }
 
@@ -246,7 +258,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ reply: await askAiSupport([{ role: "user", content: "In one sentence: what is a voucher?" }]) });
     }
     case "welcome": {
-      const kind = CONTACT_KINDS.find((k) => k === body.kind);
+      const kind = WELCOME_KINDS.find((k) => k === body.kind);
       if (!kind) return fail("Choose who gets the message.");
       const message = text("text", 300).replace(/\s+/g, " ");
       if (message.length < 5) return fail("Write the message first.");
@@ -254,6 +266,60 @@ export async function POST(request: Request) {
       log(`changed the welcome message for new ${kind}s`);
       break;
     }
+    case "text-buyers":
+      setPlatformSettings({ textBuyersOff: body.on === true ? undefined : true });
+      log(`switched texts to online voucher buyers ${body.on === true ? "on" : "off"}`);
+      break;
+    case "sms-bundles": {
+      const r = saveSmsBundles(body.bundles);
+      if ("error" in r) return fail(r.error);
+      log(`set the SMS for sale: ${r.bundles.map((b) => `${b.sms} for ${billingCurrency()} ${b.price}`).join(", ") || "none"}`);
+      break;
+    }
+    case "sms-give": {
+      const r = giveSms(body.tenantId, body.count, guard.email);
+      if ("error" in r) return fail(r.error);
+      break;
+    }
+    // WhatsApp through Arkesel KOVA IQ. The token is checked by asking for the account's WhatsApp numbers.
+    case "whatsapp": {
+      const org = text("org", 80), token = text("token", 500);
+      if (!ORG_ID.test(org)) return fail("Enter the organization ID from KOVA IQ. It looks like org_ab12cd34.");
+      if (!token && !readKey("whatsapp")) return fail("Paste the API token from KOVA IQ.");
+      if (limited(`whatsapp-key|${guard.sub}`, 10, 10 * 60_000)) return fail("Too many tries. Wait a few minutes.", 429);
+      const r = await whatsappInboxes(token || readKey("whatsapp"), org);
+      if ("error" in r) return fail(r.error);
+      if (token) saveKey("whatsapp", token);
+      // Another account has other numbers and templates: choose them again.
+      const old = whatsappSettings();
+      setPlatformSettings({ whatsapp: org === old.org ? old : { ...old, org, on: false, inbox: "", inboxName: "", templates: {} } });
+      log("connected WhatsApp (Arkesel KOVA IQ)");
+      break;
+    }
+    case "whatsapp-options": {
+      const [a, b] = await Promise.all([whatsappInboxes(), whatsappTemplates()]);
+      if ("error" in a) return fail(a.error, 502);
+      return "error" in b ? fail(b.error, 502) : NextResponse.json({ ...a, ...b });
+    }
+    case "whatsapp-save": {
+      const r = await saveWhatsApp(body);
+      if ("error" in r) return fail(r.error);
+      log(`saved WhatsApp messages (${whatsappSettings().on ? "on" : "off"})`);
+      break;
+    }
+    case "whatsapp-test": {
+      const to = text("to", 20), use = text("use", 20);
+      if (to.replace(/\D/g, "").length < 9) return fail("Enter your phone number.");
+      if (!Object.hasOwn(WHATSAPP_USES, use)) return fail("Choose which message to test.");
+      if (limited(`whatsapp-test|${guard.sub}`, 5, 60_000)) return fail("Wait a minute before testing again.", 429);
+      const r = await withTenant(me.tenantId, () => sendWhatsApp(use as WhatsAppUse, to, { name: "Ama", business: "Test WiFi", code: "TEST-1234", package: "1 day", from: "Test WiFi", ref: "TEST" }));
+      return r.ok ? NextResponse.json({ ok: true }) : fail(r.detail, 502);
+    }
+    case "whatsapp-remove":
+      removeKey("whatsapp");
+      setPlatformSettings({ whatsapp: undefined });
+      log("disconnected WhatsApp");
+      break;
     default:
       return fail("Unknown action.");
   }

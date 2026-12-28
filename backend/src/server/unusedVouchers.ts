@@ -4,7 +4,8 @@
 
 import { ringOwner } from "./bellAlerts";
 import { list, logActivity, type Vch } from "./packages";
-import { textBuyer } from "./purchase";
+import { platformSms } from "./installers";
+import { ownSmsReady, sendSms, toInternational } from "./sms";
 import { region } from "./region";
 import { currentTenantId, getState, getTenant, listAccounts, setState } from "./store";
 
@@ -77,7 +78,8 @@ export function checkUnusedVouchers(now = Date.now(), force = false) {
   const owner = listAccounts().find((a) => a.id === business?.ownerAccountId);
   const phone = owner?.phone || owner?.whatsapp || "";
   if (phone) {
-    void textBuyer(phone, `HotspotPro: ${business?.name ?? "Your business"} has ${words(old.length)} not used for 3 months. ${old.length === 1 ? "It" : "They"} will be deleted on ${day(deleteAtMs)}. To keep ${old.length === 1 ? "it" : "them"}, open your dashboard and press Keep.`)
+    const text = `HotspotPro: ${business?.name ?? "Your business"} has ${words(old.length)} not used for 3 months. ${old.length === 1 ? "It" : "They"} will be deleted on ${day(deleteAtMs)}. To keep ${old.length === 1 ? "it" : "them"}, open your dashboard and press Keep.`;
+    void (async () => { if (!ownSmsReady() || !(await sendSms(phone, text)).ok) await platformSms(`+${toInternational(phone)}`, text); })()
       .catch((error) => console.warn("[unused vouchers] not texted:", error instanceof Error ? error.message : error));
   }
 }

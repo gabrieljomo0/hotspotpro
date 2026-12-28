@@ -7,7 +7,7 @@ import type { Me } from "./useMe";
 /** One thing to try yourself on the live site before releasing. */
 export type TestStep = { id: string; text: string; href?: string };
 
-export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps" | "ip-binding" | "rewards" | "voucher-move" | "running-out" | "device-page" | "slow-down" | "more-sms";
+export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps" | "ip-binding" | "rewards" | "voucher-move" | "running-out" | "device-page" | "slow-down" | "more-sms" | "buy-sms";
 
 export type Feature = {
   key: FeatureKey;
@@ -131,6 +131,20 @@ export const FEATURES: Feature[] = [
       { id: "voucher", text: "In your own business, send a voucher by SMS and check it arrives." },
     ],
     checkedOnTestCopy: ["What is sent to each company, a refusal, a page that is down and missing keys, against stand-in answers. No real text was sent"],
+  },
+  {
+    key: "buy-sms",
+    name: "Buy SMS",
+    about: "Settings → Messages & alerts: a business with no SMS company of its own buys SMS from you with Mobile Money or card, and its texts go out through your account.",
+    tryHref: "/dashboards/settings/sms",
+    paths: [],
+    steps: [
+      { id: "account", text: "Connect your own SMS account and send yourself a test.", href: "/super-admin/message-setup" },
+      { id: "price", text: "Set your bundles and their prices, under SMS for businesses.", href: "/super-admin/message-setup" },
+      { id: "give", text: "Give a testing account a few SMS, open it, and send a voucher by SMS. It should arrive, and the number left should go down." },
+      { id: "buy", text: "In the testing account, buy the smallest bundle with your own Mobile Money. The SMS should be added within a minute." },
+    ],
+    checkedOnTestCopy: ["Buying, counting long texts, a refused text costing nothing and running out, against a stand-in Paystack and SMS company. No real money or text was sent"],
   },
   {
     key: "network-map",

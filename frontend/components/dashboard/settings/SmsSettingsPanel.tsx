@@ -11,6 +11,8 @@ import { usePersistedState } from "../context/usePersistedState";
 import { Toggle } from "./SettingsFormControls";
 import { canUse } from "../shared/features";
 import { InfoTip } from "../shared/InfoTip";
+import { useBilling } from "../shared/useBilling";
+import { BuySmsCard } from "./BuySmsCard";
 import { useMe } from "../shared/useMe";
 
 type GatewayField = { key: "apiKey" | "apiSecret" | "username"; label: string; secret?: boolean };
@@ -88,6 +90,7 @@ export function SmsSettingsPanel({ middle }: { middle?: ReactNode }) {
   const [shown, setShown] = useState<Record<string, boolean>>({});
   const [error, setError] = useState("");
   const log = useSmsLog();
+  const billing = useBilling();
   const [test, setTest] = useState({ to: "", busy: false });
 
   const view = draft ?? saved;
@@ -99,6 +102,9 @@ export function SmsSettingsPanel({ middle }: { middle?: ReactNode }) {
   const creds = view.creds[gateway.id] ?? EMPTY;
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(saved);
   const ready = saved.enabled && SMS_GATEWAYS.some((g) => g.id === saved.gateway) && gateway.fields.every((f) => (saved.creds[saved.gateway]?.[f.key] ?? "").trim());
+
+  // SMS bought from HotspotPro are used while the business's own company is off.
+  const bought = !saved.enabled && (billing?.sms?.left ?? 0) > 0;
 
   function edit(change: Partial<SmsState>) {
     setDraft({ ...view, gateway: gateway.id, ...change });
@@ -129,21 +135,22 @@ export function SmsSettingsPanel({ middle }: { middle?: ReactNode }) {
 
   return (
     <div data-testid="sms-panel" className="space-y-5">
+      {billing?.sms && <BuySmsCard billing={billing} sms={billing.sms} ownOn={saved.enabled} />}
       <article className={card} data-testid="sms-credentials">
         <div className="flex items-start justify-between gap-4">
           <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
             <MessageSquare size={18} /> SMS gateway
             <InfoTip label="What is sent by SMS">
               Every text the system sends goes through this gateway: voucher codes after an online purchase, vouchers you or your agents send to a customer,
-              router offline alerts, and agents&apos; sales summaries and messages. With SMS off, nothing is sent and the
-              log below shows &quot;not sent&quot;.
+              router offline alerts, and agents&apos; sales summaries and messages. With SMS off, nothing is sent (unless you
+              bought SMS from HotspotPro) and the log below shows &quot;not sent&quot;.
             </InfoTip>
           </h3>
           <span
             data-testid="sms-status"
             className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${ready ? "bg-green-100 text-green-700" : "bg-soft text-muted"}`}
           >
-            {ready ? "Sending" : "Off"}
+            {ready ? "Sending" : bought ? "Off, using bought SMS" : "Off"}
           </span>
         </div>
 
@@ -248,9 +255,9 @@ export function SmsSettingsPanel({ middle }: { middle?: ReactNode }) {
           <button
             type="button"
             data-testid="sms-test-send"
-            disabled={!ready || dirty || test.busy || test.to.replace(/\D/g, "").length < 9}
+            disabled={(!ready && !bought) || dirty || test.busy || test.to.replace(/\D/g, "").length < 9}
             onClick={() => void sendTest()}
-            title={!ready ? "Turn SMS on and save the gateway keys first" : dirty ? "Save first" : undefined}
+            title={!ready && !bought ? "Turn SMS on and save the gateway keys first" : dirty ? "Save first" : undefined}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-bold text-on-primary disabled:opacity-40"
           >
             <Send size={14} /> {test.busy ? "Sending…" : "Test"}

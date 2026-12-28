@@ -50,7 +50,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   ] },
   { title: "Website", items: [
     { href: "/super-admin/website", label: "Website", icon: Globe2, find: "pricing charge businesses free faq questions hotspot plan prices site blocking add-on" },
-    { href: "/super-admin/landing-menu", label: "Landing menu", icon: PanelTop, find: "navigation links show hide sections switch shop on off" },
+    { href: "/super-admin/landing-menu", label: "Landing page", icon: PanelTop, find: "landing menu navigation links show hide sections parts switch shop on off home campus about features pricing" },
     { href: "/super-admin/our-team", label: "Our team", icon: UsersRound, find: "builders developers people who built the system contributors qualifications photo publish archive landing page footer" },
     { href: "/super-admin/team", label: "Support team", icon: Headset, find: "contacts whatsapp phone email members" },
   ] },

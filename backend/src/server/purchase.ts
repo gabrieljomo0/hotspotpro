@@ -5,13 +5,14 @@ import { platformGroups } from "./community";
 
 import crypto from "node:crypto";
 import {
-  type PaymentRecord, allPayments, currentTenantId, getPayment, getState, listAccounts, savePayment, withTenant,
+  type PaymentRecord, allPayments, currentTenantId, getPayment, getState, listAccounts, platformSettings, savePayment, withTenant,
 } from "./store";
 import {
   type Pkg, addVoucher, findVoucher, list, normalizeMac, packageSeconds, priceOf, routerAllowsPackage, soldOnLoginPage, uniqueCode,
 } from "./packages";
 import { accountFor, detectNetwork, hubtelCharge, hubtelStatus, paymentMode, payCountry, paystackCharge, validNationalPhone, paystackStatus, paystackSubmitOtp, webhookSecret } from "./payments";
-import { sendSms, smsReady } from "./sms";
+import { ownSmsReady, platformTenant, sendSms, toInternational } from "./sms";
+import { sendWhatsApp, whatsappReady, whatsappSettings } from "./whatsappSend";
 import { pourIn, toppedUp, topUpPackages } from "./runningOut";
 import { senderNameFor } from "./senderName";
 
@@ -152,12 +153,24 @@ function defaultAgentId(routerIp: string | null) {
   return (routerIp && agents.find((a) => a.routerIp === routerIp)?.id) || agents.find((a) => a.isDefault)?.id || "";
 }
 
-/** By the business's own SMS account; when it has none or it does not work, by the platform's, so a buyer always gets the code. */
-export async function textBuyer(to: string, text: string): Promise<{ ok: boolean; detail: string; platform?: boolean }> {
-  const own = await sendSms(to, text);
-  const platform = own.ok ? undefined : listAccounts().find((a) => a.role === "superadmin")?.tenantId;
-  if (!platform || platform === currentTenantId() || !withTenant(platform, smsReady)) return own;
-  return { ...(await withTenant(platform, () => sendSms(to, text))), platform: true };
+/**
+ * The code to someone who just paid online. By the business's own SMS account; when it has none or it does not work, by the
+ * platform's (WhatsApp too, when that is connected), so a buyer always gets the code. The super admin can switch the
+ * platform's part off; then SMS the business bought are used. The buyer's number is not shown in the business's log.
+ */
+export async function textBuyer(to: string, text: string, whatsapp?: Record<string, string>): Promise<{ ok: boolean; detail: string; platform?: boolean }> {
+  const hidden = { shownTo: "Online buyer" };
+  const own = ownSmsReady() ? await sendSms(to, text, hidden) : null;
+  if (own?.ok) return own;
+  const platform = platformTenant();
+  if (platform && platform !== currentTenantId() && !platformSettings().textBuyersOff) {
+    const number = `+${toInternational(to)}`;
+    const wa = whatsapp && whatsappReady("voucher") ? await sendWhatsApp("voucher", number, whatsapp) : null;
+    const sms = (!wa?.ok || whatsappSettings().alsoSms) && withTenant(platform, ownSmsReady) ? await withTenant(platform, () => sendSms(number, text)) : null;
+    if (wa?.ok) return { ...wa, platform: true };
+    if (sms) return { ...sms, platform: true };
+  }
+  return own ?? sendSms(to, text, hidden);
 }
 
 /** Money confirmed. Safe to call many times — the voucher is issued only once. */
@@ -233,11 +246,15 @@ export function markPaid(id: string, details: { providerTxId?: string; amount?: 
     : `Your ${payment.packageName} internet voucher: ${code}. Enter it on the WiFi login page. Ref ${payment.id}.`);
   // The platform's WiFi clients group (super admin → Settings), only for buyers who said yes to offers.
   const group = payment.marketingOptIn ? platformGroups().clients : "";
-  void textBuyer(to, group ? `${sms} Join our WhatsApp group: ${group}` : sms).then((r) => {
+  const words = group ? `${sms} Join our WhatsApp group: ${group}` : sms;
+  // A trial payment (sandbox) is not a real buyer: the platform's SMS are not spent on it.
+  const sending = payment.gateway === "sandbox" ? sendSms(to, words, { shownTo: "Online buyer" })
+    : textBuyer(to, words, added || deviceMac ? undefined : { code, package: payment.packageName, from, ref: payment.id });
+  void sending.then((r: { ok: boolean; detail: string; platform?: boolean }) => {
     const p = getPayment(id);
     if (p) {
       p.sms = r.ok ? "sent" : "failed";
-      note(p, r.ok ? `Voucher code sent by SMS${r.platform ? " from the platform's SMS account" : ""}.` : `SMS not sent: ${r.detail}`);
+      note(p, r.ok ? `Voucher code sent by SMS${r.platform ? " from the platform's account" : ""}.` : `SMS not sent: ${r.detail}`);
       savePayment(p);
     }
   });

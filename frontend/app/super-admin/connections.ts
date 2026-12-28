@@ -1,5 +1,6 @@
 // What /api/super/connections answers (Receive payments and Message setup). Keys are never in it.
-export type Kind = "owner" | "agent" | "installer";
+export type Kind = "owner" | "agent" | "installer" | "learner" | "customer";
+export type WhatsAppUse = "welcome" | "voucher";
 export type Welcome = { sms: boolean; email: boolean; text: string };
 type KeyInfo = { connected: boolean; source: "saved" | "server" | null; last4: string; at: string | null };
 export type ExtraKey = "remote" | "balancing" | "brand" | "wishes";
@@ -27,6 +28,17 @@ export type Connections = {
   ai: KeyInfo & { on: boolean };
   welcome: Record<Kind, Welcome>;
   welcomeDefaults: Record<Kind, string>;
-  groups: Record<Kind, boolean>;
+  /** Is there a WhatsApp group link; null = this kind has no group. */
+  groups: Record<Kind, boolean | null>;
+  textBuyers: boolean;
+  smsSale: {
+    bundles: { id: string; sms: number; price: number }[]; holders: { id: string; name: string; left: number; added: number }[];
+    currency: string; businesses: { id: string; name: string }[];
+  };
+  whatsapp: KeyInfo & {
+    org: string; on: boolean; inbox: string; inboxName: string; alsoSms: boolean;
+    templates: Partial<Record<WhatsAppUse, { id: string; name: string; fields: string[] }>>;
+    uses: Record<WhatsAppUse, Record<string, string>>;
+  };
 };
 export const CONNECTIONS = "/api/super/connections";

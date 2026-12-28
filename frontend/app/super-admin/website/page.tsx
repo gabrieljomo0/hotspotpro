@@ -3,7 +3,7 @@
 // Super admin → Website. Pricing shown on the landing page, charging businesses on or off
 // (off = HotspotPro is free for every business), Hotspot Plan and the FAQ.
 // The support team is on its own page: Super admin → Support team.
-// The landing page menu switches are on their own page: Super admin → Landing menu.
+// The landing page menu switches are on their own page: Super admin → Landing page.
 
 import { askConfirm, confirmThen } from "@/components/dashboard/shared/askConfirm";
 import Link from "next/link";
@@ -205,7 +205,7 @@ export default function WebsitePage() {
         </p>
       </Card>
 
-      <Card title="Hotspot Plan" subtitle="The public cost estimator at /hotspot-plan. Visitors pick a kind of hotspot and how many people use it at once; it works out the equipment and the expected total from these prices, then gives a numbered invoice. Switch it on under Landing menu once these prices are yours. Invoices people make are under Hotspot plans.">
+      <Card title="Hotspot Plan" subtitle="The public cost estimator at /hotspot-plan. Visitors pick a kind of hotspot and how many people use it at once; it works out the equipment and the expected total from these prices, then gives a numbered invoice. Switch it on under Landing page once these prices are yours. Invoices people make are under Hotspot plans.">
         <p className="text-sm font-semibold text-ink">Prices</p>
         {data.examplePrices && <p className="mt-1 rounded-lg bg-tint px-3 py-2 text-sm" data-testid="plan-example">These are example prices, and the page tells visitors so. Put in your own and save.</p>}
         <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -254,7 +254,7 @@ export default function WebsitePage() {
         </div>
       </Card>
 
-      <Card title="FAQ" subtitle="Questions and answers on the landing page. Switch the section on or off under Landing menu.">
+      <Card title="FAQ" subtitle="Questions and answers on the landing page. Switch the section on or off under Super admin → Landing page.">
         <div className="space-y-2">
           {faq.map((f, i) => (
             <div key={f.id ?? `fq-${i}`} className="rounded-lg border border-line p-3" data-testid="faq-row">

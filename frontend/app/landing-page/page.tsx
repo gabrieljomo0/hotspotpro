@@ -123,10 +123,11 @@ export default function LandingPage() {
     { key: "plan", label: "Hotspot Plan", href: "/hotspot-plan" },
     { key: "installers", label: "Installers", href: "/installers" },
   ].filter((m) => show(m.key));
+  // The contacts from Super admin → Support team, unless they are switched off for this page.
+  const { whatsapp, phone, email } = show("contacts") ? withSiteContacts(site.support) : { whatsapp: "", phone: "", email: "" };
   if (isp?.landing) menu.push({ key: "isp", label: "ISP subscription", href: "/isp" });
 
   // The big footer: about us, the team, support and chat, learning, the shop.
-  const { whatsapp, phone, email } = withSiteContacts(site.support);
   const talkHref = bestContact({ whatsapp, phone, email });
   const keep = (l: { label: string; href: string; on?: boolean }) => l.on !== false && !!l.href;
   const footerColumns = [
@@ -149,7 +150,7 @@ export default function LandingPage() {
       { label: "Hotspot Plan", href: "/hotspot-plan", on: show("plan") },
       { label: "ISP subscription", href: "/isp", on: !!isp?.landing },
     ] },
-    { title: "Shop", links: [
+    { title: show("shop") ? "Shop" : "Account", links: [
       { label: "Networking gadgets", href: site.shopUrl || "/shop", on: show("shop") },
       { label: "Your cart", href: "/shop/cart", on: show("shop") && !site.shopUrl },
       { label: "Sign in", href: "/login" },
@@ -171,7 +172,7 @@ export default function LandingPage() {
   return (
     <main className={`min-h-screen bg-surface text-ink transition-colors`}>
       {/* Shows only when the super admin has posted an announcement for the website */}
-      <AnnouncementBar audience="site" />
+      {show("announcements") && <AnnouncementBar audience="site" />}
       <header className="sticky top-0 z-50 border-b border-line bg-surface text-ink">
         <div className="mx-auto flex h-20 max-w-[1500px] items-center px-5 lg:px-8">
           <Link href="/" className="flex items-center gap-3">
@@ -316,10 +317,10 @@ export default function LandingPage() {
         )}
       </header>
 
-      <section id="home" className="bg-surface">
+      <section id="home" hidden={!show("home")} className="bg-surface">
         <div className="mx-auto grid max-w-[1300px] items-center gap-10 px-5 py-12 lg:grid-cols-2 lg:gap-16 lg:px-8 lg:py-20">
           <div className="text-center lg:text-left">
-            {!site.charging && (
+            {!site.charging && show("free") && (
               <p className="inline-block rounded-full bg-tint px-4 py-1.5 text-sm font-bold text-ink" data-testid="free-now">
                 Free for now
               </p>
@@ -358,7 +359,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section id="campus" className="border-b border-line bg-soft py-16" data-testid="campus">
+      <section id="campus" hidden={!show("campus")} className="border-b border-line bg-soft py-16" data-testid="campus">
         <div className="mx-auto grid max-w-[1300px] items-center gap-10 px-5 lg:grid-cols-[7fr_5fr] lg:px-8">
           <div className="grid grid-cols-3 grid-rows-2 gap-3">
             <div className="relative col-span-2 row-span-2">
@@ -551,7 +552,7 @@ export default function LandingPage() {
         </div>
       </footer>
       {/* Install stays at the bottom of the site only; users can close it. */}
-      <InstallAppButton variant="card" />
+      {show("install") && <InstallAppButton variant="card" />}
     </main>
   );
 }

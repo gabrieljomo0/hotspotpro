@@ -22,6 +22,9 @@ import {
   syncAllLedgers, syncLedger, type Bill, type BillLine, type ExtraKey, type PayPlan,
 } from "./pricing";
 import { creditReferral } from "./referrals";
+import { featureOn } from "./features";
+import { platformSmsReady } from "./installers";
+import { addSmsCredit, smsBundles, smsLeft } from "./smsCredit";
 import { extendSiteBlock, siteBlockPlan } from "./siteBlock";
 import { addAudit, forEachTenant, getTenant, listAccounts, platformSettings, setPlatformSettings, updateTenant, withTenant, type TenantRecord } from "./store";
 import { readKey } from "./vault";
@@ -36,7 +39,7 @@ const RETRY_MS = 12 * 3600 * 1000;
 export { billingCurrency, monthlyPrice, monthlyPriceChosen };
 
 /** A bill as it was when its payment was started. */
-type Quote = { reference: string; at: string; product: Product; plan: PayPlan; months: number; total: number; lines: BillLine[]; fromMs: number; throughMs: number | null; routers: number; ids?: string[] };
+type Quote = { reference: string; at: string; product: Product; plan: PayPlan; months: number; total: number; lines: BillLine[]; fromMs: number; throughMs: number | null; routers: number; ids?: string[]; /** How many SMS a bundle adds. */ sms?: number };
 
 export type BillingInfo = {
   quotes?: Quote[];
@@ -69,18 +72,23 @@ function lowestMonthlyPrice() {
 
 const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 
-/** What is being paid for: the HotspotPro bill, the Site blocking add-on, or a one-time extra. */
-export type Product = "subscription" | "siteblock" | ExtraKey;
-const KIND = { subscription: "hotspotpro-subscription", siteblock: "hotspotpro-siteblock", extra: "hotspotpro-extra" };
-const kindOf = (product: Product) => (product === "subscription" || product === "siteblock" ? KIND[product] : KIND.extra);
+/** What is being paid for: the HotspotPro bill, the Site blocking add-on, SMS, or a one-time extra. */
+export type Product = "subscription" | "siteblock" | "sms" | ExtraKey;
+const KIND = { subscription: "hotspotpro-subscription", siteblock: "hotspotpro-siteblock", sms: "hotspotpro-sms", extra: "hotspotpro-extra" };
+const kindOf = (product: Product) => (product === "subscription" || product === "siteblock" || product === "sms" ? KIND[product] : KIND.extra);
 /** Which receiving account it goes to (Super admin, Receive payments). */
 const moneyOf = (product: Product): MoneyKind => (product === "subscription" ? "subscription" : "extras");
-export const productOf = (raw: unknown): Product => (raw === "siteblock" || EXTRAS.some((e) => e.key === raw) ? (raw as Product) : "subscription");
+export const productOf = (raw: unknown): Product => (raw === "siteblock" || raw === "sms" || EXTRAS.some((e) => e.key === raw) ? (raw as Product) : "subscription");
 
 /** Work out what this payment must come to. */
-function quoteFor(tenant: TenantRecord, product: Product, plan: PayPlan, wantMonths: number, wantRouters?: string[]): Omit<Quote, "reference" | "at"> | { error: string } {
+function quoteFor(tenant: TenantRecord, product: Product, plan: PayPlan, wantMonths: number, wantRouters?: string[], bundle?: string): Omit<Quote, "reference" | "at"> | { error: string } {
   const none = { product, plan, lines: [] as BillLine[], fromMs: 0, throughMs: null, routers: 0 };
   if (product === "siteblock") return { ...none, months: wantMonths, total: round2(wantMonths * siteBlockPlan().price) };
+  if (product === "sms") {
+    const b = smsOnSale(tenant.id) ? smsBundles().find((x) => x.id === bundle) : undefined;
+    if (!b) return { error: "Those SMS are not on sale any more. Refresh the page." };
+    return { ...none, months: 0, total: b.price, sms: b.sms, lines: [{ key: "sms-bundle", label: `${b.sms} SMS`, detail: "One time", amount: b.price }] };
+  }
   const p = pricing();
   if (product !== "subscription") {
     const extra = EXTRAS.find((e) => e.key === product)!;
@@ -108,6 +116,8 @@ function quoteFor(tenant: TenantRecord, product: Product, plan: PayPlan, wantMon
   if (credit > 0) lines.push({ key: "credit", label: "Paid before", detail: "Taken off this bill", amount: -credit });
   return { product, plan, months, total, lines, fromMs: bill.fromMs, throughMs: bill.throughMs, routers: chosen.length, ...(plan === "flat" ? { ids: chosen.map((d) => d.sub.id) } : {}) };
 }
+/** SMS are sold when the super admin released it, set a price, and the platform's SMS account works. */
+const smsOnSale = (tenantId: string) => featureOn("buy-sms", tenantId) && smsBundles().length > 0 && platformSmsReady();
 function keepQuote(tenantId: string, quote: Omit<Quote, "reference" | "at">, reference: string) {
   saveBilling(tenantId, { quotes: [{ ...quote, reference, at: new Date().toISOString() }, ...(billingOf(getTenant(tenantId)).quotes ?? [])].slice(0, 40) });
 }
@@ -167,6 +177,8 @@ export function billingSummary(tenantId: string) {
     flat: p.flatOn ? { perRouter: p.flatPrice, routers: routerCount(tenantId), smsMonthly: p.smsMonthly, bill: bill("flat") } : null,
     minBill: MIN_BILL,
     extras: EXTRAS.map((e) => ({ ...e, price: p.extras[e.key], state: extraState(tenantId, e.key) })).filter((e) => e.state !== "off" && (e.price > 0 || e.state === "owned")),
+    // SMS bought from the platform: null when there is nothing to buy and nothing left.
+    sms: smsOnSale(tenantId) || smsLeft(tenantId) > 0 ? { left: smsLeft(tenantId), bundles: smsOnSale(tenantId) ? smsBundles() : [] } : null,
     enabled: paystackEnabled(),
     monthlyFee: monthlyPrice(),
     currency: billingCurrency(),
@@ -182,12 +194,12 @@ export function billingSummary(tenantId: string) {
 }
 
 /** Start a payment: returns Paystack's checkout link. */
-export async function startPayment(tenantId: string, input: { months: number; autoRenew: boolean; callbackUrl: string; product?: Product; plan?: string; routers?: string[] }) {
+export async function startPayment(tenantId: string, input: { months: number; autoRenew: boolean; callbackUrl: string; product?: Product; plan?: string; routers?: string[]; bundle?: string }) {
   const product = input.product ?? "subscription";
   const tenant = getTenant(tenantId);
   if (!tenant) return { error: "Unknown business." };
   if (!paystackEnabled()) return { error: "Online payment is not set up yet. Contact HotspotPro support." };
-  const quote = quoteFor(tenant, product, planAsked(tenant, input.plan), Math.min(36, Math.max(1, Math.round(input.months))), input.routers);
+  const quote = quoteFor(tenant, product, planAsked(tenant, input.plan), Math.min(36, Math.max(1, Math.round(input.months))), input.routers, input.bundle);
   if ("error" in quote) return quote;
   const { months, total: amount } = quote;
   const reference = `HSP-${tenant.tag}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`.toUpperCase();
@@ -236,7 +248,7 @@ export function applyPayment(tx: PaystackTransaction): { applied: boolean; tenan
   const billing = billingOf(tenant);
   const quote = billing.quotes?.find((q) => q.reference === tx.reference);
   const product: Product = quote?.product ?? (kind === KIND.siteblock ? "siteblock" : "subscription");
-  if (kind === KIND.extra && !quote) return { applied: false, tenantId: tenant.id, message: "Unknown payment." };
+  if ((kind === KIND.extra || kind === KIND.sms) && !quote) return { applied: false, tenantId: tenant.id, message: "Unknown payment." };
   const months = quote ? quote.months : Math.min(36, Math.max(1, Math.round(Number(meta.months) || 1)));
   if ((billing.payments ?? []).some((p) => p.reference === tx.reference)) return { applied: false, tenantId: tenant.id, months, message: "Already added." };
   // The amount must cover the bill shown when the payment started (or, without one, the months at the flat price).
@@ -254,6 +266,15 @@ export function applyPayment(tx: PaystackTransaction): { applied: boolean; tenan
     });
     addAudit({ type: "billing", text: `Site blocking paid: ${amount} ${billingCurrency()} for ${months} month(s).`, tenantId: tenant.id });
     return { applied: true, tenantId: tenant.id, months, message: `Site blocking: ${months} month(s) added.` };
+  }
+  if (product === "sms") {
+    const count = quote?.sms ?? 0;
+    addSmsCredit(tenant.id, count);
+    saveBilling(tenant.id, {
+      payments: [{ reference: tx.reference, at: new Date().toISOString(), amount, currency: billingCurrency(), months: 0, channel: tx.channel ?? "", auto: false, product, what: `${count} SMS` }, ...(billing.payments ?? [])].slice(0, 200),
+    });
+    addAudit({ type: "billing", text: `${count} SMS bought: ${amount} ${billingCurrency()}.`, tenantId: tenant.id });
+    return { applied: true, tenantId: tenant.id, message: `${count} SMS added. You have ${smsLeft(tenant.id)} left.` };
   }
   const extra = EXTRAS.find((e) => e.key === product);
   if (extra) {
@@ -448,7 +469,7 @@ function momoState(reference: string, tx: PaystackTransaction & { display_text?:
 }
 
 /** Send the MoMo PIN prompt to the owner's phone. */
-export async function startMomoPayment(tenantId: string, input: { months: number; autoRenew: boolean; phone: string; product?: Product; plan?: string; routers?: string[] }): Promise<MomoState | { error: string }> {
+export async function startMomoPayment(tenantId: string, input: { months: number; autoRenew: boolean; phone: string; product?: Product; plan?: string; routers?: string[]; bundle?: string }): Promise<MomoState | { error: string }> {
   const product = input.product ?? "subscription";
   const tenant = getTenant(tenantId);
   if (!tenant) return { error: "Unknown business." };
@@ -456,7 +477,7 @@ export async function startMomoPayment(tenantId: string, input: { months: number
   const phone = normalizeGhanaPhone(input.phone);
   const provider = PROVIDERS[detectNetwork(phone)];
   if (!provider) return { error: "Enter an MTN, Telecel or AirtelTigo Mobile Money number, like 0241234567." };
-  const quote = quoteFor(tenant, product, planAsked(tenant, input.plan), Math.min(36, Math.max(1, Math.round(input.months))), input.routers);
+  const quote = quoteFor(tenant, product, planAsked(tenant, input.plan), Math.min(36, Math.max(1, Math.round(input.months))), input.routers, input.bundle);
   if ("error" in quote) return quote;
   const { months } = quote;
   const reference = `HSP-${tenant.tag}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`.toUpperCase();

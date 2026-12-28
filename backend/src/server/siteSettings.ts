@@ -20,14 +20,38 @@ export const NAV_ITEMS = [
   { key: "plan", label: "Hotspot Plan" },
   { key: "installers", label: "Certified Installers" },
   { key: "team", label: "Team & Support (footer link and page)" },
-  { key: "faq", label: "FAQ (section and footer link)" },
-  { key: "devices", label: "Supported devices (section)" },
 ] as const;
+
+/** Every part of the landing page, from top to bottom, with the switch that shows or hides it (Super admin → Landing page). */
+export const LANDING_PARTS: { key: string; label: string; about: string; group: "part" | "page" | "small" }[] = [
+  { key: "home", label: "Top of the page", about: "The headline, the photo and the Start free button", group: "part" },
+  { key: "campus", label: "Universities and colleges", about: "Bring a whole campus online", group: "part" },
+  { key: "about", label: "About us", about: "The three photos: schools, towns, markets", group: "part" },
+  { key: "features", label: "Features", about: "What you get", group: "part" },
+  { key: "pricing", label: "Pricing", about: "What HotspotPro costs", group: "part" },
+  { key: "devices", label: "Supported devices", about: "MikroTik, Ruijie, UniFi and the others", group: "part" },
+  { key: "plan", label: "Hotspot Plan", about: "Ready setups, Build my own setup and its page", group: "part" },
+  { key: "isp", label: "ISP subscription", about: "Pay your Starlink with MoMo", group: "part" },
+  { key: "shop", label: "Shop", about: "Networking gadgets, the shop page and the cart", group: "part" },
+  { key: "faq", label: "Questions (FAQ)", about: "Questions and answers", group: "part" },
+  { key: "contact", label: "Contact", about: "Ready to start? and Talk to us", group: "part" },
+  { key: "builders", label: "Our team", about: "The people who build the system, at the bottom", group: "part" },
+  { key: "schoolghana", label: "Learn", about: "Link to the courses page", group: "page" },
+  { key: "installers", label: "Certified installers", about: "Link, list and applications", group: "page" },
+  { key: "team", label: "Team & support", about: "Link at the bottom and its page", group: "page" },
+  { key: "announcements", label: "Announcements", about: "Your notices for the website", group: "small" },
+  { key: "free", label: "Free for now label", about: "Shows only while nobody is charged", group: "small" },
+  { key: "contacts", label: "WhatsApp, phone and email", about: "Your contacts at the bottom, and Talk to us", group: "small" },
+  { key: "install", label: "Install the app card", about: "At the bottom of the page", group: "small" },
+];
 
 /** Menu items that stay hidden until the super admin switches them on. */
 const OFF_BY_DEFAULT = new Set<string>(["plan"]);
-/** The landing page's own sections: always shown, with their menu links (no switch). The switches are for the other pages. */
-export const ALWAYS_SHOWN = new Set<string>(["home", "features", "about", "pricing", "contact", "faq", "devices"]);
+/**
+ * Parts kept in site.sections: shown until switched off there. Some of them have an old value in site.nav from before
+ * they had a switch; that one is not read, so nothing disappears by itself.
+ */
+const SECTION_KEYS = ["home", "features", "about", "pricing", "contact", "faq", "devices", "campus", "builders", "announcements", "free", "contacts", "install"];
 
 /** Example prices (GH₵) for the Hotspot Plan estimator; the super admin replaces them. */
 export const DEFAULT_PLAN_PRICES: PlanPrices = {
@@ -76,7 +100,7 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 function current(): SiteSettings {
   const settings = platformSettings();
   // One time, when the HotspotPro Shop and the setup estimate launched: switch both on in the landing
-  // menu (the owner asked for them on). After this the super admin's own choice under Landing menu stands.
+  // menu (the owner asked for them on). After this the super admin's own choice under Landing page stands.
   if (!settings.shopLaunched) {
     const site = settings.site ?? {};
     const next = { ...site, nav: { ...(site.nav ?? {}), shop: true, plan: true } };
@@ -96,12 +120,15 @@ export function siteView() {
   const site = current();
   const charging = platformSettings().charging;
   return {
-    nav: Object.fromEntries(NAV_ITEMS.map((n) => [n.key, ALWAYS_SHOWN.has(n.key) || (site.nav?.[n.key] ?? !OFF_BY_DEFAULT.has(n.key))])) as Record<string, boolean>,
+    nav: Object.fromEntries([
+      ...NAV_ITEMS.map((n) => [n.key, site.nav?.[n.key] ?? !OFF_BY_DEFAULT.has(n.key)]),
+      ...SECTION_KEYS.map((k) => [k, site.sections?.[k] ?? true]),
+    ]) as Record<string, boolean>,
     shopUrl: site.shopUrl ?? "",
     planPrices: { ...DEFAULT_PLAN_PRICES, ...(site.planPrices ?? {}) },
     planTypes: site.planTypes ?? DEFAULT_PLAN_TYPES,
     planSubs: site.planSubs ?? DEFAULT_PLAN_SUBS,
-    navItems: NAV_ITEMS.filter((n) => !ALWAYS_SHOWN.has(n.key)),
+    parts: LANDING_PARTS,
     customNav: site.customNav ?? [],
     teams: teamsOf(site),
     support: site.support ?? {},
@@ -162,7 +189,7 @@ export function publicSite() {
     charging: v.charging,
     teams: v.nav.team ? shareTeams(v.teams, "onSite") : [],
     support: v.nav.team ? v.support : {},
-    builders: publicBuilders(),
+    builders: v.nav.builders ? publicBuilders() : [],
     topics: v.nav.subscribe ? v.topics : [],
     shopUrl: v.nav.shop ? v.shopUrl : "",
     faq: v.nav.faq ? v.faq : [],
@@ -180,6 +207,15 @@ function safeLink(raw: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** Show or hide one part of the landing page (the ISP section has its own settings: see the route). */
+export function showPart(key: string, on: boolean) {
+  const site = current();
+  if (SECTION_KEYS.includes(key)) setPlatformSettings({ site: { ...site, sections: { ...(site.sections ?? {}), [key]: on } } });
+  else if (NAV_ITEMS.some((n) => n.key === key)) setPlatformSettings({ site: { ...site, nav: { ...(site.nav ?? {}), [key]: on } } });
+  else return { error: "Unknown part of the page." };
+  return { ok: true as const };
 }
 
 /** Save the menu and pricing. Returns an error message or the new settings. */

@@ -2,7 +2,7 @@
 
 // The public Shop: routers, access points, switches, cables and other networking gear the super admin
 // lists under Super admin → Shop. Add to the cart, then order from the cart page: pay online
-// (Paystack) or on delivery, and the order is shipped. Switched on or off under Super admin → Landing menu.
+// (Paystack) or on delivery, and the order is shipped. Switched on or off under Super admin → Landing page.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";

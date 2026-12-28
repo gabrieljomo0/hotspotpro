@@ -1,7 +1,7 @@
 "use client";
 
-// Super admin -> Message setup. The platform's bulk SMS account (Arkesel and others), its email account, and
-// what a new owner, agent or installer is sent when the account is created.
+// Super admin -> Message setup. The platform's bulk SMS account (Arkesel and others), its WhatsApp and email accounts,
+// what a new owner, agent, installer, learner or shop customer is sent, texts to online buyers, and SMS sold to businesses.
 
 import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import Link from "next/link";
@@ -11,7 +11,10 @@ import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { PasswordInput } from "@/components/shared/PasswordInput";
 import { CONNECTIONS, type Connections, type Kind, type Welcome } from "../connections";
 import { Toggle } from "../Toggle";
-import { Badge, Card, Loading, PageInfo, api, dangerButton, inputClass, primaryButton, quietButton, useApi } from "../ui";
+import { SellSmsCard } from "./SellSmsCard";
+import { useAction } from "./useAction";
+import { WhatsAppCard } from "./WhatsAppCard";
+import { Badge, Card, Loading, PageInfo, dangerButton, inputClass, primaryButton, quietButton, useApi } from "../ui";
 
 const GATEWAYS: Record<string, { name: string; key: string; user?: string; where: string }> = {
   arkesel: { name: "Arkesel", key: "API key", where: "Sign in at sms.arkesel.com and open SMS API in the menu. Copy the main API key." },
@@ -25,30 +28,8 @@ const GATEWAYS: Record<string, { name: string; key: string; user?: string; where
   pandora: { name: "Pandora SMS (Uganda)", key: "Password", user: "Username", where: "Use the username and password of your Pandora SMS account. It texts MTN and Airtel numbers in Uganda." },
   julysms: { name: "JulySMS (Uganda)", key: "Client secret", user: "Client ID", where: "Sign in at julysms.com and copy the Client ID and Client secret. JulySMS chooses the sender name itself." },
 };
-const WHO: Record<Kind, string> = { owner: "New business owners", agent: "New agents", installer: "New installers" };
+const WHO: Record<Kind, string> = { owner: "New business owners", agent: "New agents", installer: "New installers", learner: "New learners", customer: "New shop customers" };
 const label = "block text-xs font-semibold text-ink-2";
-
-/** Runs one action and keeps its answer next to the card it belongs to. */
-function useAction(reload: () => Promise<void>) {
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
-  async function run<T>(body: Record<string, unknown>, done: string | ((r: T) => string)) {
-    setBusy(true);
-    setNote("");
-    let ok = true;
-    try {
-      const r = await api<T>(CONNECTIONS, { method: "POST", body: JSON.stringify(body) });
-      setNote(typeof done === "string" ? done : done(r));
-      await reload();
-    } catch (e) {
-      ok = false;
-      setNote((e as Error).message);
-    }
-    setBusy(false);
-    return ok;
-  }
-  return { busy, note, run };
-}
 
 function SmsCard({ data, reload }: { data: Connections; reload: () => Promise<void> }) {
   const { sms } = data;
@@ -170,19 +151,38 @@ function WelcomeBox({ kind, data, reload }: { kind: Kind; data: Connections; rel
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid={`welcome-${kind}`}>
       <p className="text-sm font-bold text-ink">{WHO[kind]}</p>
-      <textarea value={w.text} maxLength={300} rows={6} onChange={(e) => setW({ ...w, text: e.target.value })} aria-label={`Message for ${WHO[kind].toLowerCase()}`} className={inputClass} />
+      <textarea value={w.text} maxLength={300} rows={4} onChange={(e) => setW({ ...w, text: e.target.value })} aria-label={`Message for ${WHO[kind].toLowerCase()}`} className={inputClass} />
       <div className="flex flex-wrap items-center gap-4 text-sm text-ink-2">
         <span className="inline-flex items-center gap-2"><Toggle on={w.sms} onChange={(sms) => setW({ ...w, sms })} label={`SMS to ${WHO[kind].toLowerCase()}`} /> SMS</span>
         <span className="inline-flex items-center gap-2"><Toggle on={w.email} onChange={(email) => setW({ ...w, email })} label={`Email to ${WHO[kind].toLowerCase()}`} /> Email</span>
         <button type="button" disabled={busy || !changed} className={`ml-auto ${primaryButton}`} onClick={() => void run({ action: "welcome", kind, ...w }, "Saved.")}>Save</button>
       </div>
       <p className="text-xs text-muted">
-        {data.groups[kind] ? "The WhatsApp group link is added." : <>No WhatsApp group link. <Link href="/super-admin/settings" className="font-semibold underline">Add one</Link>.</>}
+        {data.groups[kind] === null ? null : data.groups[kind] ? "The WhatsApp group link is added." : <>No WhatsApp group link. <Link href="/super-admin/settings" className="font-semibold underline">Add one</Link>.</>}
         {waiting && ` Waiting for the ${waiting} account above.`}
         {w.text !== data.welcomeDefaults[kind] && <button type="button" className="ml-2 font-semibold underline" onClick={() => setW({ ...w, text: data.welcomeDefaults[kind] })}>Use the first wording</button>}
       </p>
       {note && <p className="text-sm font-semibold text-ink" role="status">{note}</p>}
     </div>
+  );
+}
+
+function BuyersCard({ data, reload }: { data: Connections; reload: () => Promise<void> }) {
+  const { busy, note, run } = useAction(reload);
+  const smsReady = data.sms.enabled && !!data.sms.saved[data.sms.gateway]?.last4;
+  return (
+    <Card title="Sent when a voucher is bought online">
+      <div className="flex flex-wrap items-center gap-3 text-sm text-ink-2">
+        <Toggle on={data.textBuyers} onChange={(on) => !busy && void run({ action: "text-buyers", on }, on ? "On. Buyers get their code from your account." : "Off. Buyers only get a text from a business that has its own SMS.")} label="Send the voucher code to online buyers" testId="text-buyers" />
+        <span className="font-semibold text-ink">Send the voucher code to online buyers</span>
+        <InfoTip label="Who pays for these texts">
+          When someone buys a voucher online, the code goes to their phone. If the business has its own SMS company switched on, that one is used. If not, the code goes from your account.
+          Every other text a business sends its customers needs its own SMS company, or SMS it bought from you.
+        </InfoTip>
+        {data.textBuyers && !smsReady && <span className="text-xs text-muted">Waiting for the SMS account above.</span>}
+      </div>
+      {note && <p className="mt-3 text-sm font-semibold text-ink" role="status">{note}</p>}
+    </Card>
   );
 }
 
@@ -193,14 +193,15 @@ export default function MessageSetupPage() {
     <>
       <PageInfo>Connect the accounts your messages go out through, and choose what new people are sent by themselves. To write to people yourself, use Send messages.</PageInfo>
       <SmsCard data={data} reload={reload} />
+      <WhatsAppCard data={data} reload={reload} />
       <EmailCard data={data} reload={reload} />
+      <BuyersCard data={data} reload={reload} />
       <Card
         title="Sent when an account is created"
         action={
           <InfoTip label="How the welcome message works">
             Each person gets it once. {"{name}"} becomes their first name and {"{business}"} the business name. With SMS off, the WhatsApp group link still goes by text on its
-            own if you saved one. WhatsApp does not let a system write to people from a normal number: that needs a paid WhatsApp Business API account, so the group link is sent by
-            SMS and email.
+            own if you saved one. Once WhatsApp is connected above, the same people get your WhatsApp message too.
           </InfoTip>
         }
       >
@@ -208,6 +209,7 @@ export default function MessageSetupPage() {
           {(Object.keys(WHO) as Kind[]).map((k) => <WelcomeBox key={k} kind={k} data={data} reload={reload} />)}
         </div>
       </Card>
+      <SellSmsCard data={data} reload={reload} />
     </>
   );
 }
