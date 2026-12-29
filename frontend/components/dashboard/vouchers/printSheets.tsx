@@ -75,7 +75,7 @@ export function useBatchLines(items: PrintVoucher[]): BatchLine[] {
       total: `Total ${money(amount)}`,
       made: batch?.createdAtMs ? `Made ${dayText(batch.createdAtMs)}` : "",
       packages: names.join(", "),
-      allows: [time, data && (data.startsWith("Unlimited") ? "Unlimited data" : data)].filter(Boolean).join(" · "),
+      allows: [...new Set([time, data && (data.startsWith("Unlimited") ? "Unlimited data" : data)])].filter(Boolean).join(" · "),
       speed: same((p) => (p.downloadMbps > 0 ? `${p.downloadMbps} Mbps` : "")),
       devices: same((p) => (p.devices > 0 ? String(p.devices) : "")),
       agent: holderOf(byCode.get(list[0].code)),
@@ -159,7 +159,9 @@ const perPageOf = (part: Part, design: SheetDesign, paper: PrintPaper) =>
 
 /** How many sheets of A4 it takes. */
 export function pageCount(lines: BatchLine[], design: SheetDesign, paper: PrintPaper, apart: boolean, summary: boolean) {
-  return partsOf(lines, apart).reduce((n, p) => n + Math.ceil(p.items.length / perPageOf(p, design, paper)) + (summary ? (p.lines.length === 1 ? 1 : Math.ceil(p.lines.length / COMBINED_ROWS)) : 0), 0);
+  const parts = partsOf(lines, apart);
+  const all = summary && parts.length > 1 ? Math.ceil(lines.length / COMBINED_ROWS) : 0;
+  return all + parts.reduce((n, p) => n + Math.ceil(p.items.length / perPageOf(p, design, paper)) + (summary ? (p.lines.length === 1 ? 1 : Math.ceil(p.lines.length / COMBINED_ROWS)) : 0), 0);
 }
 
 const RULE = "0.2mm solid #888";
@@ -202,8 +204,8 @@ export function FactTable({ rows, size = 12 }: { rows: [string, ReactNode][]; si
   );
 }
 
-/** The last page: everything about the batch on one sheet, for the person who sells it. */
-function SummaryPages({ part, pages, mark }: { part: Part; pages: number; mark: PrintMark }) {
+/** A sheet of its own after the vouchers: everything about the batch, for the person who sells it. */
+function SummaryPages({ part, pages = 0, mark, ownNumbers = false }: { part: Part; pages?: number; mark: PrintMark; /** Every batch is numbered from 1. */ ownNumbers?: boolean }) {
   const { lines, items } = part;
   const [printed] = useState(() => dateTimeText(Date.now()));
   const total = money(sumOf(items));
@@ -236,7 +238,7 @@ function SummaryPages({ part, pages, mark }: { part: Part; pages: number; mark: 
     ];
     return (
       <div className="voucher-page" data-testid="print-summary" style={{ ...TEXT, width: `${A4_W}mm`, breakInside: "avoid", padding: "6mm 8mm" }}>
-        {top(/^batch/i.test(one.name) ? one.name : `Batch ${one.name}`)}
+        {top(`Summary of ${one.name === "No batch" ? "vouchers without a batch" : /^batch/i.test(one.name) ? one.name : `batch ${one.name}`}`)}
         <div style={{ display: "flex", gap: "4mm", marginBottom: "5mm" }}>
           {big("Vouchers", items.length.toLocaleString("en-GB"))}
           {big("Price of one", one.each.replace(/ each$/, ""))}
@@ -252,11 +254,11 @@ function SummaryPages({ part, pages, mark }: { part: Part; pages: number; mark: 
   }
   const cell: CSSProperties = { borderBottom: "0.2mm solid #ccc", padding: "1.5mm 2mm 1.5mm 0", fontSize: "10.5px", lineHeight: 1.25, textAlign: "left", verticalAlign: "top" };
   const right: CSSProperties = { ...cell, textAlign: "right", whiteSpace: "nowrap" };
-  const starts = lines.map((_, i) => lines.slice(0, i).reduce((n, l) => n + l.items.length, 0) + 1);
+  const starts = lines.map((_, i) => ownNumbers ? 1 : lines.slice(0, i).reduce((n, l) => n + l.items.length, 0) + 1);
   const chunks = Array.from({ length: Math.ceil(lines.length / COMBINED_ROWS) }, (_, i) => i * COMBINED_ROWS);
   return chunks.map((from) => (
     <div key={from} className="voucher-page" data-testid="print-summary" style={{ ...TEXT, width: `${A4_W}mm`, breakInside: "avoid", breakAfter: from + COMBINED_ROWS < lines.length ? "page" : "auto", padding: "4mm 4mm" }}>
-      {top(`${lines.length} batches together`)}
+      {top(`Summary of all ${lines.length} batches`)}
       {from === 0 && (
         <div style={{ display: "flex", gap: "4mm", marginBottom: "4mm" }}>
           {big("Batches", String(lines.length))}{big("Vouchers", items.length.toLocaleString("en-GB"))}{big("Total amount", total)}
@@ -336,6 +338,14 @@ export function VoucherSheet({ items, design, markOf, paper = "a4", apart = fals
             {summary && slip(part, true)}
           </div>
         ))}
+        {summary && parts.length > 1 && (
+          <div className="voucher-slip" data-testid="print-summary-all" style={{ breakInside: "avoid", padding: "0.5mm 0", fontSize: "10px", lineHeight: "12px", color: "#111" }}>
+            <b style={{ display: "block" }}>Summary of all {all.length} batches</b>
+            {all.map((l) => <span key={l.id ?? "none"} style={{ display: "block", overflowWrap: "anywhere" }}>{l.name}: {l.items.length} · {money(l.amount)}</span>)}
+            <b style={{ display: "block" }}>{vouchersText(items.length)} · Total {money(sumOf(items))}</b>
+            {line(printed)}
+          </div>
+        )}
       </div>
     );
   }
@@ -346,7 +356,7 @@ export function VoucherSheet({ items, design, markOf, paper = "a4", apart = fals
         const lines = headLines(part.lines);
         const per = perPageOf(part, design, paper);
         const pages = Array.from({ length: Math.ceil(part.items.length / per) }, (_, i) => part.items.slice(i * per, (i + 1) * per));
-        const lastPart = n === parts.length - 1;
+        const lastPart = n === parts.length - 1 && !(summary && parts.length > 1);
         return (
           <div key={part.lines[0]?.id ?? n} data-testid="print-part" style={{ breakAfter: lastPart ? "auto" : "page" }}>
             {pages.map((page, p) => {
@@ -367,6 +377,11 @@ export function VoucherSheet({ items, design, markOf, paper = "a4", apart = fals
           </div>
         );
       })}
+      {summary && parts.length > 1 && (
+        <div data-testid="print-summary-all">
+          <SummaryPages part={{ lines: all, items }} mark={markOf(items[0]!.code)} ownNumbers />
+        </div>
+      )}
     </div>
   );
 }

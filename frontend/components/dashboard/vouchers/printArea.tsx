@@ -19,7 +19,13 @@ export function PrintArea({ pageCss = A4_CSS, children }: { pageCss?: string; ch
   return (
     <>
       <style>{`
-        @media screen { .voucher-slip + .voucher-slip { border-top: 1px dashed #bbb; } }
+        @media screen {
+          .voucher-slip + .voucher-slip { border-top: 1px dashed #bbb; }
+          /* In the preview every page is a sheet of paper of its own, with its white margins. */
+          .paper-sheets { padding: 6mm; }
+          .paper-sheets .voucher-page { min-height: ${A4_H}mm; margin-bottom: 20mm !important; background: #fff; box-shadow: 0 0 0 6mm #fff, 0 0 0 calc(6mm + 1px) #ccc, 0 2mm 5mm 6mm rgb(0 0 0 / 0.15); }
+          .paper-sheets > :last-child > :last-child .voucher-page:last-child, .paper-sheets > :last-child > .voucher-page:last-child { margin-bottom: 0 !important; }
+        }
         @media print {
           body > *:not(#${SHEET_ID}) { display: none !important; }
           ${pageCss}

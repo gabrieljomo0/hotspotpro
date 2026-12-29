@@ -224,7 +224,7 @@ export function VoucherPrintPreview({
               )}
               <label className={`inline-flex cursor-pointer items-center gap-2 text-sm text-ink ${several ? "ml-3" : ""}`}>
                 <input type="checkbox" data-testid="print-summary-on" checked={summary} onChange={(e) => setSummary(e.target.checked)} className="h-4 w-4" />
-                Summary page at the end{several && apart ? " of each batch" : ""}
+                {several && apart ? "Summary page after each batch, and one for all of them last" : "Summary page at the end"}
               </label>
             </div>
           )}
@@ -233,7 +233,7 @@ export function VoucherPrintPreview({
             {items.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted">No vouchers to print.</p>
             ) : (
-              <div className="mx-auto w-max rounded-lg bg-white p-4 shadow-sm" data-testid="print-preview-sheet">
+              <div className={`mx-auto w-max ${roll ? "rounded-lg bg-white p-4 shadow-sm" : "paper-sheets"}`} data-testid="print-preview-sheet">
                 <VoucherSheet items={items} design={design} markOf={markOf} paper={onPaper} apart={apart && several} summary={summary} />
               </div>
             )}

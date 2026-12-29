@@ -76,7 +76,7 @@ export function OneSheets({ title, name, sheets, onClose }: { title: string; /**
             </div>
           </div>
           <div className="flex-1 overflow-auto bg-soft p-4 md:p-6">
-            {ready ? <div className="mx-auto w-max rounded-lg bg-white p-[6mm] shadow-sm">{pages}</div> : <p className="py-10 text-center text-sm text-muted">{typeof sheets === "string" ? sheets : "Loading…"}</p>}
+            {ready ? <div className="paper-sheets mx-auto w-max">{pages}</div> : <p className="py-10 text-center text-sm text-muted">{typeof sheets === "string" ? sheets : "Loading…"}</p>}
           </div>
         </div>
       </div>
