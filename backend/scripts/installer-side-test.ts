@@ -53,7 +53,8 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
     check("bad adverts are refused", [[{ text: "" }], [{ text: "x", image: "http://x" }], [{ text: "x", until: "soon" }], [{ text: "x", routers: ["10.9.9.9"] }], Array(6).fill({ text: "x" }), "x"].every((x) => "error" in ads.savePortalAds(x, "t")));
     ads.savePortalAds([{ text: "Everywhere", image: PIC }, { text: "Only two", routers: ["10.7.0.2"] }, { text: "Off", on: false }, { text: "Over", until: "2020-01-01" }], "t");
   });
-  check("not before the feature is released", shown("10.7.0.1").length === 0);
+  setFeatureReleased("portal-ads", false, "t");
+  check("none while the feature is switched off", shown("10.7.0.1").length === 0);
   setFeatureReleased("portal-ads", true, "t");
   check("each router shows its own", shown("10.7.0.1").join() === "Everywhere" && shown("10.7.0.2").join() === "Everywhere,Only two", [shown("10.7.0.1"), shown("10.7.0.2")]);
   check("another business shows none", inB(() => portalDesign(null, "10.7.0.1").adverts.length === 0));
