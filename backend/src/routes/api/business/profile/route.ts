@@ -31,7 +31,7 @@ function current(sub: string): Profile {
   };
 }
 
-// The owner's business details, asked for once: when they open their account, and before the first voucher.
+// The owner's business details, asked for once, when they open their account.
 export async function GET(request: Request) {
   const session = sessionFromRequest(request);
   if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 401 });

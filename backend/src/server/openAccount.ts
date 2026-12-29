@@ -21,7 +21,7 @@ export type NewAccount = {
   email: string; phone: string; passwordHash: string; ip: string;
   name?: string; businessName?: string; showNameOnVouchers?: boolean; country?: string; ref?: string; joinGroup?: boolean;
   first?: boolean;
-  /** Signed up with only an email or phone: the rest is asked before the first voucher. */
+  /** Signed up with only an email or phone: the rest is asked when they open their account. */
   detailsLater?: boolean;
   redirect?: string;
 };
