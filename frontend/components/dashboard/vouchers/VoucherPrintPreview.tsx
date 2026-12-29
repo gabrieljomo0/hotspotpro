@@ -79,7 +79,7 @@ function Count({ label, value, most, auto, onChange, testId }: { label: string; 
 }
 
 export function VoucherPrintPreview({
-  items,
+  items: given,
   initialDesign = "minimal-frame",
   title = "Print vouchers",
   onDesignChange,
@@ -113,6 +113,8 @@ export function VoucherPrintPreview({
   const [grids, setGrids] = useState<Record<string, PrintGrid>>({});
   const info = usePrintInfo();
   const known = !!info;
+  // What the login page asks for is what is printed: one code, or a username and password.
+  const items = info ? given.map((v) => ({ ...v, password: info.passwordOf(v.code, v.password) })) : given;
   // Which name is on them: what the owner set, or another one for this print.
   const [picked, setPicked] = useState<VoucherName | null>(null);
 

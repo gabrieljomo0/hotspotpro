@@ -33,6 +33,10 @@ async function main() {
     const first = await info({ showNameOnVouchers: true });
     check("the router's name unless another is chosen", first.use === "router", first);
     check("each router has its own, its site's and the business name", first.routers["10.0.0.1"].router === "Hall" && first.routers["10.0.0.1"].site === "Campus" && first.routers["10.0.0.1"].name === "Shop WiFi" && first.routers["10.0.0.2"].name === "Annex WiFi" && first.routers["10.0.0.2"].site === "", first);
+    check("no login page saved: not known", first.routers["10.0.0.1"].pin === null && first.routers["10.0.0.2"].pin === null, first);
+    set("captivePortalConfigs", { s1: { authMethod: "PIN Only" }, "10.0.0.2": { authMethod: "Username & Password" } });
+    const asks = (await info({})).routers;
+    check("what each login page asks for", asks["10.0.0.1"].pin === true && asks["10.0.0.2"].pin === false, asks);
     check("no name stays no name", (await info({ showNameOnVouchers: false })).use === "none");
     for (const use of ["site", "business", "none", "router"]) check(`chosen: ${use}`, (await info({ voucherName: use })).use === use);
     check("anything else counts as the router's", (await info({ voucherName: "x" })).use === "router");

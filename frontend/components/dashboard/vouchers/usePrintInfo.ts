@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 import { useDashboard } from "../context/DashboardContext";
 import type { VoucherName } from "../shared/types";
 
-type Info = { business: string; use?: VoucherName; watermark?: boolean; routers: Record<string, { name: string; router?: string; site?: string; address: string }> };
-export type PrintInfo = { /** The name the owner chose. */ use: VoucherName; sites: boolean; markOf: (code: string, use: VoucherName) => PrintMark };
+type Info = { business: string; use?: VoucherName; watermark?: boolean; routers: Record<string, { name: string; pin?: boolean | null; router?: string; site?: string; address: string }> };
+export type PrintInfo = { /** The name the owner chose. */ use: VoucherName; sites: boolean; markOf: (code: string, use: VoucherName) => PrintMark; /** The password to print: none where the login page asks for one code only. */ passwordOf: (code: string, password: string | null) => string | null };
 export type PrintMark = { businessName: string; address: string; watermark: boolean };
 
 /** Undefined while it is being asked for. When it cannot be reached the vouchers still print, with the account's name. */
@@ -39,5 +39,13 @@ export function usePrintInfo(): PrintInfo | undefined {
       watermark: info?.watermark ?? false,
     };
   };
-  return { use: info?.use ?? "router", sites: Object.values(info?.routers ?? {}).some((r) => r.site), markOf };
+  const passwordOf: PrintInfo["passwordOf"] = (code, password) => {
+    const listed = (ipsOf.get(code) ?? []).filter((ip) => info?.routers[ip]);
+    // Its router is gone: as the login pages of the other routers ask, when they all ask the same.
+    const asks = new Set(listed.length ? listed.map((ip) => info!.routers[ip].pin === true) : all.map((ip) => info!.routers[ip].pin).filter((pin) => typeof pin === "boolean"));
+    if (asks.size !== 1) return password;
+    // Made without a password: on a page that asks for one, the code is typed in both places.
+    return asks.has(true) ? null : password || code;
+  };
+  return { passwordOf, use: info?.use ?? "router", sites: Object.values(info?.routers ?? {}).some((r) => r.site), markOf };
 }
