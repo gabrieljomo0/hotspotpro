@@ -10,6 +10,7 @@ import { Activity, Ban, BarChart3, Clock, Gift, PauseCircle, Wifi } from "lucide
 
 import { useDashboard } from "../context/DashboardContext";
 import { isUsedUp } from "../vouchers/usedUp";
+import { isInUse } from "@/components/dashboard/vouchers/VoucherTiles";
 import { getUserId } from "./userLinks";
 
 export function UsersNavTabs() {
@@ -22,7 +23,7 @@ export function UsersNavTabs() {
   const inactive = states.filter(({ s }) => s.paused || (!s.blocked && s.away)).length;
   const blocked = states.filter(({ s }) => s.blocked).length;
   const expired = vouchers.filter((v) => isUsedUp(v)).length;
-  const inUse = vouchers.filter((v) => v.activatedAtMs && !isUsedUp(v)).length;
+  const inUse = vouchers.filter(isInUse).length;
 
   const tabs = [
     { href: "/dashboards/users", label: "Active", count: active, icon: Activity, tone: "text-emerald-600 bg-emerald-50" },

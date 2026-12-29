@@ -11,7 +11,7 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { UsersNavTabs } from "@/components/dashboard/active-users/UsersNavTabs";
 import { voucherUsageHref } from "@/components/dashboard/active-users/ActiveUserActionsMenu";
-import { isUsedUp } from "@/components/dashboard/vouchers/usedUp";
+import { isInUse } from "@/components/dashboard/vouchers/VoucherTiles";
 import { formatBytes, formatLeft, voucherLeft } from "@/components/dashboard/vouchers/voucherLeft";
 
 type Show = "All" | "Online" | "Offline";
@@ -45,7 +45,7 @@ export default function VouchersInUsePage() {
       if (at && u.voucherUsername && !online.has(u.voucherUsername.toLowerCase())) online.set(u.voucherUsername.toLowerCase(), at);
     }
     return vouchers
-      .filter((v) => v.activatedAtMs && !isUsedUp(v, nowMs))
+      .filter(isInUse)
       .map((v) => {
         const pkg = packages.find((p) => p.name === v.packageName);
         const left = voucherLeft(v, pkg, nowMs, flowBytes[v.code.toLowerCase()] ?? 0);
@@ -69,7 +69,7 @@ export default function VouchersInUsePage() {
       <h1 className="mb-4 flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
         Vouchers in use
         <InfoTip label="About vouchers in use">
-          Vouchers that have signed in at least once and still have time or data left: online now or offline. Open one to see
+          Vouchers customers bought that still have time or data left: online now or offline. Open one to see
           when it was on and off, the sites it visited and the data used on each, and to act on it. Ones with nothing left
           are under Expired.
         </InfoTip>

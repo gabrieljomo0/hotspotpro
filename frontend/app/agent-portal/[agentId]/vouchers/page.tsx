@@ -16,7 +16,8 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { VoucherPrintSheet, type PrintItem } from "@/components/agent-portal/VoucherPrintSheet";
 import type { AgentProfile, Voucher } from "@/components/dashboard/shared/types";
-import { isUsedUp, VOUCHER_COLOR, voucherState, wasUsed } from "@/components/dashboard/vouchers/usedUp";
+import { inVoucherTile, isInUse, VoucherTiles } from "@/components/dashboard/vouchers/VoucherTiles";
+import { voucherState } from "@/components/dashboard/vouchers/usedUp";
 import { sym } from "@/components/dashboard/shared/currency";
 import { parsePrice } from "@/components/agent-portal/salesData";
 import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
@@ -32,19 +33,10 @@ const AgentGenerateVouchersModal = dynamic(
 // one filter row (package, batch, dates), then every voucher. The agent's batches are below
 // (folded), where a batch's codes — or all codes — can be viewed and printed.
 
-// Status tiles, counted the same way as on the business Vouchers page.
-const TILES: { key: string; label: string; dot: string; test: (v: Voucher) => boolean }[] = [
-  { key: "All", label: "All", dot: "var(--hp-ink-2)", test: () => true },
-  { key: "Available", label: "Available", dot: VOUCHER_COLOR.available, test: (v) => v.status === "Available" },
-  { key: "Online", label: "Sold online", dot: "#2563eb", test: (v) => v.saleType === "Online" && v.status === "Used" },
-  { key: "Walk-in", label: "Sold walk-in", dot: "#7c3aed", test: (v) => v.saleType !== "Online" && v.saleType !== "Giveaway" && v.saleType !== "Free Trial" && v.status === "Used" },
-  { key: "Used", label: "Used", dot: VOUCHER_COLOR.used, test: wasUsed },
-  { key: "Expired", label: "Expired", dot: VOUCHER_COLOR.finished, test: (v) => isUsedUp(v) },
-];
 const filterClass = "h-9 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus";
 function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: string }) {
   const router = useRouter();
-  const { voucherBatches, vouchers, voucherPresets, findAgent, showToast, hotspotPolicySettings, sendVoucherSms, packages } = useDashboard();
+  const { voucherBatches, vouchers, voucherPresets, findAgent, showToast, hotspotPolicySettings, sendVoucherSms, packages, onlineCodes, outOfRange } = useDashboard();
   const smsSales = policyForAgent(agent, hotspotPolicySettings).smsVoucherSalesEnabled === true;
   const [sending, setSending] = useState<string | null>(null);
 
@@ -94,10 +86,9 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
       (!packageFilter || v.packageName === packageFilter) &&
       (period.kind === "all" || inPeriod(v.generatedAtMs, period)),
   );
-  const tileTest = TILES.find((t) => t.key === tile)?.test ?? (() => true);
   const q = query.trim().toLowerCase();
   const visible = inScope.filter(
-    (v) => tileTest(v) && (!q || v.code.toLowerCase().includes(q) || v.packageName.toLowerCase().includes(q)),
+    (v) => inVoucherTile(tile, v, onlineCodes) && (!q || v.code.toLowerCase().includes(q) || v.packageName.toLowerCase().includes(q)),
   );
   const priceByPackage = Object.fromEntries(packages.map((p) => [p.name, parsePrice(p.price)]));
   const sold = myVouchers.filter(isPaidSale);
@@ -183,28 +174,8 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
         </div>
       </div>
 
-      <div className="mb-4 grid grid-cols-3 gap-1.5 sm:gap-2 lg:grid-cols-6" data-testid="voucher-filters">
-        {TILES.map((t) => {
-          const active = tile === t.key;
-          return (
-            <button
-              type="button"
-              key={t.key}
-              onClick={() => setTile(t.key)}
-              aria-pressed={active}
-              data-testid={`voucher-filter-${t.key.toLowerCase()}`}
-              className={`min-w-0 rounded-xl border px-3 py-2.5 text-left transition ${
-                active ? "border-focus bg-surface shadow-sm ring-1 ring-focus" : "border-line bg-surface hover:border-line-strong"
-              }`}
-            >
-              <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-muted">
-                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: t.dot }} />
-                <span className="truncate">{t.label}</span>
-              </span>
-              <span className="mt-0.5 block text-2xl font-black tabular-nums text-ink">{inScope.filter(t.test).length}</span>
-            </button>
-          );
-        })}
+      <div className="mb-4">
+        <VoucherTiles vouchers={inScope} onlineCodes={onlineCodes} active={tile} onPick={setTile} />
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-1.5" data-testid="voucher-filter-row">
@@ -374,6 +345,12 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
                       <span className="h-2.5 w-2.5 rounded-full" style={{ background: voucherState(v).color }} />
                       {voucherState(v).label}
                     </span>
+                    {v.activatedAtMs && isInUse(v) && (
+                      <span data-testid="voucher-online" className={`mt-0.5 flex items-center gap-1.5 text-xs font-semibold ${onlineCodes.has(v.code.toUpperCase()) ? "is-on" : "is-off"}`}>
+                        <span className={`h-2 w-2 rounded-full ${onlineCodes.has(v.code.toUpperCase()) ? "is-on-dot" : "is-off-dot"}`} />
+                        {onlineCodes.has(v.code.toUpperCase()) ? "Online" : outOfRange.has(v.code.toUpperCase()) ? "Out of range" : "Offline"}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <span className="rounded-full px-2.5 py-1 text-xs font-semibold text-ink-2">{v.delivery}</span>

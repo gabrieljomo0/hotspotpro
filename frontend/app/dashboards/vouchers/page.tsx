@@ -2,7 +2,6 @@
 
 import { AgentSales } from "@/components/dashboard/vouchers/AgentSales";
 import { SideSwitch, useHolderName, useVoucherSide } from "@/components/dashboard/vouchers/voucherSide";
-import { isPaidSale } from "@/components/dashboard/shared/sale";
 import { Suspense, useMemo, useState } from "react";
 import { PeriodPicker, newPeriod, selBounds, type PeriodSel, type PeriodSize } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
@@ -11,9 +10,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Trash2, X } from "lucide-react";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
-import { isUsedUp, wasUsed } from "@/components/dashboard/vouchers/usedUp";
+import { isUsedUp } from "@/components/dashboard/vouchers/usedUp";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { inVoucherTile } from "@/components/dashboard/vouchers/VoucherTiles";
 import { VouchersHeader } from "@/components/dashboard/vouchers/VouchersHeader";
 import { VouchersTable } from "@/components/dashboard/vouchers/VouchersTable";
 import { ActiveBatchesBalance } from "@/components/dashboard/vouchers/BatchBalance";
@@ -59,7 +59,7 @@ function VouchersPageInner() {
   const searchParams = useSearchParams();
   const { side, agentId, vouchers, batches: voucherBatches, allAgents, counts, open: openSide } = useVoucherSide();
   const { holderOf } = useHolderName();
-  const { deleteVoucher, routers, businessLocations, packages, hotspotPolicySettings } = useDashboard();
+  const { deleteVoucher, routers, businessLocations, packages, hotspotPolicySettings, onlineCodes } = useDashboard();
   // Opened from a router's page (Vouchers button): show that router's vouchers straight away.
   const linkedRouter = searchParams.get("router") ?? "";
   const linkedSite = searchParams.get("site") ?? (linkedRouter ? routers.find((r) => r.ip === linkedRouter)?.siteId ?? "" : null);
@@ -95,13 +95,7 @@ function VouchersPageInner() {
   const toMs: number | null = period.id === "all" ? null : created.end - 1;
 
   const filteredVouchers = vouchers.filter((voucher) => {
-    if (filter === "Available" && voucher.status !== "Available") return false;
-    if (filter === "Expired" && !isUsedUp(voucher)) return false;
-    if (filter === "Used" && !wasUsed(voucher)) return false;
-    if (filter === "Online" && !(isPaidSale(voucher) && voucher.saleType === "Online")) return false;
-    if (filter === "Walk-in" && !(isPaidSale(voucher) && voucher.saleType !== "Online")) return false;
-    if (filter === "Free Trial" && voucher.saleType !== "Free Trial") return false;
-    if (filter === "Giveaway" && voucher.saleType !== "Giveaway") return false;
+    if (!inVoucherTile(filter, voucher, onlineCodes)) return false;
 
     if (packageFilter && voucher.packageName !== packageFilter) return false;
     if (!byDate(voucher)) return false;
