@@ -6,8 +6,8 @@
 //    it themselves in Settings ("view" = look only, "edit" = make changes) and close it at any time. The
 //    super admin can give it back to the installer too. The server checks this on every request.
 //  - Only installers the super admin approved (Super admin -> Installers) build for clients at all.
-//  - Never, whatever the access: the owner's password and account, online-access payments,
-//    payment and staff settings, wiping data, or the help-access switch itself (see adapter.ts).
+//  - Never, whatever the access: the owner's sign-in details, where their money goes (payment accounts,
+//    payouts, wallets), staff, wiping data, or the help-access switch itself (see adapter.ts).
 
 import { AGENT_KEYS, PACKAGE_KEYS, VOUCHER_KEYS } from "./staff";
 import { randomInt } from "node:crypto";
@@ -100,7 +100,7 @@ const CLIENT_LOCKED_KEYS = new Set([
 ]);
 /** Adding or setting up routers, and changing the map or the sites. */
 const CLIENT_NEVER = /^\/api\/(provision(\/address)?|routers\/(winbox-arm|map|device-page)|sites\/delete)$/;
-const CONFIG_MESSAGE = "Configuration is done by the person who set up your business. Turn on Support access in Settings so they can do it.";
+const CONFIG_MESSAGE = "Configuration is done by the person who set up your business. They can do it when you let them in (Settings, Support access), or contact HotspotPro under Help & Support.";
 
 /** What the installer may give or keep back. Configuration is not here: it is never the client's. Payments, support
  *  access and the subscription are not here either: those always stay with the owner. */
@@ -159,11 +159,18 @@ export function clientBlock(method: string, pathname: string, body?: unknown, of
   return null;
 }
 
-/** Saved slices an installer may never change. */
-const NEVER_KEYS = new Set(["paymentSettings", "systemUsers", "subscription"]);
+/** Where the client's money goes, and who may sign in: never the installer's to change, also while building. */
+const NEVER_KEYS = new Set(["paymentSettings", "paymentAccounts", "commissionSettings", "agentPayoutSchedule", "agentPayouts", "systemUsers", "rolePermissions", "subscription"]);
+const MONEY_PATHS = /^\/api\/(payouts|agents\/wallet|billing\/method|payments\/paystack-check|business\/referrals)(\/|$)/;
+type Inside = { via?: string; sup?: boolean };
+/** An installer (not the super admin) working in a client's business. */
+const installerInside = (s: Inside) => s.via === "installer" && !s.sup;
+export const installerKeyLocked = (s: Inside, key: string) => installerInside(s) && NEVER_KEYS.has(key);
+/** The client's payment keys are not even shown to them. */
+export const installerKeyHidden = (s: Inside, key: string) => installerInside(s) && (key === "paymentSettings" || key === "paymentAccounts");
 
 /** Why this request is refused for an installer working inside a client's business, or null if it is fine. */
-export function installerBlock(mode: InstallerMode, method: string, pathname: string): string | null {
+export function installerBlock(mode: InstallerMode, method: string, pathname: string, sup = false): string | null {
   if (/^\/api\/(auth\/me|auth\/logout|installer)(\/|$)/.test(pathname)) return null;
   if (NEVER.some((re) => re.test(pathname))) return "Installers cannot use this part of a client's account.";
   const reading = method === "GET" || method === "HEAD";
@@ -171,7 +178,9 @@ export function installerBlock(mode: InstallerMode, method: string, pathname: st
   if (mode === "view") return "View-only help access: the owner has not allowed changes.";
   if (pathname === "/api/state" && method === "DELETE") return "Installers cannot wipe a client's data.";
   const key = pathname.match(/^\/api\/state\/([^/]+)$/)?.[1];
+  if (sup) return null;
   if (key && NEVER_KEYS.has(decodeURIComponent(key))) return "Only the owner can change this setting.";
+  if (MONEY_PATHS.test(pathname)) return "Only the owner can do this: it is about their money.";
   if (/^\/api\/access(\/|$)/.test(pathname)) return "Only the owner pays for online access.";
   return null;
 }

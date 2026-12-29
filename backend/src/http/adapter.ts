@@ -146,7 +146,7 @@ export async function handleHttp(req: IncomingMessage, res: ServerResponse): Pro
     // An installer inside a client's business: some parts are never theirs, and view-only access changes nothing.
     const installerRefusal =
       session?.via === "installer"
-        ? installerBlock(session.ro ? "view" : "edit", method, url.pathname)
+        ? installerBlock(session.ro ? "view" : "edit", method, url.pathname, session.sup)
         : session?.role === "admin" && !session.sup && session.tid && isHandedOverClient(getTenant(session.tid))
           ? clientBlock(method, url.pathname, url.pathname === "/api/routers/jobs" && body ? safeJson(body) : undefined, clientOffOf(getTenant(session.tid))) // the owner of a business that was set up for them
           : null;

@@ -28,7 +28,7 @@ const KINDS: { id: RequestItem["kind"]; label: string; page: string; open: strin
   { id: "isp", label: "ISP bills", page: "/super-admin/isp", open: "Open ISP bills", icon: ReceiptText },
   { id: "installer", label: "Installers", page: "/super-admin/installers", open: "Open application", icon: HardHat },
   { id: "review", label: "Device reviews", page: "/super-admin/reviews", open: "Open review", icon: Star },
-  { id: "password", label: "Forgotten passwords", page: "", open: "", icon: KeyRound },
+  { id: "password", label: "Password links", page: "", open: "", icon: KeyRound },
   { id: "gateway", label: "Payment gateways", page: "", open: "", icon: CreditCard },
 ];
 /** The page for one request. An order or an invoice opens that person's own one. */

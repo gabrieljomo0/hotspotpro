@@ -64,6 +64,9 @@ export function isClientView(me: Me | null | undefined) {
 /** A business that was set up for its owner: they (and the people they add) never have Configuration. */
 export const noConfiguration = (me: Me | null | undefined) => !!me?.managed || !!me?.setUpFor;
 
+/** An installer is inside a client's business: where the money goes and who signs in stay with its owner. */
+export const moneyIsTheirs = (me: Me | null | undefined) => !!me?.installerView && !me.super;
+
 /** Pages of each part the installer can keep back. The subscription, payments and support access always stay with the owner. */
 const PART_PAGES: Record<ClientPart, string[]> = {
   vouchers: ["/dashboards/vouchers"],

@@ -28,7 +28,7 @@ export async function GET(request: Request) {
   const account = byToken(token);
   if (!account) return NextResponse.json({ message: "This link has expired or was already used. Have an account? Go to sign in and choose \"Forgot password\". New here? Sign up again to get a new link." }, { status: 404 });
   const tenant = getTenant(account.tenantId);
-  return NextResponse.json({ name: account.name ?? "", businessName: tenant?.name ?? "", phone: account.phone ?? "", email: account.email ?? "", allows: account.setupAllows ?? "password" });
+  return NextResponse.json({ name: account.name ?? "", businessName: tenant?.name ?? "", phone: account.phone ?? "", email: account.passwordPending && (account.setupAllows ?? "password") === "password" ? "" : account.email ?? "", allows: account.setupAllows ?? "password", first: !!account.passwordPending });
 }
 
 //   POST { token, password }
@@ -70,7 +70,17 @@ export async function POST(request: Request) {
     if (password.length < 8) return NextResponse.json({ message: "The password must be at least 8 characters." }, { status: 400 });
     if (password.length > 200) return NextResponse.json({ message: "That password is too long." }, { status: 400 });
   }
-  let email = account.email;
+  let email = account.email, extra = account.extraEmails;
+  // A business that was set up for them: the email their installer typed is dropped, and only their own is kept.
+  if (account.passwordPending && allows === "password") {
+    const wanted = String(body.email ?? "").trim().toLowerCase();
+    if (wanted && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(wanted)) return NextResponse.json({ message: "Type a valid email address." }, { status: 400 });
+    if (!wanted && !account.phone) return NextResponse.json({ message: "Type your email address." }, { status: 400 });
+    const other = wanted ? findAccountByEmail(wanted) : null;
+    if (other && other.id !== account.id) return NextResponse.json({ message: "Another account already uses that email." }, { status: 409 });
+    email = wanted;
+    extra = undefined;
+  }
   if (allows !== "password" && typeof body.email === "string" && body.email.trim()) {
     const wanted = body.email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(wanted)) return NextResponse.json({ message: "Type a valid email address." }, { status: 400 });
@@ -82,7 +92,7 @@ export async function POST(request: Request) {
   void _t; void _e; void _p; void _a;
   // A new password signs every other browser out (to the second, like a sign-in's own time); this one gets a fresh sign-in below.
   const signedOutAt = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();
-  saveAccount({ ...rest, email, ...(password ? { passwordHash: hashPassword(password), signedOutAt } : {}), lastLoginAt: new Date().toISOString() });
+  saveAccount({ ...rest, email, extraEmails: extra, ...(password ? { passwordHash: hashPassword(password), signedOutAt } : {}), lastLoginAt: new Date().toISOString() });
   const changed = [email !== account.email ? `email to ${email}` : "", password ? "password" : ""].filter(Boolean).join(" and ");
   addAudit({ type: "owner-password-set", text: `${account.phone || email} ${changed ? `changed their ${changed}` : "used their link"} and signed in`, tenantId: account.tenantId, actor: account.phone || email });
   if (password && !account.passwordPending) tellPasswordChanged(account.tenantId);

@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 
 import { canUse } from "@/components/dashboard/shared/features";
-import { noConfiguration, staffSettingsTab, useMe } from "@/components/dashboard/shared/useMe";
+import { moneyIsTheirs, noConfiguration, staffSettingsTab, useMe } from "@/components/dashboard/shared/useMe";
 
 type Tab = { key: string; label: string; icon: LucideIcon; href?: string };
 
@@ -42,7 +42,7 @@ export function SettingsTabs({ activeTab, children }: { activeTab: string; child
   const me = useMe();
   const client = noConfiguration(me);
   const tabs = [
-    ...TABS.filter((t) => (t.key !== "adverts" || canUse(me, "portal-ads")) && !(client && LOCKED.has(t.key)) && staffSettingsTab(me, t.key)),
+    ...TABS.filter((t) => (t.key !== "adverts" || canUse(me, "portal-ads")) && !(client && LOCKED.has(t.key)) && !(t.key === "payments" && moneyIsTheirs(me)) && staffSettingsTab(me, t.key)),
     // "Support access" is only for a business someone set up for this owner.
     ...(me?.managed ? [{ key: "support-access", label: "Support access", icon: Wrench }] : []),
   ];

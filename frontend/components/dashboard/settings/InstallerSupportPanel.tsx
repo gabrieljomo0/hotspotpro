@@ -8,6 +8,7 @@
 
 import { dateTimeText } from "@/lib/dates";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Lock, Unlock, Wrench } from "lucide-react";
 
 import { SUPPORT_EVENT } from "@/components/dashboard/shared/supportEvent";
@@ -137,6 +138,9 @@ export function InstallerSupportPanel() {
 
       <p className="text-xs text-faint">
         Even with access open, they can never see or change your password and account, your payments and payment settings, your staff accounts, or this switch. What they do is written to your activity log.
+      </p>
+      <p className="text-sm text-ink-2">
+        A problem with your installer, or they do not answer? <Link href="/dashboards/support" className="font-semibold text-ink underline" data-testid="contact-hotspotpro">Contact HotspotPro</Link>: we can set up your routers for you.
       </p>
       {error && <p className="text-sm font-semibold text-[#b91c1c]">{error}</p>}
     </div>

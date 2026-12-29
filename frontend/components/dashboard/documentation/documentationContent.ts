@@ -540,6 +540,7 @@ export const DOCUMENTATION: DocCategory[] = [
           "Handing a business over is for good: it becomes the client's and you can no longer open it.",
           "To work on it again, press Ask for access. The client gets a 6-digit code by text and at the top of their dashboard. Type the code they give you, or wait until they press Confirm.",
           "It then stays open for 24 hours, or until the client turns it off in Settings → Support access.",
+          "The client has their own username (phone or email) and password. Only they set the Mobile Money or bank details that receive the money; an installer never can.",
         ],
       },
     ],

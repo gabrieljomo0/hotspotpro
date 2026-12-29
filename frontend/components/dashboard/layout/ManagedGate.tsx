@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 
-import { isClientView, keptBack, noConfiguration, useMe } from "@/components/dashboard/shared/useMe";
+import { isClientView, keptBack, moneyIsTheirs, noConfiguration, useMe } from "@/components/dashboard/shared/useMe";
 import { canUse, featureOfPath, isTesting, setOwnerPreview, useOwnerPreview } from "@/components/dashboard/shared/features";
 
 const KEPT = [
@@ -21,6 +21,8 @@ const KEPT = [
 ];
 /** Pages under Configuration that stay the owner's: pausing internet, and looking at the network map. (Selling online is Settings → Payments.) */
 const OPEN = ["/dashboards/configuration/pause-internet", "/dashboards/configuration/network-map"];
+/** In a client's business these are not for the installer. */
+const OWNERS_ONLY = ["/dashboards/settings/payments", "/dashboards/settings/users", "/dashboards/settings/roles"];
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
 
 export function ManagedGate({ children }: { children: ReactNode }) {
@@ -59,6 +61,17 @@ export function ManagedGate({ children }: { children: ReactNode }) {
       </button>
     </div>
   );
+  if (moneyIsTheirs(me) && OWNERS_ONLY.some((base) => under(path, base))) {
+    return (
+      <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-line bg-surface p-8 text-center" data-testid="owners-only">
+        <p className="text-lg font-bold text-ink">Only the owner sets this</p>
+        <p className="mt-2 text-sm text-muted">The Mobile Money and bank details that receive the money, and the people who may sign in, are set by the owner of {me?.installerView?.name} in their own account.</p>
+        <Link href="/dashboards" className="mt-5 inline-block rounded-xl border border-line px-4 py-2 text-sm font-bold text-ink-2">
+          Back to dashboard
+        </Link>
+      </section>
+    );
+  }
   if (keptBack(me, path)) {
     return (
       <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-line bg-surface p-8 text-center" data-testid="kept-back">
@@ -87,13 +100,18 @@ export function ManagedGate({ children }: { children: ReactNode }) {
       <p className="text-lg font-bold text-ink">{config ? "Configuration is handled for you" : "Client Sites is not part of this account"}</p>
       <p className="mt-2 text-sm text-muted">
         {config
-          ? "The person who set up your business looks after router settings, sites, the hotspot and the login page. You can still see your routers and the network map, reboot routers and manage users in My Network. If something needs changing, turn on Support access so they can do it."
+          ? "The person who set up your business looks after router settings, sites, the hotspot and the login page. You can still see your routers and the network map, reboot routers and manage users in My Network. If something needs changing, ask them: they send you a request and you let them in. If they do not help you, contact HotspotPro and we do it for you."
           : "This business was set up for you. Everything else, including agents, packages and vouchers, is yours to run."}
       </p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
         {config && me?.managed && (
           <Link href="/dashboards/settings/support-access" className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary">
             Open Support access
+          </Link>
+        )}
+        {config && (
+          <Link href="/dashboards/support" className="rounded-xl border border-line px-4 py-2 text-sm font-bold text-ink-2" data-testid="contact-hotspotpro">
+            Contact HotspotPro
           </Link>
         )}
         <Link href="/dashboards" className="rounded-xl border border-line px-4 py-2 text-sm font-bold text-ink-2">

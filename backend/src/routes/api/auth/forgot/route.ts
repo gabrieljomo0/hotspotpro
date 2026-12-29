@@ -41,7 +41,8 @@ async function sendOwnerLink(account: AccountRecord, login: string, site: string
   saveAccount({ ...account, setupToken: token, setupTokenExpiresMs: Date.now() + LINK_MINUTES * 60_000, setupAllows: "password" });
   const link = `${site}/set-password?t=${token}&reset=1`;
   const first = (account.name || "there").split(" ")[0];
-  const byEmail = async () => account.email.includes("@") && await sendMail(account.email, "Choose a new HotspotPro password",
+  // Before their first password, the email is only what their installer typed: no link goes there.
+  const byEmail = async () => !account.passwordPending && account.email.includes("@") && await sendMail(account.email, "Choose a new HotspotPro password",
         `Hello ${first},\n\nSomeone asked to reset the password for your HotspotPro account.\nChoose a new password here (the link works for one hour):\n${link}\n\nIf it was not you, ignore this email. Your password has not changed.\n`);
   const bySms = async () => !!account.phone && await platformSms(account.phone, `HotspotPro: choose a new password here (works for 1 hour): ${link}`);
   // The way they typed first, then the other one.

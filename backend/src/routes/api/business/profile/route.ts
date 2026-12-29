@@ -45,6 +45,8 @@ export async function PUT(request: Request) {
   const session = sessionFromRequest(request);
   if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 401 });
   const body = (await request.json().catch(() => ({}))) as Partial<Profile>;
+  // The owner's name, email and phone are how they sign in and get a new password: never an installer's to change.
+  if (session.via && !session.sup) { delete body.email; delete body.phone; delete body.name; }
   const businessName = String(body.businessName ?? "").replace(/[<>]/g, "").trim().slice(0, 60);
   const country = String(body.country ?? "").trim();
   const location = String(body.location ?? "").replace(/[<>]/g, "").trim().slice(0, 120);

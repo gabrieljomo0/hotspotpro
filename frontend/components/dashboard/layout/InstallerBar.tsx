@@ -20,7 +20,6 @@ export function InstallerBar() {
   const [me, setMe] = useState<Me | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [link, setLink] = useState("");
   const { routers, packages, businessLocations } = useDashboard();
 
   useEffect(() => {
@@ -59,31 +58,10 @@ export function InstallerBar() {
         return;
       }
       purgeLocalCache();
-      if (data.link) {
-        setLink(data.link);
-        return;
-      }
-      window.location.assign(`${clientSites}?handed=${encodeURIComponent(view.name)}`);
+      window.location.assign(`${clientSites}?handed=${encodeURIComponent(view.name)}${data.sent ? "" : "&unsent=1"}`);
     } finally {
       setBusy(false);
     }
-  }
-
-  if (link) {
-    return (
-      <div className="sticky top-0 z-[60] bg-primary px-4 py-3 text-sm text-on-primary" data-testid="installer-handover-link">
-        <p className="font-bold">Handed over. The text message could not be sent, so give the owner this link to choose their password:</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <code className="break-all rounded bg-white/10 px-2 py-1 text-xs">{link}</code>
-          <button type="button" onClick={() => navigator.clipboard?.writeText(link)} className="rounded-md bg-surface px-3 py-1 text-xs font-bold text-ink">
-            Copy link
-          </button>
-          <button type="button" onClick={() => window.location.assign(clientSites)} className="rounded-md border border-white/40 px-3 py-1 text-xs font-bold">
-            Back to my dashboard
-          </button>
-        </div>
-      </div>
-    );
   }
 
   const steps = [

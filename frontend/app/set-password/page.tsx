@@ -14,7 +14,7 @@ import { isCurrencyCode, setCurrencySettings } from "@/components/dashboard/shar
 import { REGIONS } from "@/lib/regions";
 import { rememberSignIn } from "@/lib/savedLogin";
 
-type Info = { name: string; businessName: string; phone: string; email?: string; allows?: "password" | "email" | "both"; member?: boolean; signup?: boolean; country?: string };
+type Info = { name: string; businessName: string; phone: string; email?: string; allows?: "password" | "email" | "both"; member?: boolean; signup?: boolean; /** Their installer handed them a business: the first password of the account. */ first?: boolean; country?: string };
 
 function SetPassword() {
   const params = useSearchParams();
@@ -57,7 +57,7 @@ function SetPassword() {
       const r = await fetch("/api/auth/set-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, password, ...(info?.allows && info.allows !== "password" ? { email: email.trim() } : {}) }),
+        body: JSON.stringify({ token, password, ...(info?.allows && info.allows !== "password" ? { email: email.trim() } : info?.first ? { email: email.trim() } : {}) }),
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) {
@@ -98,16 +98,16 @@ function SetPassword() {
           <p className="text-sm text-faint">Checking your link…</p>
         ) : (
           <>
-            <p className="text-xl font-black">{info.signup ? "Create your password" : info.allows === "both" ? "Update your email and password" : info.allows === "email" ? "Update your sign-in email" : reset ? "Choose a new password" : `Welcome, ${info.name.split(" ")[0] || "there"}`}</p>
+            <p className="text-xl font-black">{info.signup ? "Create your password" : info.allows === "both" ? "Update your email and password" : info.allows === "email" ? "Update your sign-in email" : reset && !info.first ? "Choose a new password" : `Welcome, ${info.name.split(" ")[0] || "there"}`}</p>
             <p className="mt-1 text-sm text-muted">
               {info.signup ? (
                 <>You will sign in with <strong className="break-words text-ink">{info.email || info.phone}</strong> and this password.</>
-              ) : reset ? (
+              ) : reset && !info.first ? (
                 <>New password for <strong className="text-ink">{info.businessName}</strong>. {info.member ? "Then sign in with it." : "You are signed in as soon as you save it."}</>
               ) : (
                 <>
                   Your WiFi business <strong className="text-ink">{info.businessName}</strong> is ready. Choose a password to sign in.
-                  {info.phone ? ` Next time, sign in with ${info.phone} and this password.` : ""}
+                  {info.phone ? <> Your username is your phone number, <strong className="text-ink">{info.phone}</strong>, or the email below.</> : ""}
                 </>
               )}
             </p>
@@ -118,6 +118,13 @@ function SetPassword() {
                 <label className="block">
                   <span className="mb-1 block text-sm text-ink-2">Email you sign in with</span>
                   <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={input} data-testid="set-email" />
+                </label>
+              )}
+              {info.first && info.allows === "password" && (
+                <label className="block">
+                  <span className="mb-1 block text-sm text-ink-2">Your own email{info.phone ? " (you can leave it empty)" : ""}</span>
+                  <input type="email" autoComplete="email" required={!info.phone} value={email} onChange={(e) => setEmail(e.target.value)} className={input} data-testid="set-own-email" />
+                  <span className="mt-1 block text-xs text-faint">You can sign in with it and get a new password on it, so it must be yours.</span>
                 </label>
               )}
               {info.allows === "email" && <p className="-mt-2 text-xs text-faint">Leave the password boxes empty to keep your current password.</p>}

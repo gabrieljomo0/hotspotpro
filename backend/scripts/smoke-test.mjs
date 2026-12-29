@@ -893,6 +893,10 @@ try {
   const inMe = await json(await send("GET", "/api/auth/me", undefined, inCookie));
   check("me says the installer is inside the client's business", inMe.installerView?.name === "Abena Net" && inMe.installerView?.setup === true && inMe.installer?.home === "/dashboards", JSON.stringify(inMe));
   check("installers never change payment settings", (await send("PUT", "/api/state/paymentSettings", { value: {} }, inCookie)).status === 403);
+  check("nor where any router's money goes, payouts or the agents' share", (await Promise.all(["paymentAccounts", "agentPayoutSchedule", "commissionSettings", "rolePermissions"].map((k) => send("PUT", `/api/state/${k}`, { value: {} }, inCookie)))).every((x) => x.status === 403) && (await send("POST", "/api/payouts", { agentId: "a", amount: 5, phone: "0240000000" }, inCookie)).status === 403 && (await send("POST", "/api/agents/wallet", { agentId: "a", amount: 5 }, inCookie)).status === 403);
+  await send("PUT", "/api/business/profile", { businessName: "Abena Net", country: "Ghana", location: "Accra", email: "stolen@wifi.test", phone: "0249990001", name: "Kwame" }, inCookie);
+  const abenaAfter = await json(await send("GET", "/api/business/profile", undefined, inCookie));
+  check("installers never change how the owner signs in", abenaAfter.location === "Accra" && abenaAfter.email === "" && abenaAfter.phone.endsWith("551112233") && abenaAfter.name === "Abena Client", JSON.stringify(abenaAfter));
   check("installers never wipe a client's data", (await send("DELETE", "/api/state", undefined, inCookie)).status === 403);
   check("installers never touch the help-access switch", (await send("PUT", "/api/business/installer-support", { mode: "edit", hours: null }, inCookie)).status === 403);
   check("installers never change the owner's password", (await send("POST", "/api/auth/password", { current: "x", password: "y-y-y-y-y-y" }, inCookie)).status === 403);
@@ -911,22 +915,31 @@ try {
   // Handover
   r = await send("POST", `/api/installer/clients/${client.id}/dispatch`, {}, inCookie);
   const handed = await json(r);
-  check("the installer hands the business over (link shown when no SMS)", r.status === 200 && handed.client?.handover === "done" && /\/set-password\?t=[0-9a-f]{48}$/.test(handed.link ?? ""), JSON.stringify(handed));
+  check("the installer hands the business over and never sees the password link", r.status === 200 && handed.client?.handover === "done" && handed.sent === false && !JSON.stringify(handed).includes("set-password"), JSON.stringify(handed));
+  const waitingLink = (await json(await send("GET", "/api/super/requests", undefined, superCookie))).items?.find((x) => x.kind === "password" && x.tenantId === client.id);
+  check("a link that could not be sent waits for the super admin", waitingLink?.waiting === true, JSON.stringify(waitingLink));
+  const ownerLink = async () => (await json(await send("POST", `/api/super/tenants/${client.id}/account`, { action: "send-link", allow: "password" }, superCookie))).link;
+  handed.link = await ownerLink();
   check("after handover the installer is out at once", (await kwameRouter(inCookie)) === "Kwame Own Router");
   const reopened = await send("POST", `/api/installer/clients/${client.id}/open`, {}, instCookie);
   check("…and cannot open it or change what the client has", reopened.status === 403 && (await send("PUT", `/api/installer/clients/${client.id}/permissions`, { off: ["agents"] }, instCookie)).status === 403);
   const resent = await json(await send("POST", `/api/installer/clients/${client.id}/dispatch`, {}, instCookie));
-  check("the link can be sent again until the client signs in", !!resent.link && resent.link !== handed.link, JSON.stringify(resent));
+  check("the link can be sent again until the client signs in", resent.success === true && !resent.link, JSON.stringify(resent));
+  resent.link = await ownerLink();
   const token = new URL(resent.link).searchParams.get("t");
   check("an old link stops working", (await send("GET", `/api/auth/set-password?t=${new URL(handed.link).searchParams.get("t")}`)).status === 404);
   const linkInfo = await json(await send("GET", `/api/auth/set-password?t=${token}`));
-  check("the link shows whose business it is", linkInfo.businessName === "Abena Net" && linkInfo.name === "Abena Client", JSON.stringify(linkInfo));
+  check("the link shows whose business it is", linkInfo.businessName === "Abena Net" && linkInfo.name === "Abena Client" && linkInfo.first === true && linkInfo.email === "", JSON.stringify(linkInfo));
   check("the password must be 8 characters", (await send("POST", "/api/auth/set-password", { token, password: "short" })).status === 400);
-  r = await send("POST", "/api/auth/set-password", { token, password: "Abena-Pass-1" });
+  r = await send("POST", "/api/auth/set-password", { token, password: "Abena-Pass-1", email: "abena@wifi.test" });
   const abenaCookie = cookieOf(r);
   check("the client chooses a password and is signed in", r.status === 200 && abenaCookie.length > 0);
   check("the link works only once", (await send("POST", "/api/auth/set-password", { token, password: "Abena-Pass-2" })).status === 404);
   check("the client signs in with the phone", (await send("POST", "/api/auth/login", { email: "0551112233", password: "Abena-Pass-1" })).status === 200);
+  check("…or with their own email", (await send("POST", "/api/auth/login", { email: "abena@wifi.test", password: "Abena-Pass-1" })).status === 200);
+  await send("POST", "/api/auth/forgot", { login: "0551112233" });
+  await new Promise((done) => setTimeout(done, 300));
+  check("they can ask for a new password", (await json(await send("GET", "/api/super/requests", undefined, superCookie))).items?.some((x) => x.kind === "password" && x.tenantId === client.id && x.waiting));
   check("the client sees what the installer built", (await json(await send("GET", "/api/state", undefined, abenaCookie))).docs?.routers?.value?.[0]?.name === "Abena Router");
   check("me tells the dashboard this business was set up for its owner", (await json(await send("GET", "/api/auth/me", undefined, abenaCookie))).managed === true);
   check("a normal owner is not marked as set up by someone", (await json(await send("GET", "/api/auth/me", undefined, amaCookie))).managed === false);
@@ -944,7 +957,14 @@ try {
   check("the client cannot change router settings (Wi-Fi, reprovision, router logins, WinBox)", (await Promise.all(["wifi", "full-provision", "router-user", "remote-winbox", "multiwan"].map((action) => send("POST", "/api/routers/jobs", { ip: "10.9.0.1", action }, abenaCookie)))).every((x) => x.status === 403));
   check("the client can still reboot a router and manage connected users", (await Promise.all(["reboot", "kick-user", "block-user", "unblock-user", "sync-vouchers"].map((action) => send("POST", "/api/routers/jobs", { ip: "10.9.0.1", action, username: "x" }, abenaCookie)))).every((x) => x.status !== 403));
   check("the client cannot change sites, access points or the captive portal", (await Promise.all(["businessLocations", "accessPoints", "masterPortal", "captivePortalConfigs"].map((k) => send("PUT", `/api/state/${k}`, { value: [] }, abenaCookie)))).every((x) => x.status === 403));
-  check("the client can sell online (payment settings are theirs)", (await send("PUT", "/api/state/paymentSettings", { value: { momo: true } }, abenaCookie)).status === 200);
+  check("the client can sell online (payment settings are theirs)", (await send("PUT", "/api/state/paymentSettings", { value: { gateway: "Hubtel", consumerKey: "abena-key" } }, abenaCookie)).status === 200 && (await send("PUT", "/api/state/paymentAccounts", { value: { mode: "one" } }, abenaCookie)).status === 200);
+  const abenaView = `${superCookie}; ${cookieOf(await send("POST", "/api/super/view", { tenantId: client.id }, superCookie))}`;
+  const bySuper = await Promise.all([
+    send("PUT", "/api/state/captivePortalConfigs", { value: {} }, abenaView), send("PUT", "/api/state/businessLocations", { value: [] }, abenaView),
+    send("POST", "/api/provision", { token: "tok-abena-super-1", name: "By super" }, abenaView), send("PUT", "/api/state/paymentAccounts", { value: { mode: "one" } }, abenaView),
+    send("PUT", "/api/state/paymentSettings", { value: { gateway: "Hubtel", consumerKey: "abena-key" } }, abenaView),
+  ]);
+  check("the super admin can configure it and set its payments, without the installer", bySuper.every((x) => x.status !== 403 && x.status < 500), JSON.stringify(bySuper.map((x) => x.status)));
   check("no re-sending once the client has signed in", (await send("POST", `/api/installer/clients/${client.id}/dispatch`, {}, instCookie)).status === 409);
   // Help access: only when the owner lets them in
   check("until the owner agrees the installer is locked out", (await send("POST", `/api/installer/clients/${client.id}/open`, {}, instCookie)).status === 403);
@@ -978,6 +998,7 @@ try {
   check("…but not change anything", (await send("PUT", "/api/state/routers", { value: [] }, helpCookie)).status === 403);
   await send("PUT", "/api/business/installer-support", { mode: "edit", hours: null }, abenaCookie);
   check("with 'can make changes' the installer can fix things", (await send("PUT", "/api/state/routers", { value: [{ ip: "10.9.0.1", name: "Abena Router 2", status: "Online" }] }, helpCookie)).status === 200);
+  check("…but never sees or changes where the money goes", !(await (await send("GET", "/api/state", undefined, helpCookie)).text()).includes("abena-key") && (await send("PUT", "/api/state/paymentAccounts", { value: {} }, helpCookie)).status === 403);
   check("…including setting up a router for the client", (await send("POST", "/api/provision", { token: "tok-abena-new-2", name: "Second" }, helpCookie)).status !== 403);
   check("…and the router console and settings", (await send("POST", "/api/routers/jobs", { ip: "10.9.0.1", script: "/ip address print" }, helpCookie)).status !== 403 && (await send("PUT", "/api/state/businessLocations", { value: [] }, helpCookie)).status === 200);
   const instList = await json(await send("GET", "/api/installer/clients", undefined, instCookie));

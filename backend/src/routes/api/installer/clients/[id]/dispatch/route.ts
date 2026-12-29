@@ -31,9 +31,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const link = `${siteUrl(request)}/set-password?t=${token}`;
   const first = (owner.name || "there").split(" ")[0];
-  const sent = owner.phone
-    ? await platformSms(owner.phone, `Hi ${first}, your WiFi business "${tenant.name}" on HotspotPro is ready. Choose your password and sign in here: ${link}`)
-    : false;
+  const text = `Hi ${first}, your WiFi business "${tenant.name}" on HotspotPro is ready. Your username is your phone number, ${owner.phone}. Choose your password here: ${link}`;
+  const sent = !!owner.phone && await platformSms(owner.phone, text);
+  // Never by email here: the installer typed that address, and it could be their own.
+  // Not even now does the installer see the link: whoever has it chooses the password. The super admin sends it (Requests).
+  const now = listAccounts().find((a) => a.id === owner.id);
+  if (now?.setupToken === token) saveAccount({ ...now, resetAskedAt: sent ? undefined : new Date().toISOString() });
   if (!resend) void welcomeAccount("owner", { phone: owner.phone ?? "", email: owner.email ?? "", name: owner.name ?? "", business: tenant.name }).catch(() => undefined);
   addAudit({
     type: resend ? "installer-handover-resent" : "installer-handover",
@@ -41,8 +44,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     tenantId: id,
     actor: session.email,
   });
-  // The link is only shown to the installer when the text could not be sent, so they can pass it on.
-  const response = NextResponse.json({ success: true, sent, link: sent ? undefined : link, client: clientSummary(getTenant(id)!) });
+  const response = NextResponse.json({ success: true, sent, client: clientSummary(getTenant(id)!) });
   response.cookies.set(viewCookie("", 0));
   return response;
 }

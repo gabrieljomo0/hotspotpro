@@ -6,7 +6,7 @@
 //  - Afterwards it is locked for the person who built it. "Ask for access" sends the client a code: they
 //    pass it on (typed here) or press Confirm in their dashboard, and it opens for a day.
 
-import { HAND_OVER_LABEL, handOverWarning } from "@/components/client-sites/handOverWarning";
+import { HAND_OVER_LABEL, handOverWarning, linkNote } from "@/components/client-sites/handOverWarning";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
@@ -102,11 +102,10 @@ function StatusBadge({ c }: { c: Client }) {
 }
 
 export function ClientSitesManager() {
-  const handedName = useSearchParams().get("handed");
+  const params = useSearchParams(), handedName = params.get("handed");
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState(handedName ? `"${handedName}" was handed over. The owner got a text to choose their password.` : "");
-  const [link, setLink] = useState<{ name: string; url: string } | null>(null);
+  const [notice, setNotice] = useState(handedName ? `"${handedName}" was handed over. ${linkNote(params.get("unsent") !== "1", "the owner")}` : "");
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState("");
   const [form, setForm] = useState({ clientName: "", clientPhone: "", clientEmail: "", businessName: "", off: [] as string[] });
@@ -182,8 +181,7 @@ export function ClientSitesManager() {
     if (!yes) return;
     const body = await call(`hand:${c.id}`, `/api/installer/clients/${encodeURIComponent(c.id)}/dispatch`);
     if (!body) return;
-    if (body.link) setLink({ name: c.clientName, url: body.link });
-    else setNotice(`Sent. ${c.clientName} got a text with the link to choose their password.`);
+    setNotice(linkNote(body.sent, c.clientName));
     await load();
   }
 
@@ -231,18 +229,6 @@ export function ClientSitesManager() {
 
         {notice && <p className="mb-4 rounded-xl bg-surface p-3 text-sm font-semibold text-[#15803d]" data-testid="installer-notice">{notice}</p>}
         {error && <p className="mb-4 rounded-xl bg-surface p-3 text-sm font-semibold text-[#b91c1c]" data-testid="installer-error">{error}</p>}
-        {link && (
-          <div className="mb-4 rounded-xl border-2 border-focus bg-surface p-4 text-sm" data-testid="installer-link">
-            <p className="font-bold">The text could not be sent. Give {link.name} this link to choose their password (it works for 7 days, once):</p>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <code className="break-all rounded bg-soft px-2 py-1 text-xs">{link.url}</code>
-              <button type="button" onClick={() => navigator.clipboard?.writeText(link.url)} className={`${btn} bg-primary text-on-primary`}>
-                Copy link
-              </button>
-            </div>
-          </div>
-        )}
-
         <section className="mb-5 rounded-2xl border border-line bg-surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
