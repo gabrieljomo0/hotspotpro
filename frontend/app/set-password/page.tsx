@@ -10,8 +10,11 @@ import Link from "next/link";
 import { KeyRound } from "lucide-react";
 
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
+import { isCurrencyCode, setCurrencySettings } from "@/components/dashboard/shared/currency";
+import { REGIONS } from "@/lib/regions";
+import { rememberSignIn } from "@/lib/savedLogin";
 
-type Info = { name: string; businessName: string; phone: string; email?: string; allows?: "password" | "email" | "both"; member?: boolean };
+type Info = { name: string; businessName: string; phone: string; email?: string; allows?: "password" | "email" | "both"; member?: boolean; signup?: boolean; country?: string };
 
 function SetPassword() {
   const params = useSearchParams();
@@ -61,7 +64,14 @@ function SetPassword() {
         setError(data.message ?? "Could not save the password.");
         return;
       }
+      if (info?.signup) {
+        await rememberSignIn(true, info.email || info.phone, password);
+        try { window.localStorage.removeItem("hotspotpro:ref"); } catch { /* storage blocked */ }
+      }
       purgeLocalCache();
+      // A new account: prices in the money of the country it was opened from.
+      const money = info?.signup && REGIONS.find((r) => r.country === info.country)?.currency;
+      if (money && isCurrencyCode(money)) setCurrencySettings({ code: money, mode: "manual" });
       window.location.assign(data.redirect ?? "/dashboards");
     } catch {
       setError("Could not reach the server.");
@@ -88,9 +98,11 @@ function SetPassword() {
           <p className="text-sm text-faint">Checking your link…</p>
         ) : (
           <>
-            <p className="text-xl font-black">{info.allows === "both" ? "Update your email and password" : info.allows === "email" ? "Update your sign-in email" : reset ? "Choose a new password" : `Welcome, ${info.name.split(" ")[0] || "there"}`}</p>
+            <p className="text-xl font-black">{info.signup ? "Create your password" : info.allows === "both" ? "Update your email and password" : info.allows === "email" ? "Update your sign-in email" : reset ? "Choose a new password" : `Welcome, ${info.name.split(" ")[0] || "there"}`}</p>
             <p className="mt-1 text-sm text-muted">
-              {reset ? (
+              {info.signup ? (
+                <>You will sign in with <strong className="break-words text-ink">{info.email || info.phone}</strong> and this password.</>
+              ) : reset ? (
                 <>New password for <strong className="text-ink">{info.businessName}</strong>. {info.member ? "Then sign in with it." : "You are signed in as soon as you save it."}</>
               ) : (
                 <>
@@ -110,7 +122,7 @@ function SetPassword() {
               )}
               {info.allows === "email" && <p className="-mt-2 text-xs text-faint">Leave the password boxes empty to keep your current password.</p>}
               <label className="block">
-                <span className="mb-1 block text-sm text-ink-2">New password</span>
+                <span className="mb-1 block text-sm text-ink-2">{info.signup ? "Password" : "New password"}</span>
                 <PasswordInput autoComplete="new-password" required={info.allows !== "email"} minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
               </label>
               <label className="block">
@@ -120,7 +132,7 @@ function SetPassword() {
               <p className="-mt-2 text-xs text-faint">At least 8 characters. Only you will know it; nobody else can see it.</p>
               {error && <p className="text-sm font-semibold text-[#b91c1c]">{error}</p>}
               <button type="submit" disabled={busy} className="h-11 w-full rounded-xl bg-primary text-sm font-bold text-on-primary disabled:opacity-60">
-                {busy ? "Saving…" : info.allows && info.allows !== "password" ? "Save and sign in" : info.member ? "Save password" : "Save password and sign in"}
+                {busy ? "Saving…" : info.allows && info.allows !== "password" ? "Save and sign in" : info.signup ? "Create my account" : info.member ? "Save password" : "Save password and sign in"}
               </button>
             </form>
           </>

@@ -9,6 +9,7 @@ import dynamic from "next/dynamic";
 import { Printer } from "lucide-react";
 
 import { dateTimeText } from "@/lib/dates";
+import { DetailsFirst } from "@/components/dashboard/shared/BusinessDetails";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { NotFoundCard } from "@/components/dashboard/shared/ActionPageLayout";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
@@ -82,14 +83,16 @@ export default function VoucherBatchPage({ params }: { params: Promise<{ batchId
         <VouchersTable key={filter} vouchers={listed} onDelete={deleteVoucher} inBatch title={opened ? `${listed.length} other voucher${listed.length === 1 ? "" : "s"} in this batch` : undefined} />
       </div>
 
-      <GenerateVouchersModal
-        open={generateOpen}
-        onClose={() => setGenerateOpen(false)}
-        appendToBatchId={batch.id}
-        initialPackageName={batch.packageName}
-        initialRouterIps={batch.routerIps}
-        onGenerated={() => setGenerateOpen(false)}
-      />
+      <DetailsFirst open={generateOpen} onClose={() => setGenerateOpen(false)}>
+        <GenerateVouchersModal
+          open={generateOpen}
+          onClose={() => setGenerateOpen(false)}
+          appendToBatchId={batch.id}
+          initialPackageName={batch.packageName}
+          initialRouterIps={batch.routerIps}
+          onGenerated={() => setGenerateOpen(false)}
+        />
+      </DetailsFirst>
     </section>
   );
 }

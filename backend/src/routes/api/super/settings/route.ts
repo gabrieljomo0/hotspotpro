@@ -23,7 +23,7 @@ function services() {
 }
 
 function info() {
-  const { groupInvites: _invites, welcomed: _welcomed, vault: _vault, ...settings } = platformSettings();
+  const { groupInvites: _invites, welcomed: _welcomed, vault: _vault, signups: _signups, ...settings } = platformSettings();
   return {
     settings: { ...settings, signupAlerts: platformSettings().signupAlerts !== false, deviceAlerts: deviceAlertSettings(), publicPages: platformSettings().publicPages === true, watermark: platformSettings().watermarkOn === true },
     services: services(),

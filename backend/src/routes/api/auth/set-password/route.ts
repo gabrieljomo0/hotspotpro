@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { tellPasswordChanged } from "@/server/ownerTexts";
-import { clientIp } from "@/server/limit";
+import { atLimit, clientIp, limited } from "@/server/limit";
+import { openAccount } from "@/server/openAccount";
+import { endSignup, signupByToken } from "@/server/signups";
 import { memberByToken, saveMemberPassword } from "@/server/memberReset";
-import { createSessionToken, hashPassword, recordFailedAttempt, sessionCookie, tooManyAttempts } from "@/server/auth";
-import { addAudit, findAccountByEmail, getTenant, listAccounts, saveAccount } from "@/server/store";
+import { createSessionToken, hashPassword, hashPasswordAsync, recordFailedAttempt, signupOpen, sessionCookie, tooManyAttempts } from "@/server/auth";
+import { addAudit, findAccountByEmail, findAccountByPhone, getTenant, listAccounts, saveAccount } from "@/server/store";
 
 // The link an installer's client gets at handover: choose your password, then you are signed in.
 
@@ -19,8 +21,11 @@ export async function GET(request: Request) {
   // An agent or system user who forgot their password.
   const member = memberByToken(token);
   if (member) return NextResponse.json({ name: member.row.name ?? "", businessName: member.tenant.name ?? "", phone: "", email: member.row.email ?? "", allows: "password", member: true });
+  // Somebody signing up: their account is opened when they save a password.
+  const signup = signupByToken(token);
+  if (signup) return NextResponse.json({ name: "", businessName: "", phone: signup.phone, email: signup.email, allows: "password", signup: true, country: signup.country ?? "" });
   const account = byToken(token);
-  if (!account) return NextResponse.json({ message: "This link has expired or was already used. Go to sign in and choose \"Forgot password\" to get a new one." }, { status: 404 });
+  if (!account) return NextResponse.json({ message: "This link has expired or was already used. Have an account? Go to sign in and choose \"Forgot password\". New here? Sign up again to get a new link." }, { status: 404 });
   const tenant = getTenant(account.tenantId);
   return NextResponse.json({ name: account.name ?? "", businessName: tenant?.name ?? "", phone: account.phone ?? "", email: account.email ?? "", allows: account.setupAllows ?? "password" });
 }
@@ -36,6 +41,21 @@ export async function POST(request: Request) {
     if (chosen.length > 200) return NextResponse.json({ message: "That password is too long." }, { status: 400 });
     // They sign in with it next, so the checks at sign-in (blocked phone, access switched off) still count.
     if (await saveMemberPassword(String(body.token), chosen)) return NextResponse.json({ success: true, redirect: "/login?changed=1" });
+  }
+  if (signupByToken(String(body.token ?? ""))) {
+    const chosen = String(body.password ?? ""), ip = clientIp(request);
+    const no = (message: string, status = 400) => NextResponse.json({ message }, { status });
+    if (chosen.length < 8) return no("The password must be at least 8 characters.");
+    if (chosen.length > 200) return no("That password is too long.");
+    if (!signupOpen()) return no("New sign-ups are switched off on this site. Ask the administrator for an account.", 403);
+    if (atLimit(`registered|${ip}`, 20, 10 * 60_000)) return no("Too many attempts. Wait a few minutes and try again.", 429);
+    const passwordHash = await hashPasswordAsync(chosen);
+    // Read again: meanwhile the button may have been pressed twice.
+    const signup = signupByToken(String(body.token));
+    if (!signup || (signup.email ? findAccountByEmail(signup.email) : findAccountByPhone(signup.phone))) return no("This account is open already. Sign in with your password.", 409);
+    endSignup(signup);
+    limited(`registered|${ip}`, 20, 10 * 60_000);
+    return openAccount({ email: signup.email, phone: signup.phone, passwordHash, ip, country: signup.country, ref: signup.ref, detailsLater: true, redirect: signup.next ?? "/dashboards" });
   }
   const account = byToken(String(body.token ?? ""));
   if (!account) {

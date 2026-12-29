@@ -17,6 +17,7 @@ type Template = { id: string; name: string; language: string; body: string; coun
 type Options = { inboxes: { id: string; name: string }[]; templates: Template[] };
 type Picked = { id: string; fields: string[] };
 const USES: { key: WhatsAppUse; title: string }[] = [
+  { key: "signup", title: "Sign-up link" },
   { key: "welcome", title: "To new accounts" },
   { key: "voucher", title: "To online voucher buyers" },
 ];

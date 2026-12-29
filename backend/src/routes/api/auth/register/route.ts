@@ -1,20 +1,10 @@
 import { atLimit, clientIp, limited } from "@/server/limit";
 import { NextResponse } from "next/server";
-import { alertSuperAdmin } from "@/server/mail";
-import {
-  createAccountWithBusiness,
-  createSessionToken,
-  hashPasswordAsync,
-  safeEqual,
-  sessionCookie,
-  signupOpen,
-  superAdminExists,
-} from "@/server/auth";
-import { addAudit, findAccountByEmail, findAccountByPhone, saveAccount, setState, withTenant } from "@/server/store";
+import { mailConfig } from "@/server/mail";
+import { hashPasswordAsync, safeEqual, signupOpen, superAdminExists } from "@/server/auth";
+import { openAccount, phoneFrom } from "@/server/openAccount";
+import { findAccountByEmail, findAccountByPhone } from "@/server/store";
 import { REGIONS } from "@/server/region";
-import { toInternational } from "@/server/sms";
-import { welcomeAccount } from "@/server/groupInvites";
-import { recordReferral } from "@/server/referrals";
 
 type RegisterBody = {
   name?: string;
@@ -42,8 +32,8 @@ function fail(message: string, status = 400) {
 // Creates an account AND the business it owns, then signs the person in.
 //  - The very first sign-up on a fresh installation becomes the SUPER ADMIN (it needs the
 //    server's HOTSPOTPRO_SETUP_CODE if one is set, so nobody can claim a new site before you).
-//  - After that, anyone may register a business of their own (their data is completely separate)
-//    while the super admin keeps sign-up switched on.
+//  - After that people sign up with an email or phone number and a link (auth/signup). This full form still
+//    works while sign-up is on and the platform cannot send emails yet.
 export async function POST(request: Request) {
   const ip = clientIp(request);
   // Phone networks put many people behind one address, so tries (typing mistakes count) are plenty and new accounts fewer.
@@ -54,6 +44,9 @@ export async function POST(request: Request) {
   if (!signupOpen()) {
     return fail("New sign-ups are switched off on this site. Ask the administrator for an account.", 403);
   }
+
+  // Once emails can be sent, people prove their email or number first (auth/signup).
+  if (!first && mailConfig().ready) return fail("Open the sign-up page again and type your email or phone number.", 409);
 
   const body = (await request.json().catch(() => ({}))) as RegisterBody;
   const name = (body.name ?? "").trim();
@@ -67,13 +60,12 @@ export async function POST(request: Request) {
   }
   const place = REGIONS.find((r) => r.country === body.country);
   if (body.country && !place) return fail("Choose your country.");
-  const typed = String(body.phone ?? body.whatsapp ?? "").replace(/[^0-9+]/g, "").slice(0, 16);
-  // Texts to the owner go out from the platform's own country, so a number from elsewhere keeps its country code.
-  const phone = place && place.country !== "Ghana" && typed.replace(/[^0-9]/g, "").length >= 7 ? `+${toInternational(typed, place.dialCode)}`.slice(0, 16) : typed;
+  const typed = String(body.phone ?? body.whatsapp ?? "").replace(/[^0-9+]/g, "");
+  const phone = phoneFrom(typed, place);
   if (name.length < 2) return fail("Enter your full name.");
-  const hasPhone = phone.replace(/[^0-9]/g, "").length >= 9;
+  const hasPhone = !!phone;
   if (!email) return fail("Enter your email.");
-  if (phone && !hasPhone) return fail("That phone number looks too short.");
+  if (typed && !hasPhone) return fail("That phone number looks too short.");
   if (!EMAIL.test(email)) return fail("That email does not look right.");
   if (hasPhone && findAccountByPhone(phone)) return fail("An account with this phone number already exists. Sign in instead.", 409);
   if (password.length < 8) return fail("The password must be at least 8 characters.");
@@ -85,32 +77,5 @@ export async function POST(request: Request) {
   if (findAccountByEmail(email) || (hasPhone && findAccountByPhone(phone))) return fail("An account with this email or phone number already exists. Sign in instead.", 409);
   if (first && superAdminExists()) first = false;
   limited(`registered|${ip}`, 20, TEN_MINUTES);
-  const account = createAccountWithBusiness({ email, phone: hasPhone ? phone : undefined, password, passwordHash, name, businessName, role: first ? "superadmin" : "admin" });
-  // Signing up also signs them in.
-  saveAccount({ ...account, lastLoginAt: new Date().toISOString() });
-  if (place && account.tenantId) withTenant(account.tenantId, () => setState("region", { country: place.country }, `admin:${account.id}`));
-  // The company name from sign-up is the business name on the dashboard and, if they ticked it, on printed vouchers.
-  if (businessName && account.tenantId) {
-    withTenant(account.tenantId, () =>
-      setState("branding", { businessName, showNameOnVouchers: body.showNameOnVouchers !== false }, `admin:${account.id}`),
-    );
-  }
-  const referrer = !first && body.ref ? recordReferral(account.tenantId, body.ref) : null;
-  if (referrer) addAudit({ type: "referral", text: `${businessName || name} signed up with a referral link`, tenantId: referrer.id, actor: email || phone, ip });
-  const welcomed = first
-    ? { sms: false, email: false }
-    : await welcomeAccount("owner", { phone: hasPhone && body.joinGroup !== false ? phone : "", email, name, business: businessName || name }).catch(() => ({ sms: false, email: false }));
-  console.log(`[auth] ${first ? "SUPER ADMIN" : "business"} account created: ${email || phone}`);
-  addAudit({
-    type: first ? "super-admin-created" : "signup",
-    text: first ? `${email || phone} created the super admin account` : `${email || phone} registered the business "${businessName || name}"`,
-    tenantId: account.tenantId,
-    actor: email || phone,
-    ip,
-  });
-
-  if (!first) void alertSuperAdmin(businessName || name, name, email, phone, referrer?.name ?? null);
-  const response = NextResponse.json({ success: true, role: "admin", super: first, name, email, emailSent: welcomed.email, groupInviteSent: welcomed.sms });
-  response.cookies.set(sessionCookie(createSessionToken({ sub: account.id, role: "admin", email: email || phone, tid: account.tenantId, sup: first || undefined })));
-  return response;
+  return openAccount({ email, phone: hasPhone ? phone : "", passwordHash, ip, name, businessName, showNameOnVouchers: body.showNameOnVouchers, country: place?.country, ref: body.ref, joinGroup: body.joinGroup, first });
 }

@@ -11,6 +11,7 @@ import Link from "next/link";
 import { Bookmark, Building2, Check, Eye, EyeOff, MoreVertical, Pencil, Plus, Share2, Sparkles, Trash2, X } from "lucide-react";
 import { PresetDetails } from "@/components/dashboard/vouchers/PresetPicker";
 
+import { useDetailsMissing } from "@/components/dashboard/shared/BusinessDetails";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { DropdownMenuPortal } from "@/components/dashboard/shared/DropdownMenuPortal";
@@ -85,6 +86,7 @@ export default function VoucherPresetsPage() {
     return result.ok ? result.loginMethod : "code";
   }
 
+  const detailsMissing = useDetailsMissing();
   function submitCreate(draft: Draft) {
     saveVoucherPreset({ ...draft, name: draft.name.trim(), loginMethod: loginFor(draft.routerIps) });
     setCreatingNew(false);
@@ -96,6 +98,8 @@ export default function VoucherPresetsPage() {
   }
 
   function handleGenerate(preset: VoucherPreset) {
+    // The full form asks for the business details first.
+    if (detailsMissing) return router.push("/dashboards/vouchers/create");
     const batch = generateVoucherBatch({
       packageName: preset.packageName,
       reference: "",

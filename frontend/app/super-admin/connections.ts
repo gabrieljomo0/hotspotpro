@@ -1,6 +1,6 @@
 // What /api/super/connections answers (Receive payments and Message setup). Keys are never in it.
 export type Kind = "owner" | "agent" | "installer" | "learner" | "customer";
-export type WhatsAppUse = "welcome" | "voucher";
+export type WhatsAppUse = "signup" | "welcome" | "voucher";
 export type Welcome = { sms: boolean; email: boolean; text: string };
 type KeyInfo = { connected: boolean; source: "saved" | "server" | null; last4: string; at: string | null };
 export type ExtraKey = "remote" | "balancing" | "brand" | "wishes";

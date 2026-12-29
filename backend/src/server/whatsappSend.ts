@@ -1,6 +1,6 @@
 // WhatsApp messages from the platform, through Arkesel's KOVA IQ (developers.arkesel.com, "WhatsApp Business API").
 // WhatsApp only lets a business write first with a template Meta approved, so the super admin picks one approved template
-// for new accounts and one for online voucher buyers, and says what goes in each {{1}}, {{2}}… of it (Message setup).
+// for the sign-up link, one for new accounts and one for online voucher buyers, and says what goes in each {{1}}, {{2}}… of it (Message setup).
 // The token is in the vault. Nothing is sent until it is connected, switched on and a template is chosen.
 
 import crypto from "node:crypto";
@@ -10,6 +10,7 @@ import { readKey } from "./vault";
 
 /** What a template can be used for, and what can be put in it. */
 export const WHATSAPP_USES = {
+  signup: { link: "the link to create their password" },
   welcome: { name: "their first name", business: "the business name" },
   voucher: { code: "the voucher code", package: "the package", from: "the WiFi's name", ref: "the payment number" },
 } as const;
@@ -95,6 +96,7 @@ export async function saveWhatsApp(input: Record<string, unknown>): Promise<{ ok
     const fields = (Array.isArray(want.fields) ? want.fields : []).map(String).slice(0, t.count);
     if (fields.length !== t.count || fields.some((f) => !Object.hasOwn(WHATSAPP_USES[use], f))) return { error: `Say what goes in every place of "${t.name}".` };
     if (use === "voucher" && !fields.includes("code")) return { error: `"${t.name}" has no place for the voucher code.` };
+    if (use === "signup" && !fields.includes("link")) return { error: `"${t.name}" has no place for the link.` };
     templates[use] = { id: t.id, name: t.name, language: t.language, body: t.body, fields };
   }
   const on = input.on === true;

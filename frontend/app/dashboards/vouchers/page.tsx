@@ -11,6 +11,7 @@ import { Trash2, X } from "lucide-react";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { isUsedUp, wasUsed } from "@/components/dashboard/vouchers/usedUp";
 
+import { DetailsFirst } from "@/components/dashboard/shared/BusinessDetails";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { VouchersHeader } from "@/components/dashboard/vouchers/VouchersHeader";
 import { VouchersTable } from "@/components/dashboard/vouchers/VouchersTable";
@@ -316,14 +317,16 @@ function VouchersPageInner() {
 
       <VouchersTable vouchers={shownVouchers} onDelete={deleteVoucher} />
 
-      <GenerateVouchersModal
-        open={generateOpen}
-        onClose={() => setGenerateOpen(false)}
-        onGenerated={(batchId) => {
-          setGenerateOpen(false);
-          router.push(`/dashboards/vouchers/batch/${batchId}`);
-        }}
-      />
+      <DetailsFirst open={generateOpen} onClose={() => setGenerateOpen(false)}>
+        <GenerateVouchersModal
+          open={generateOpen}
+          onClose={() => setGenerateOpen(false)}
+          onGenerated={(batchId) => {
+            setGenerateOpen(false);
+            router.push(`/dashboards/vouchers/batch/${batchId}`);
+          }}
+        />
+      </DetailsFirst>
     </section>
   );
 }

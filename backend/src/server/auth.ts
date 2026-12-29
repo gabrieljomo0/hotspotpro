@@ -103,7 +103,7 @@ export function createAccountWithBusiness(input: {
   id?: string;
 }): AccountRecord {
   const id = input.id ?? `admin-${crypto.randomBytes(4).toString("hex")}`;
-  const tenant = createTenant({ name: input.businessName || input.name || input.email, ownerAccountId: id });
+  const tenant = createTenant({ name: input.businessName || input.name || input.email || input.phone || "", ownerAccountId: id });
   const account: AccountRecord = {
     id,
     email: (input.email ?? "").trim().toLowerCase(),

@@ -319,7 +319,7 @@ export async function POST(request: Request) {
       if (to.replace(/\D/g, "").length < 9) return fail("Enter your phone number.");
       if (!Object.hasOwn(WHATSAPP_USES, use)) return fail("Choose which message to test.");
       if (limited(`whatsapp-test|${guard.sub}`, 5, 60_000)) return fail("Wait a minute before testing again.", 429);
-      const r = await withTenant(me.tenantId, () => sendWhatsApp(use as WhatsAppUse, to, { name: "Ama", business: "Test WiFi", code: "TEST-1234", package: "1 day", from: "Test WiFi", ref: "TEST" }));
+      const r = await withTenant(me.tenantId, () => sendWhatsApp(use as WhatsAppUse, to, { link: "https://example.com/test", name: "Ama", business: "Test WiFi", code: "TEST-1234", package: "1 day", from: "Test WiFi", ref: "TEST" }));
       return r.ok ? NextResponse.json({ ok: true }) : fail(r.detail, 502);
     }
     case "whatsapp-remove":

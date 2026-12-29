@@ -105,8 +105,9 @@ export async function inviteToGroup(kind: ContactKind, phone: string, name: stri
   if (sent[key] || sending.has(person) || CONTACT_KINDS.some((k) => sent[`${k}:${person}`]?.link === link)) return false;
   sending.add(person);
   try {
-    const first = (name.trim() || "there").split(/\s+/)[0]!.slice(0, 30);
-    if (!(await platformSms(phone, WELCOME[kind](first, link)))) return false;
+    const first = name.trim().split(/\s+/)[0]!.slice(0, 30);
+    const text = WELCOME[kind](first || "{name}", link);
+    if (!(await platformSms(phone, first ? text : fill(text, "", "")))) return false;
     setPlatformSettings({ groupInvites: { ...(platformSettings().groupInvites ?? {}), [key]: { at: new Date().toISOString(), link } } });
     return true;
   } finally {
@@ -131,8 +132,12 @@ export function welcomeSettings(): Record<WelcomeKind, Welcome> {
 }
 /** Names are typed by strangers: nothing in them can turn into a web address inside our message. */
 const plain = (v: string, max: number) => v.replace(/[<>/\\:]|\.(?=\S)/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-const fill = (text: string, name: string, business: string) =>
-  text.replaceAll("{name}", plain(name, 60).split(" ")[0] || "there").replaceAll("{business}", plain(business, 40) || "HotspotPro");
+/** Somebody who signed up with only an email or phone has no name yet: the words around it go too ("Welcome to HotspotPro!"). */
+const fill = (text: string, name: string, business: string) => {
+  const first = plain(name, 60).split(" ")[0], shop = plain(business, 40);
+  const named = first ? text.replaceAll("{name}", first) : text.replace(/,?\s*\{name\}/g, "").replace(/^[\s,!.]+/, "");
+  return (shop ? named : named.replace(/ (?:for|with|at) \{business\}/g, "")).replaceAll("{business}", shop || "HotspotPro");
+};
 
 /**
  * Greet a new account: the super admin's welcome by SMS and email (each only if switched on), with the

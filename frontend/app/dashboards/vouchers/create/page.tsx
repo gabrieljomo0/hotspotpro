@@ -14,6 +14,7 @@ import { GroupBox, SectionHead } from "@/components/dashboard/packages/formBits"
 import { CODE_LENGTHS } from "@/components/dashboard/vouchers/codeDefaults";
 
 import { PresetPicker } from "@/components/dashboard/vouchers/PresetPicker";
+import { DetailsFirst } from "@/components/dashboard/shared/BusinessDetails";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { ConnectedAgentBanner } from "@/components/dashboard/agents/ConnectedAgentBanner";
 import type { VoucherCodeFormat, VoucherCountFrom, VoucherLimitBy } from "@/components/dashboard/shared/types";
@@ -49,6 +50,14 @@ import {
 const TEXT_MAX = 10;
 
 export default function CreateVoucherPage() {
+  return (
+    <DetailsFirst>
+      <CreateVoucherForm />
+    </DetailsFirst>
+  );
+}
+
+function CreateVoucherForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const {

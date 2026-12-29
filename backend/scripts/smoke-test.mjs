@@ -1231,6 +1231,11 @@ try {
   c = await conn({ action: "sms", gateway: "arkesel", key: "", senderId: "GreatPJ", enabled: true });
   check("saving without typing the key keeps the saved one", c.body.sms?.saved.arkesel.last4 === "1234" && c.body.sms.senderId === "GreatPJ");
 
+  const nEvil = sentSms().length;
+  await send("POST", "/api/auth/register", { name: "Esi Web", businessName: "Best evil.com/x", email: "esi.web@wifi.test", phone: "0247000012", password: "esi-password-1" }, "", { "x-forwarded-for": "10.99.0.3" });
+  const evil = sentSms().slice(nEvil);
+  check("a business name cannot put a web address in our message", evil.some((m) => m.to && m.text.includes("Best")) && !evil.some((m) => m.text.includes("evil.com")), JSON.stringify(evil));
+
   check("a Gmail sender address is refused", (await conn({ action: "email", from: "me@gmail.com", apiKey: "re_smoketest123" })).status === 400);
   c = await conn({ action: "email", from: "HotspotPro <hello@pj.test>", apiKey: "re_smoketest123" });
   check("email is connected", c.body.email?.connected && c.body.email.last4 === "t123" && !JSON.stringify(c.body).includes("re_smoke"), JSON.stringify(c.body.email));
@@ -1238,11 +1243,18 @@ try {
   await conn({ action: "welcome", kind: "owner", sms: true, email: true, text: "Hi {name}, {business} is ready." });
   await conn({ action: "welcome", kind: "agent", sms: false, email: true, text: "Hi {name}, you now sell for {business}." });
   const n0 = sentSms().length;
-  r = await send("POST", "/api/auth/register", { name: "Adwoa Best", businessName: "Best evil.com/x", email: "adwoa@wifi.test", phone: "0247000011", password: "adwoa-password-1" }, "", { "x-forwarded-for": "10.99.0.2" });
-  const reg = await json(r), got = sentSms().slice(n0), wSms = got.filter((m) => m.to), wMail = got.filter((m) => m.mail?.[0] === "adwoa@wifi.test");
-  check("a new owner gets one text with the welcome and the group link", wSms.length === 1 && wSms[0].text.includes("Hi Adwoa,") && wSms[0].text.includes("PlAtFoRmOwNeRs1") && reg.groupInviteSent === true, JSON.stringify(got));
-  check("a new owner gets one welcome email", wMail.length === 1 && wMail[0].text.includes("Hi Adwoa,") && reg.emailSent === true, JSON.stringify(wMail));
-  check("a business name cannot put a web address in our message", !got.some((m) => m.text.includes("evil.com")), JSON.stringify(got));
+  // Signing up with only a phone number, then with only an email: a link to choose the password, then the welcome.
+  const join = async (login, ip) => {
+    await send("POST", "/api/auth/signup", { login, country: "Ghana" }, "", { "x-forwarded-for": ip });
+    const link = sentSms().at(-1)?.text.match(/set-password\?t=([a-f0-9]+)/)?.[1];
+    return send("POST", "/api/auth/set-password", { token: link, password: "join-password-1" }, "", { "x-forwarded-for": ip });
+  };
+  const byPhone = await json(await join("0247000013", "10.99.0.4")), wSms = sentSms().slice(n0).filter((m) => m.to);
+  check("a new owner gets the link by text, then one welcome with the group link", wSms.length === 2 && wSms[0].text.includes("/set-password?t=") && wSms[1].text.startsWith("Hi, HotspotPro is ready.") && wSms[1].text.includes("PlAtFoRmOwNeRs1") && byPhone.groupInviteSent === true, JSON.stringify(wSms));
+  r = await join("adwoa@wifi.test", "10.99.0.2");
+  const adwoaCookie = cookieOf(r), reg = await json(r), wMail = sentSms().slice(n0).filter((m) => m.mail?.[0] === "adwoa@wifi.test");
+  check("a new owner gets the link by email, then one welcome email", wMail.length === 2 && wMail[0].text.includes("/set-password?t=") && wMail[1].text.includes("Hi, HotspotPro is ready.") && reg.emailSent === true, JSON.stringify(wMail));
+  check("they add their name, business and phone afterwards", (await send("PUT", "/api/business/profile", { name: "Adwoa Best", businessName: "Adwoa Net", country: "Ghana", location: "Kumasi", phone: "0247000011" }, adwoaCookie)).status === 200);
   const n1 = sentSms().length;
   const now = (await json(await send("GET", "/api/state/agents", undefined, efuaCookie))).value;
   await saveAgents([...now, { ...newAgent(9, "Active", ""), email: "grp9@wifi.test" }]);

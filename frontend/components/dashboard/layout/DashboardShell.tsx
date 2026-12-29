@@ -17,6 +17,7 @@ import { Toast } from "../shared/Toast";
 import { CurrencyGate } from "../shared/CurrencyGate";
 import { NewApplicationPopup } from "../agents/application/NewApplicationPopup";
 import { useDashboard } from "../context/DashboardContext";
+import { DetailsPopup } from "../shared/BusinessDetails";
 import { SubscriptionReminder } from "./SubscriptionReminder";
 
 function WelcomeNote() {
@@ -101,6 +102,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       <Toast message={controller.toastMessage} />
       <NewApplicationPopup />
       <CurrencyGate />
+      <DetailsPopup />
       {/* Install stays at the bottom of the site only; users can close it. */}
       <InstallAppButton />
     </div>

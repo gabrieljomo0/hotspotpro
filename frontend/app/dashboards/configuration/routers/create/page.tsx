@@ -9,7 +9,6 @@ import { StatusLight } from "@/components/dashboard/routers/StatusLight";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
-import { BusinessProfileGate } from "@/components/dashboard/routers/BusinessProfileGate";
 import { HotspotSizingPanel } from "@/components/dashboard/routers/HotspotSizingPanel";
 import { useRouterSetups, type RouterSetup } from "@/components/dashboard/routers/useRouterSetups";
 import {
@@ -1498,8 +1497,6 @@ function Seg<T extends string>({
 
 export default function AddRouterPage() {
   return (
-    <BusinessProfileGate>
-      <AddRouterForm />
-    </BusinessProfileGate>
+    <AddRouterForm />
   );
 }

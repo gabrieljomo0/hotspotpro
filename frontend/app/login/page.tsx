@@ -157,6 +157,12 @@ function LoginForm() {
     };
   }, [agentLinkId]);
   const place = REGIONS.find((r) => r.country === form.country);
+  // Everybody signs up with an email or phone number only and gets a link to choose a password.
+  // The very first account of a new site (the super admin) uses the full form.
+  const fullForm = registerMode && !!setup?.firstAccount;
+  const quickForm = registerMode && !fullForm;
+  const byPhone = quickForm && /^[+(0-9]/.test(form.email.trim()) && !form.email.includes("@");
+  const [sentTo, setSentTo] = useState<{ how: string; to: string } | null>(null);
   const signupClosed = registerMode && setup?.signupOpen === false;
 
   // The website's guard sent this visitor back here: say why instead of a silent bounce.
@@ -196,6 +202,19 @@ function LoginForm() {
     setLoading(true);
 
     try {
+      if (quickForm) {
+        const wanted = sameSitePath(searchParams.get("next"));
+        const r = await fetch("/api/auth/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ login: form.email.trim(), country: form.country || undefined, ref: referralCode || undefined, next: wanted ?? undefined }),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) setError(data.message ?? "Could not create the account. Try again.");
+        else if (data.link) window.location.assign(sameSitePath(data.link) ?? "/login");
+        else setSentTo({ how: data.sent, to: data.to });
+        return;
+      }
       if (registerMode) {
         if (form.password.length < 8) {
           setError("The password must be at least 8 characters.");
@@ -316,8 +335,8 @@ function LoginForm() {
           {registerMode
             ? signupClosed
               ? "Sign-up is closed"
-              : setup?.firstAccount
-                ? "Create your account"
+              : sentTo
+                ? sentTo.how === "email" ? "Check your email" : `Check your ${sentTo.how}`
                 : "Create your account"
             : agentLinkMode
               ? linkedAgent
@@ -330,8 +349,8 @@ function LoginForm() {
           <p className="mt-3 text-center text-base text-ink-2">Enter your password to continue.</p>
         )}
 
-        {registerMode && !signupClosed && !setup?.firstAccount && (
-          <p className="mt-3 text-center text-base text-ink-2">Set up your hotspot business in a few minutes.</p>
+        {quickForm && !signupClosed && !sentTo && (
+          <p className="mt-3 text-center text-base text-ink-2">Use your email or phone number. Then you create your password.</p>
         )}
 
         {registerMode && !signupClosed && setup?.firstAccount && (
@@ -374,13 +393,25 @@ function LoginForm() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className={`space-y-5 ${signupClosed ? "hidden" : ""}`}>
+        {sentTo && (
+          <div className="space-y-5 text-center" data-testid="signup-sent">
+            <p className="text-base text-ink-2">
+              We sent a link to <strong className="break-words text-ink">{sentTo.to}</strong>. Open it to create your password. It works for 24 hours.
+            </p>
+            {sentTo.how === "email" && <p className="text-sm text-muted">Not there? Look in your spam folder too.</p>}
+            <button type="button" onClick={() => { setSentTo(null); setError(""); }} className="text-sm font-semibold text-ink hover:underline">
+              Send it again or use another
+            </button>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className={`space-y-5 ${signupClosed || sentTo ? "hidden" : ""}`}>
           {registerMode && referralCode && (
             <p data-testid="referral-note" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
               You were invited with referral code <strong>{referralCode.toUpperCase()}</strong>.
             </p>
           )}
-          {registerMode && (
+          {fullForm && (
             <>
               <label className="relative block">
                 <select
@@ -459,7 +490,7 @@ function LoginForm() {
             </>
           )}
 
-          {!registerMode && (
+          {!fullForm && (
             <label className="relative block">
               <input
                 placeholder=" "
@@ -477,7 +508,24 @@ function LoginForm() {
             </label>
           )}
 
-          <label className="relative block">
+          {byPhone && !form.email.trim().startsWith("+") && (
+            <label className="relative block">
+              <select
+                required
+                data-testid="signup-country"
+                autoComplete="country-name"
+                value={form.country}
+                onChange={(event) => setForm({ ...form, country: event.target.value })}
+                className={input}
+              >
+                <option value="">Choose…</option>
+                {REGIONS.map((r) => <option key={r.country} value={r.country}>{r.country} (+{r.dialCode})</option>)}
+              </select>
+              <span className="pointer-events-none absolute left-3 top-0 -translate-y-1/2 bg-surface px-1 text-xs text-muted">Country of this number</span>
+            </label>
+          )}
+
+          {!quickForm && <label className="relative block">
             <div className="relative">
               <input
                 placeholder=" "
@@ -500,7 +548,7 @@ function LoginForm() {
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
-          </label>
+          </label>}
 
           {!registerMode && (
             <p className="-mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -511,9 +559,9 @@ function LoginForm() {
             </p>
           )}
 
-          {registerMode && <p className="-mt-3 px-1 text-xs text-muted">At least 8 characters. Your business details come next, before you add a router.</p>}
+          {fullForm && <p className="-mt-3 px-1 text-xs text-muted">At least 8 characters.</p>}
 
-          {registerMode && setup?.needsSetupCode && (
+          {fullForm && setup?.needsSetupCode && (
             <label className="relative block">
               <input
                 placeholder=" "
@@ -540,7 +588,7 @@ function LoginForm() {
             className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-7 py-3 text-base font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading && <Loader2 size={18} className="animate-spin" />}
-            {registerMode ? "Create account" : "Sign in"}
+            {quickForm ? "Continue" : registerMode ? "Create account" : "Sign in"}
           </button>
           {!agentLinkMode && (registerMode || setup?.signupOpen !== false) && (
             <p className="text-center text-sm text-muted">

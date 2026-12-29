@@ -73,7 +73,7 @@ export async function alertSuperAdmin(business: string, name: string, email: str
     `A new business signed up on HotspotPro.`,
     ``,
     `Business: ${business}`,
-    `Owner: ${name}`,
+    name ? `Owner: ${name}` : "",
     email ? `Email: ${email}` : "",
     phone ? `Phone: ${phone}` : "",
     referredBy ? `Referred by: ${referredBy}` : "",

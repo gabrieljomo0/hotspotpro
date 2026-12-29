@@ -751,6 +751,8 @@ type Root = {
     publicPages?: boolean;
     /** New features released to every business (see features.ts). Missing = not released: super admin only. */
     features?: Record<string, { released: boolean; at?: string; by?: string; checks?: string[]; tenants?: string[] }>;
+    /** People who typed their email or number to sign up and have not opened their link yet (signups.ts). */
+    signups?: { hash: string; email: string; phone: string; country?: string; ref?: string; next?: string; expires: number }[];
     /** Owners' gateway requests the super admin has dealt with ("tenantId:requestId"). */
     handledRequests?: string[];
     /** Email the super admin when a new business signs up (on unless switched off). */
