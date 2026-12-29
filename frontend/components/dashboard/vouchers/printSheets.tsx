@@ -97,7 +97,7 @@ const headLines = (lines: BatchLine[]) => (lines.length === 1 ? 2 : Math.min(lin
 
 const small: CSSProperties = { height: `${HEAD_LINE_MM}mm`, lineHeight: `${HEAD_LINE_MM}mm`, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontSize: "9.5px", color: "#111", margin: 0 };
 
-function PageHead({ part, printed }: { part: Part; printed: string }) {
+function PageHead({ part, printed, agentName = "" }: { part: Part; printed: string; agentName?: string }) {
   const { lines, items } = part;
   const one = lines.length === 1 ? lines[0] : null;
   const say = (...facts: string[]) => facts.filter(Boolean).join(" · ");
@@ -108,11 +108,11 @@ function PageHead({ part, printed }: { part: Part; printed: string }) {
       {one ? (
         <>
           <p style={small}><b>Batch: {one.name}</b> · {say(one.count, one.each, one.total)}</p>
-          <p style={small}>{say(one.packages, one.allows, one.made, printed)}</p>
+          <p style={small}>{say(one.packages, one.allows, one.made, printed)}{agentName && <> · <b>Agent: {agentName}</b></>}</p>
         </>
       ) : (
         <>
-          <p style={small}><b>{lines.length} batches</b> · {say(vouchersText(items.length), `Total ${money(sumOf(items))}`, printed)}</p>
+          <p style={small}><b>{lines.length} batches</b> · {say(vouchersText(items.length), `Total ${money(sumOf(items))}`, printed)}{agentName && <> · <b>Agent: {agentName}</b></>}</p>
           {shown.map((b) => <p key={b.id ?? "none"} style={small}><b>{b.name}</b> · {say(b.count, b.each, b.total, b.packages, b.made)}</p>)}
           {shown.length < lines.length && <p style={small}>and {lines.length - shown.length} more batches</p>}
         </>
@@ -155,7 +155,7 @@ function linedLayout(items: PrintVoucher[], paper: PrintPaper, lines: number, gr
 }
 
 /** The size of the code on a card, before it is scaled. */
-const CODE_PT: Record<PrintDesignId, number> = { "minimal-frame": 11, "dark-band": 11, "wide-ticket": 18, receipt: 13 };
+const CODE_PT: Record<PrintDesignId, number> = { "minimal-frame": 11, "dark-band": 11, "wide-ticket": 18, receipt: 13, "qr-code": 11 };
 
 /** How a design lays out on a paper: card scale and size, cards across and down, how many on one page or slip. */
 export function paperLayout(design: PrintDesignId, paper: PrintPaper, lines = 2, grid: PrintGrid = {}) {
@@ -404,7 +404,7 @@ export function VoucherSheet({ items, design, markOf, paper = "a4", apart = fals
               const more = p < pages.length - 1 || summary;
               return (
                 <div key={p} className="voucher-page" style={{ breakAfter: more ? "page" : "auto", breakInside: "avoid", marginBottom: more || !lastPart ? "6mm" : 0 }}>
-                  <PageHead part={part} printed={printed} />
+                  <PageHead part={part} printed={printed} agentName={part.items[0] && markOf(part.items[0].code).agentName} />
                   {!cards ? <LinedPage items={page} from={p * per} layout={linedLayout(part.items, paper, lines, grid)} /> : (
                     <div style={{ display: "grid", gridTemplateColumns: `repeat(${cards.cols}, ${cards.size.widthMm}mm)`, gap: `${SHEET_GAP_MM}mm`, width: "max-content", zoom: cards.scale }}>
                       {page.map((v, i) => card(v, p * per + i, design as PrintDesignId, cards.size))}

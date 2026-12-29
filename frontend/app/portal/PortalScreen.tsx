@@ -64,6 +64,7 @@ import { AutoRenewTick, RunningOut } from "@/components/portal/RunningOut";
 import { ownCode, WhatYouHave } from "@/components/portal/WhatYouHave";
 import { BoughtCodeShare } from "@/components/portal/BoughtCodeShare";
 import { PortalLoading } from "@/components/portal/PortalLoading";
+import { takeScanned } from "@/lib/scan";
 import { whatsappHref, type PortalBranding } from "@/lib/portalBranding";
 import { AnnouncementBar, type LiveAnnouncement } from "@/components/AnnouncementBar";
 import {
@@ -1941,11 +1942,26 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
     voucherLogin(voucherUsername.trim(), voucherPassword.trim());
   }
 
-  function voucherLogin(username: string, typedPassword: string) {
+  // Came here by scanning the QR code on a printed voucher: signed in with it at once.
+  const scanLogin = useRef(voucherLogin);
+  useEffect(() => { scanLogin.current = voucherLogin; });
+  useEffect(() => {
+    if (!loaded || (!routerToken && !cloudBrand)) return;
+    const timer = window.setTimeout(() => {
+      const scan = takeScanned();
+      if (!scan) return;
+      setVoucherUsername(scan.code);
+      setVoucherPassword(scan.password);
+      scanLogin.current(scan.code, scan.password, true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loaded, routerToken, cloudBrand]);
+
+  function voucherLogin(username: string, typedPassword: string, scanned = false) {
     setVoucherError("");
     setConnectedFromVoucher(false);
 
-    const password = oneLogin ? username : typedPassword;
+    const password = oneLogin && !scanned ? username : typedPassword;
     if (!username) {
       setVoucherError(oneLogin ? "Enter your voucher code." : "Enter the username.");
       return;

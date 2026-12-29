@@ -1,13 +1,16 @@
 "use client";
 
-// Voucher cards for printing. Four designs, each with its own shape and size; the print sheet
+// Voucher cards for printing. Five designs, each with its own shape and size; the print sheet
 // lays them out on A4 using each design's size (widthMm × heightMm, `cols` across). Sizes are in
 // mm/pt so the printout matches the preview exactly. A username-and-password voucher shows the
-// two side by side (Username | Password); a code-only voucher shows just the code.
+// two side by side (Username | Password); a code-only voucher shows just the code. The QR code design also carries
+// a QR code that signs the phone in, for when the code itself can no longer be read.
 
-import type { CSSProperties, ReactNode } from "react";
+import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { qrSquares } from "@/lib/qr";
+import { scanLink } from "@/lib/scan";
 
-export type PrintDesignId = "minimal-frame" | "dark-band" | "wide-ticket" | "receipt";
+export type PrintDesignId = "minimal-frame" | "dark-band" | "wide-ticket" | "receipt" | "qr-code";
 
 export type PrintDesign = {
   id: PrintDesignId;
@@ -35,6 +38,7 @@ export const PRINT_DESIGNS: PrintDesign[] = [
   design({ id: "dark-band", name: "Dark", description: "Small strip, white code on black, yellow price.", tag: "Bold", accent: "#FACC15", widthMm: 39, heightMm: 14.4, cols: 5 }),
   design({ id: "wide-ticket", name: "Big Ticket", description: "Large ticket with how-to-connect steps for new customers.", tag: "Large", accent: "#1D4ED8", widthMm: 97, heightMm: 30, cols: 2 }),
   design({ id: "receipt", name: "Receipt", description: "Till-receipt style with dotted lines and a zigzag edge.", tag: "Receipt", accent: "#111111", widthMm: 62, heightMm: 36, cols: 3 }),
+  design({ id: "qr-code", name: "QR code", description: "The code and a QR code: scan it to connect.", tag: "Scan to connect", accent: "#111111", widthMm: 48.8, heightMm: 24, cols: 4 }),
 ];
 
 /** Saved batches may name a design that no longer exists; they print as Minimal. */
@@ -55,6 +59,10 @@ type CardProps = {
   packageName: string;
   price: string;
   businessName?: string;
+  /** The agent who prints it, small under the name. */
+  agentName?: string;
+  /** What the QR code opens, before the # and the code. */
+  scan?: string;
   validity?: string;
   /** Typed in the browser, it opens the login page when that does not open by itself ("http://shop"). */
   address?: string;
@@ -119,7 +127,7 @@ function Foot({ address, widthMm, pt, color }: { address?: string; widthMm: numb
   if (!address) return null;
   return (
     <div style={{ textAlign: "center", lineHeight: 1.15, whiteSpace: "nowrap" }}>
-      <span data-testid="voucher-address" style={{ fontSize: `${Math.max(2.6, Math.min(pt, widthMm / (address.length * 0.2)))}pt`, fontWeight: 700, color }}>{address}</span>
+      <span data-testid="voucher-address" style={{ display: "block", fontSize: `${Math.max(2.6, Math.min(pt, widthMm / (address.length * 0.2)))}pt`, fontWeight: 700, color }}>{address}</span>
     </div>
   );
 }
@@ -131,6 +139,28 @@ function Num({ n, color = "#111", bg = "transparent", size = 4.6 }: { n?: number
       {n}
     </span>
   );
+}
+
+/** The name on top, with the agent who printed it small below. */
+function Name({ name, agent, style, agentPt }: { name: string; agent?: string; style: CSSProperties; agentPt: number }) {
+  return (
+    <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+      <span style={style}>{name}</span>
+      {agent && <span data-testid="voucher-agent" style={{ ...style, fontSize: `${agentPt}pt`, fontWeight: 600, textTransform: "none", letterSpacing: 0 }}>Agent: {agent}</span>}
+    </span>
+  );
+}
+
+/** A QR code, drawn as one shape so it prints sharp at any size. The paper around it stays white. */
+function Qr({ text, sizeMm }: { text: string; sizeMm: number }) {
+  const [side, path] = useMemo(() => {
+    const m = qrSquares(text) ?? [];
+    let d = "";
+    m.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x]) { const from = x; while (row[x + 1]) x++; d += `M${from} ${y}h${x - from + 1}v1h-${x - from + 1}z`; } });
+    return [m.length, d];
+  }, [text]);
+  if (!side) return null;
+  return <svg data-testid="voucher-qr" data-qr={text} viewBox={`0 0 ${side} ${side}`} shapeRendering="crispEdges" style={{ ...exact, width: `${sizeMm}mm`, height: `${sizeMm}mm`, flexShrink: 0, display: "block" }}><path d={path} fill="#000" /></svg>;
 }
 
 /** The login: one big code, or Username | Password side by side. */
@@ -163,7 +193,7 @@ const tiny = (size: number, extra?: CSSProperties): CSSProperties => ({ fontSize
 const col = (extra?: CSSProperties): CSSProperties => ({ display: "flex", flexDirection: "column", ...extra });
 const row = (extra?: CSSProperties): CSSProperties => ({ display: "flex", alignItems: "center", ...extra });
 
-export function VoucherCardPreview({ number, design: rawDesign, size, code, password = null, packageName, price, businessName = "", validity, address, watermark }: CardProps) {
+export function VoucherCardPreview({ number, design: rawDesign, size, code, password = null, packageName, price, businessName = "", agentName, scan, validity, address, watermark }: CardProps) {
   const spec = { ...designSpec(rawDesign), ...size };
   const accent = spec.accent;
   const valid = validity ? `Valid for ${validity}` : "";
@@ -174,7 +204,7 @@ export function VoucherCardPreview({ number, design: rawDesign, size, code, pass
       <Card spec={spec} number={number} style={{ border: `0.4mm solid ${accent}`, borderRadius: "2mm", display: "flex" }}>
         <Watermark show={watermark} size={4} at={[[68, 10], [88, 31], [47, 62], [88, 62]]} />
         <div style={{ ...exact, width: "26mm", background: accent, color: "#fff", padding: "2mm", ...col({ justifyContent: "space-between" }) }}>
-          <span style={tiny(5.4, { fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.04em" })}>{businessName}</span>
+          <Name name={businessName} agent={agentName} agentPt={4.6} style={tiny(5.4, { fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.04em" })} />
           <div style={col({ gap: "0.5mm" })}>
             <span style={{ fontSize: "14pt", fontWeight: 900, lineHeight: 1 }}>{price}</span>
             <span style={tiny(5.6, { fontWeight: 700 })}>{packageName}</span>
@@ -221,7 +251,7 @@ export function VoucherCardPreview({ number, design: rawDesign, size, code, pass
           }}
         />
         <div style={row({ justifyContent: "space-between" })}>
-          <span style={tiny(5.6, { fontFamily: MONO, fontWeight: 800, textTransform: "uppercase" })}>{businessName}</span>
+          <Name name={businessName} agent={agentName} agentPt={4.8} style={tiny(5.6, { fontFamily: MONO, fontWeight: 800, textTransform: "uppercase" })} />
           <span style={{ fontFamily: MONO, fontSize: "5pt" }}>{number !== undefined ? <>#<Num n={number} size={5} /></> : null}</span>
         </div>
         <div style={dotted} />
@@ -237,13 +267,39 @@ export function VoucherCardPreview({ number, design: rawDesign, size, code, pass
     );
   }
 
+  // QR code: the code to type on the left, the same to scan on the right.
+  if (spec.id === "qr-code") {
+    const qr = Math.min(spec.heightMm - 4.5, spec.widthMm * 0.4), left = spec.widthMm - qr - 6;
+    return (
+      <Card spec={spec} number={number} style={{ border: "0.3mm solid #333", borderRadius: "1.2mm", padding: "1mm 1.8mm 1mm 1.5mm", ...row({ justifyContent: "space-between", gap: "2mm" }) }}>
+        <div style={{ ...col({ justifyContent: "space-between" }), width: `${left}mm`, height: "100%", minWidth: 0 }}>
+          <Name name={businessName} agent={agentName} agentPt={4.4} style={tiny(5.4, { fontWeight: 800 })} />
+          <div>
+            <Login code={code} password={password} widthMm={left} maxPt={13} />
+            <div style={tiny(4.8, { marginTop: "0.8mm" })}>{packageName}</div>
+            <div style={tiny(6, { fontWeight: 800 })}>{price}</div>
+          </div>
+          <div>
+            <div style={tiny(4.2, { color: "#333" })}>{scan ? "Join the Wi-Fi, then scan" : "Join the Wi-Fi, then type the code"}</div>
+            {address && <div data-testid="voucher-address" style={tiny(4.2, { fontWeight: 700 })}>{address}</div>}
+          </div>
+        </div>
+        <div style={col({ alignItems: "center", gap: "0.4mm" })}>
+          {scan && <Qr text={scanLink(scan, code, password)} sizeMm={qr} />}
+          <Num n={number} />
+        </div>
+        <Watermark show={watermark} size={2.8} at={[[28, 30]]} />
+      </Card>
+    );
+  }
+
   // Dark: small strip, white on black.
   if (spec.id === "dark-band") {
     return (
       <Card spec={spec} number={number} style={{ background: "#111", color: "#fff", padding: "0.6mm 1.2mm", ...col({ justifyContent: "space-between" }) }}>
         <Watermark show={watermark} size={2.8} at={password ? [[52, 13], [50, 68]] : [[52, 13], [78, 30], [50, 68]]} color="#fff" />
         <div style={row({ justifyContent: "space-between" })}>
-          <span style={tiny(4, { fontWeight: 700, textTransform: "uppercase", color: "#ddd" })}>{businessName}</span>
+          <Name name={businessName} agent={agentName} agentPt={3.5} style={tiny(4, { fontWeight: 700, textTransform: "uppercase", color: "#ddd" })} />
           <Num n={number} color="#111" bg={accent} />
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "1mm" }}>
@@ -264,7 +320,7 @@ export function VoucherCardPreview({ number, design: rawDesign, size, code, pass
     <Card spec={spec} number={number} style={{ border: "0.3mm dashed #333", padding: "0.6mm 1.2mm", ...col({ justifyContent: "space-between" }) }}>
       <Watermark show={watermark} size={2.8} at={[[62, 13], [16, 70], [84, 70]]} />
       <div style={row({ justifyContent: "space-between" })}>
-        <span style={tiny(4, { color: "#333" })}>{businessName}</span>
+        <Name name={businessName} agent={agentName} agentPt={3.5} style={tiny(4, { color: "#333" })} />
         <Num n={number} />
       </div>
       <div style={row({ justifyContent: "center" })}>

@@ -109,6 +109,9 @@ export function noteRouterSource(token: string, source: string, now = Date.now()
   if (s.sources.size > 5000) for (const [ip, tokens] of s.sources) if ([...tokens.values()].every((at) => now - at > SOURCE_TTL)) s.sources.delete(ip);
 }
 
+/** The routers (their tokens) that called from this public address in the last day. */
+export const routersCallingFrom = (source: string, now = Date.now()) => [...(state().sources.get(source) ?? [])].filter(([, at]) => now - at < SOURCE_TTL).map(([token]) => token);
+
 /** A packet arrived on the flow port, in this NetFlow version (5, 9, 10 = IPFIX; anything else is not a router's). */
 export function notePacket(version: number) {
   const c = state().counts;

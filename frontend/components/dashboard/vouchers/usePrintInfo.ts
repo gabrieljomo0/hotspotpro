@@ -3,16 +3,22 @@
 // What a printed voucher says besides its code: the name of the router it is for (or of its site, or the business) and the address that opens the login page there.
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { useDashboard } from "../context/DashboardContext";
 import type { VoucherName } from "../shared/types";
 
-type Info = { business: string; use?: VoucherName; watermark?: boolean; routers: Record<string, { name: string; pin?: boolean | null; router?: string; site?: string; address: string }> };
+type Info = { business: string; /** What the QR code on a voucher opens, before the # and the code. */ scan?: string; use?: VoucherName; watermark?: boolean; routers: Record<string, { name: string; pin?: boolean | null; router?: string; site?: string; address: string }> };
 export type PrintInfo = { /** The name the owner chose. */ use: VoucherName; sites: boolean; markOf: (code: string, use: VoucherName) => PrintMark; /** The password to print: none where the login page asks for one code only. */ passwordOf: (code: string, password: string | null) => string | null };
-export type PrintMark = { businessName: string; address: string; watermark: boolean };
+export type PrintMark = { businessName: string; address: string; watermark: boolean; scan: string; /** Printed in an agent's portal: that agent, small under the name. */ agentName: string };
 
 /** Undefined while it is being asked for. When it cannot be reached the vouchers still print, with the account's name. */
 export function usePrintInfo(): PrintInfo | undefined {
-  const { branding, vouchers, voucherBatches } = useDashboard();
+  const { branding, vouchers, voucherBatches, agents } = useDashboard();
+  const path = usePathname();
+  // Only what an agent prints carries a name; the owner's own profile there is the business itself.
+  const portalOf = /^\/agent-portal\/([^/]+)/.exec(path ?? "")?.[1];
+  const agent = portalOf ? agents.find((a) => a.id === decodeURIComponent(portalOf)) : undefined;
+  const agentName = agent && !agent.isDefault ? agent.name.trim() : "";
   const [info, setInfo] = useState<Info | null | undefined>(undefined);
   useEffect(() => {
     let alive = true;
@@ -37,6 +43,8 @@ export function usePrintInfo(): PrintInfo | undefined {
       businessName: use === "none" ? "" : (use === "router" && only(rows.map((r) => r.router ?? ""))) || (use !== "business" && site) || business,
       address: only(rows.map((r) => r.address)),
       watermark: info?.watermark ?? false,
+      scan: info?.scan ?? "",
+      agentName,
     };
   };
   const passwordOf: PrintInfo["passwordOf"] = (code, password) => {

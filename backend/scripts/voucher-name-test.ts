@@ -47,6 +47,18 @@ async function main() {
     const tryIt = async (username: string, password: string) => (await login.POST(new Request("http://x.test/api/portal/voucher", { method: "POST", headers: { "content-type": "application/json", "x-hsp-rt": token }, body: JSON.stringify({ username, password, mac: "AA:BB:CC:00:00:01" }) }))).status;
     check("4 characters: the code is not its own password", (await tryIt("ab23", "ab23")) === 401);
     check("4 characters with the password: in", (await tryIt("ab23", "123456")) === 200);
+    // The QR code on a voucher: the short name of the business in it, and what the phone is told.
+    const scan = await import("../src/routes/api/public/scan/route");
+    const sources = await import("../src/server/siteUsage");
+    const link = (await info({})).scan as string, id = link.split("/v/")[1];
+    check("the QR code's address, with nothing private", /^https?:\/\/[^#]+\/v\/[A-Za-z0-9]{7}$/.test(link) && !link.includes(token) && !link.includes(t.id), link);
+    const ask = async (code: string, from: string, of = id) => { const r = await scan.POST(new Request("http://x.test/api/public/scan", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": from }, body: JSON.stringify({ id: of, code }) })); return { status: r.status, body: await r.json() }; };
+    const away = await ask("ABC234", "41.0.0.9");
+    check("scanned somewhere else: which Wi-Fi to join", away.status === 200 && away.body.here === false && away.body.wifi === "Hall" && away.body.login === "http://10.10.0.1/login", away);
+    sources.noteRouterSource(token, "41.0.0.7");
+    const here = await ask("abc234", "41.0.0.7");
+    check("scanned on the Wi-Fi: straight on", here.body.here === true && !JSON.stringify(here.body).includes(token), here);
+    check("unknown voucher or business: nothing is told", (await ask("nope99", "41.0.0.7")).status === 404 && (await ask("abc234", "41.0.0.7", "zzzzzzz")).status === 404);
     check("6 characters: works as before", (await tryIt("abc234", "abc234")) === 200 && (await tryIt("abcd34", "")) === 200);
   });
   console.log(failed ? `${failed} failed` : "all passed");

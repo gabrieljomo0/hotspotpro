@@ -100,7 +100,8 @@ export const DOCUMENTATION: DocCategory[] = [
         title: "Printing and batches",
         summary: "Every batch can be opened, printed or downloaded as a PDF.",
         points: [
-          "A printed voucher carries the address that opens your login page.",
+          "A printed voucher carries the address that opens your login page. What an agent prints in their own portal also carries the agent's name, small under the router's name.",
+          "The QR code design has the code and a QR code. On your Wi-Fi, the customer points the phone's camera at it and is signed in without typing.",
           "Every voucher on a printed sheet carries its number (#1, #2, #3 …) so a sheet can be counted and handed out in order, including reprints of an agent's unsold vouchers.",
           "Move vouchers to another batch, or filter by package, status, date, or online/giveaway.",
         ],

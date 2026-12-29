@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
-import { isCloudRow, isLoginGateway } from "@/server/cloudGateway";
 import { portalConfigFor } from "@/server/hotspotPages";
 import { loginDnsFromName } from "@/server/routeros";
+import { portalOrigin, publicOrigin } from "@/server/provision";
 import { routerRows } from "@/server/routerUsage";
-import { currentTenantIsPro, getState, platformSettings } from "@/server/store";
+import { hasOwnLogin, scanId } from "@/server/scan";
+import { currentTenantId, currentTenantIsPro, getState, platformSettings } from "@/server/store";
 
 // What a printed voucher says besides its code: for each router its own name, its site's and the
 // business name on it, which of them the owner wants printed, the address that opens its login page, whether that page
-// asks for one code or for a username and password, and whether the small HotspotPro watermark is printed (off unless the super admin switches it on).
+// asks for one code or for a username and password, the address a QR code on it opens (followed by # and the code), and whether the small HotspotPro watermark is printed (off unless the super admin switches it on).
 export async function GET(request: Request) {
   if (!sessionFromRequest(request)) return NextResponse.json({ message: "Not signed in." }, { status: 401 });
   const text = (value: unknown) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, 48);
@@ -21,10 +22,10 @@ export async function GET(request: Request) {
   const routers = Object.fromEntries(routerRows().map((r) => {
     const row = r as unknown as { ip: string; name?: string; siteId?: string; dnsName?: string; provisioningToken?: string };
     // Only a MikroTik we set up has the address.
-    const mikrotik = !!row.provisioningToken && !isCloudRow(r) && !isLoginGateway(r);
+    const mikrotik = hasOwnLogin(r);
     // One code, or a username and password? Null: nobody has set up its login page yet.
     const login = portalConfigFor(null, row.ip).authMethod;
     return [row.ip, { pin: login === undefined ? null : login === "PIN Only", router: text(row.name?.split(" (")[0]), site: siteName.get(row.siteId) ?? "", name: text(portalConfigFor(null, row.ip).businessNameOverride) || business, address: mikrotik ? `http://${loginDnsFromName(row.name ?? "", row.dnsName)}` : "" }];
   }));
-  return NextResponse.json({ business, use, watermark: !currentTenantIsPro() && platformSettings().watermarkOn === true, routers }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ business, use, scan: `${portalOrigin(publicOrigin(request))}/v/${scanId(currentTenantId() ?? "")}`, watermark: !currentTenantIsPro() && platformSettings().watermarkOn === true, routers }, { headers: { "Cache-Control": "no-store" } });
 }
