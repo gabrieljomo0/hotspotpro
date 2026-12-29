@@ -13,7 +13,9 @@ import { Download, Pencil, Printer, X } from "lucide-react";
 
 import { PRINT_DESIGNS, designSpec, normalizeDesign, type PrintDesignId } from "./VoucherCardPreview";
 import { usePrintInfo } from "./usePrintInfo";
+import { VOUCHER_NAMES } from "./voucherNames";
 import { useDashboard } from "../context/DashboardContext";
+import type { VoucherName } from "../shared/types";
 import { madeByAgent } from "../agents/agentOwns";
 import { A4_CSS, A4_PAGE, PrintArea, savePrintArea, type PageSize } from "./printArea";
 import { pageCount, ROLL_MARGIN_MM, sheetLayout, useBatchLines, VoucherSheet, type PrintGrid, type PrintPaper, type PrintVoucher, type SheetDesign } from "./printSheets";
@@ -109,8 +111,10 @@ export function VoucherPrintPreview({
   const [mounted, setMounted] = useState(false);
   const [paper, setPaper] = useState<PrintPaper>("a4");
   const [grids, setGrids] = useState<Record<string, PrintGrid>>({});
-  const markOf = usePrintInfo();
-  const known = !!markOf;
+  const info = usePrintInfo();
+  const known = !!info;
+  // Which name is on them: what the owner set, or another one for this print.
+  const [picked, setPicked] = useState<VoucherName | null>(null);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- portals need the browser's document
@@ -192,7 +196,10 @@ export function VoucherPrintPreview({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [printNow, downloadNow, mounted, known]);
 
-  if (!mounted || !markOf) return null;
+  if (!mounted || !info) return null;
+  const nameOn = picked ?? info.use;
+  const markOf = (code: string) => info.markOf(code, nameOn);
+  const said = (use: VoucherName) => { const names = new Set(items.map((v) => info.markOf(v.code, use).businessName)); return names.size === 1 ? [...names][0] : names.size ? "Each its own" : ""; };
   const noAddress = items.length > 0 && items.some((v) => !markOf(v.code).address);
 
   return createPortal(
@@ -219,7 +226,7 @@ export function VoucherPrintPreview({
                 {roll ? `${layout.perPage === 1 ? "one" : layout.perPage} on each slip of ${roll.paper} mm receipt paper` : `${pages} A4 page${pages === 1 ? "" : "s"}`}. This is exactly how they will print.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {mayName && (
                 <button type="button" onClick={() => setNaming(true)} data-testid="print-rename" className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-sm font-semibold text-ink-2 hover:bg-soft">
                   <Pencil size={15} /> Edit batch name
@@ -247,6 +254,11 @@ export function VoucherPrintPreview({
             <span className="text-sm font-semibold text-ink">Design:</span>
             {PRINT_DESIGNS.map((d) => <Pill key={d.id} on={design === d.id} onClick={() => choose(d.id)} testId={`print-design-${d.id}`} label={d.name} hint={designSpec(d.id).tags[1]} />)}
             <Pill on={design === "lined"} onClick={() => choose("lined")} testId="print-design-lined" label="Exercise book" hint="Lines and columns" />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 border-b border-line-soft px-5 py-3" data-testid="print-name">
+            <span className="text-sm font-semibold text-ink">Name on them:</span>
+            {VOUCHER_NAMES.filter((n) => n.id !== "site" || info.sites || nameOn === "site").map((n) => <Pill key={n.id} on={nameOn === n.id} onClick={() => setPicked(n.id)} testId={`print-name-${n.id}`} label={n.label} hint={said(n.id)} />)}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 border-b border-line-soft px-5 py-3" data-testid="print-paper">

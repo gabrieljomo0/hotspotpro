@@ -105,7 +105,6 @@ function LoginForm() {
     password: "",
     setupCode: "",
     businessName: "",
-    nameOnVouchers: true,
   });
 
   // "Remember password": the email or phone comes back by itself, and the password from the phone's own password
@@ -233,7 +232,6 @@ function LoginForm() {
             phone: form.phone,
             email: form.email.trim() || undefined,
             businessName: form.businessName.trim() || undefined,
-            showNameOnVouchers: form.businessName.trim() ? form.nameOnVouchers : undefined,
             password: form.password,
             setupCode: form.setupCode || undefined,
             ref: referralCode || undefined,
@@ -475,18 +473,6 @@ function LoginForm() {
                 />
                 <span className={floatLabel}>Company name (optional)</span>
               </label>
-              {form.businessName.trim() && (
-                <label className="-mt-1 flex cursor-pointer items-center gap-2 text-sm text-ink-2">
-                  <input
-                    type="checkbox"
-                    data-testid="signup-company-on-vouchers"
-                    checked={form.nameOnVouchers}
-                    onChange={(event) => setForm({ ...form, nameOnVouchers: event.target.checked })}
-                    className="h-4 w-4 accent-[var(--color-primary)]"
-                  />
-                  Show it on the vouchers I print
-                </label>
-              )}
             </>
           )}
 

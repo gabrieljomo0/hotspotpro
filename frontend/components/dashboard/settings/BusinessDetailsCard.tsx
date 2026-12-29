@@ -3,6 +3,8 @@
 // Settings → General → Your business. The details customers and agents see, and where they are used. Saving the name also renames the business everywhere on the server
 // (the business list in super admin and the account), not only on this dashboard.
 
+import type { VoucherName } from "../shared/types";
+import { VOUCHER_NAMES } from "../vouchers/voucherNames";
 import { useState } from "react";
 import { Mail, MessageCircle, Phone, Printer, Router, Send, Store, Users } from "lucide-react";
 
@@ -21,7 +23,7 @@ export function BusinessDetailsCard() {
   });
   const [form, setForm] = useState(pick);
   const showContact = branding.showContactOnPortal !== false;
-  const showOnVouchers = branding.showNameOnVouchers !== false;
+  const voucherName: VoucherName = branding.voucherName ?? (branding.showNameOnVouchers === false ? "none" : "router");
   const saved = pick();
   const dirty = (Object.keys(form) as (keyof typeof form)[]).some((k) => (form[k] ?? "").trim() !== (saved[k] ?? "").trim());
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -49,7 +51,7 @@ export function BusinessDetailsCard() {
   }
 
   const uses = [
-    ...(showOnVouchers ? [{ icon: Printer, text: "Printed vouchers" }] : []),
+    ...(voucherName === "business" ? [{ icon: Printer, text: "Printed vouchers" }] : []),
     { icon: Send, text: "Start of texts, if no sender name is set" },
     ...(showContact ? [{ icon: Router, text: "Login pages without their own" }] : []),
     { icon: Users, text: "Agents' voucher alerts and emails" },
@@ -82,21 +84,22 @@ export function BusinessDetailsCard() {
           <input type="email" value={form.supportEmail} onChange={(e) => set("supportEmail", e.target.value)} placeholder="help@yourwifi.com" className={input} />
         </label>
       </div>
-      <label className="mt-4 flex w-fit cursor-pointer items-center gap-3" data-testid="business-name-on-vouchers">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={showOnVouchers}
-          aria-label="Show the business name on printed vouchers"
-          onClick={() => {
-            updateBranding({ showNameOnVouchers: !showOnVouchers });
-            showToast(showOnVouchers ? "Your business name is off your vouchers." : "Your business name will show on your vouchers.");
-          }}
-          className={`relative h-6 w-11 shrink-0 rounded-full transition ${showOnVouchers ? "bg-primary" : "bg-line"}`}
+      <label className="mt-4 flex w-fit flex-wrap items-center gap-3">
+        <span className="flex items-center gap-1.5 text-sm font-semibold text-ink-2">
+          Name on printed vouchers
+          <InfoTip label="About the name on vouchers">
+            The name of the router the vouchers are for, unless you choose another. Vouchers good on several routers carry the name of their site, or
+            your business name. You can still change it each time you print.
+          </InfoTip>
+        </span>
+        <select
+          data-testid="voucher-name"
+          value={voucherName}
+          onChange={(e) => updateBranding({ voucherName: e.target.value as VoucherName, showNameOnVouchers: e.target.value !== "none" })}
+          className="h-10 rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink outline-none focus:border-focus"
         >
-          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${showOnVouchers ? "left-[22px]" : "left-0.5"}`} />
-        </button>
-        <span className="text-sm font-semibold text-ink-2">Show the business name on printed vouchers</span>
+          {VOUCHER_NAMES.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
+        </select>
       </label>
       <label className="mt-3 flex w-fit cursor-pointer items-center gap-3" data-testid="business-contact-on-portal">
         <button

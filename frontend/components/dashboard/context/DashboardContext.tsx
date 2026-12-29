@@ -36,6 +36,7 @@ import { withPastSales } from "../shared/sale";
 import type { RouterTaskKind } from "../routers/routerTasks";
 import { reconcileBatchesFromVouchers } from "../vouchers/reconcileBatches";
 import { loginMethodForRouterIps } from "../vouchers/voucherLoginFromPortal";
+import { codeLengthOf } from "../vouchers/codeDefaults";
 import { VOUCHER_BATCH_MAX, FREE_TRIAL_TOTAL_MAX, capFreeQuantity, freeTrialRemaining, isFreePackage, resolveVoucherQuantity } from "../vouchers/voucherQuantity";
 import { sellingRouterIps } from "../agents/agentOwns";
 import { normalizeVoucherRouterIps } from "../vouchers/voucherRouterScope";
@@ -2179,6 +2180,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       ? existingBatch.reference
       : newBatchName(voucherBatches, input.reference);
 
+    // 4 characters only where a password goes with the code.
+    const portalLogin = loginMethodForRouterIps(scopedRouterIps, getCaptivePortalConfig);
+    const codeLength = codeLengthOf(input.codeLength, portalLogin.ok ? portalLogin.loginMethod : "code");
     function makeCode() {
       const chars =
         input.codeFormat === "numeric"
@@ -2192,7 +2196,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
               : input.codeFormat === "mixed"
                 ? "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
                 : "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      const code = randomText(chars, input.codeLength);
+      const code = randomText(chars, codeLength);
       const prefixCased =
         input.codeFormat === "lowercase" || input.codeFormat === "letters-lower"
           ? input.prefix.toLowerCase()
@@ -2206,7 +2210,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     const taken = new Set([...vouchers, ...voucherTrash.flatMap((entry) => entry.vouchers ?? [])].map((v) => v.code.toLowerCase()));
     const codes = customCode ? [customCode] : uniqueTexts(quantity, taken, makeCode);
     if (!codes) {
-      showToast(`There are not enough different codes with ${input.codeLength} characters. Make the code longer.`);
+      showToast(`There are not enough different codes with ${codeLength} characters. Make the code longer.`);
       return null;
     }
     // Voucher shape must match what that router's captive portal asks customers to type.

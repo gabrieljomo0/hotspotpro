@@ -18,7 +18,7 @@ import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { GroupBox, SectionHead } from "@/components/dashboard/packages/formBits";
 import { DeletePresetDialog } from "@/components/dashboard/vouchers/DeletePresetDialog";
 import { CodeFormatOptions } from "@/components/dashboard/vouchers/CodeFormatOptions";
-import { CODE_FORMATS, CODE_LENGTHS, codeDefaults, codeLengthOf } from "@/components/dashboard/vouchers/codeDefaults";
+import { CODE_FORMATS, codeDefaults, codeLengthOf, codeLengthsFor } from "@/components/dashboard/vouchers/codeDefaults";
 import { loginMethodForRouterIps, portalLoginLabel } from "@/components/dashboard/vouchers/voucherLoginFromPortal";
 import { VOUCHER_BATCH_DEFAULT, VOUCHER_BATCH_MAX } from "@/components/dashboard/vouchers/voucherQuantity";
 import { defaultRouterIpsForPackage, lockedRoutersFor, pickableRoutersForPackage } from "@/components/dashboard/vouchers/voucherRouterScope";
@@ -86,12 +86,14 @@ export default function VoucherPresetsPage() {
   }
 
   function submitCreate(draft: Draft) {
-    saveVoucherPreset({ ...draft, name: draft.name.trim(), loginMethod: loginFor(draft.routerIps) });
+    const loginMethod = loginFor(draft.routerIps);
+    saveVoucherPreset({ ...draft, name: draft.name.trim(), loginMethod, codeLength: codeLengthOf(draft.codeLength, loginMethod) });
     setCreatingNew(false);
   }
 
   function submitEdit(id: string, draft: Draft) {
-    updateVoucherPreset(id, { ...draft, name: draft.name.trim(), loginMethod: loginFor(draft.routerIps) });
+    const loginMethod = loginFor(draft.routerIps);
+    updateVoucherPreset(id, { ...draft, name: draft.name.trim(), loginMethod, codeLength: codeLengthOf(draft.codeLength, loginMethod) });
     setEditingId(null);
   }
 
@@ -194,7 +196,7 @@ export default function VoucherPresetsPage() {
                     packageName: preset.packageName,
                     quantity: preset.quantity,
                     codeFormat: preset.codeFormat,
-                    codeLength: codeLengthOf(preset.codeLength),
+                    codeLength: codeLengthOf(preset.codeLength, "credentials"),
                     prefix: preset.prefix,
                     isGiveaway: preset.isGiveaway,
                     routerIps: preset.routerIps,
@@ -343,8 +345,10 @@ function PresetForm({
   onSave: (draft: Draft) => void;
   onCancel: () => void;
 }) {
-  const { packages, routers, businessLocations } = useDashboard();
+  const { packages, routers, businessLocations, getCaptivePortalConfig } = useDashboard();
   const [d, setD] = useState<Draft>(initial);
+  const portalLogin = loginMethodForRouterIps(d.routerIps, getCaptivePortalConfig);
+  const login = portalLogin.ok ? portalLogin.loginMethod : "code";
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD((cur) => ({ ...cur, [key]: value }));
 
   const pkg = packages.find((p) => p.name === d.packageName);
@@ -461,10 +465,10 @@ function PresetForm({
 
       <GroupBox must={false} note="Leave as they are, or change if you need to.">
         <section className="space-y-3 py-4">
-          <SectionHead step={5} must={false} title="Code" info="Longer codes are harder to guess. The prefix is one letter or number put in front of every code." />
+          <SectionHead step={5} must={false} title="Code" info="Longer codes are harder to guess. 4 characters can be picked only when the router's login page asks for a username and password. The prefix is one letter or number put in front of every code." />
           <Row label="Length">
-            <select aria-label="Code length" value={d.codeLength} onChange={(e) => set("codeLength", Number(e.target.value))} className={smallSelect}>
-              {CODE_LENGTHS.map((n) => (
+            <select aria-label="Code length" value={codeLengthOf(d.codeLength, login)} onChange={(e) => set("codeLength", Number(e.target.value))} className={smallSelect}>
+              {codeLengthsFor(login).map((n) => (
                 <option key={n} value={n}>
                   {n} characters
                 </option>

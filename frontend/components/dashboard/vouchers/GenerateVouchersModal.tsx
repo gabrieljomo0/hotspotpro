@@ -23,7 +23,7 @@ import { X, Sparkles, Wallet, Building2, Plus } from "lucide-react";
 
 import { GroupBox, SectionHead } from "../packages/formBits";
 import { CodeFormatOptions } from "./CodeFormatOptions";
-import { CODE_LENGTHS, codeLengthOf } from "./codeDefaults";
+import { codeLengthOf, codeLengthsFor } from "./codeDefaults";
 
 import { PresetPicker } from "@/components/dashboard/vouchers/PresetPicker";
 import { useDashboard } from "../context/DashboardContext";
@@ -169,7 +169,7 @@ export function GenerateVouchersModal({
     setPackageName(preset.packageName);
     setQuantity(preset.quantity);
     setCodeFormat(preset.codeFormat);
-    setCodeLength(codeLengthOf(preset.codeLength));
+    setCodeLength(codeLengthOf(preset.codeLength, "credentials"));
     setPrefix(preset.prefix);
     setLimitBy(preset.limitBy ?? "both");
     setCountFrom(preset.countFrom ?? "signin");
@@ -262,6 +262,7 @@ export function GenerateVouchersModal({
   const allUnpaid = effectiveRouterIps.length > 0 && effectiveRouterIps.every((ip) => routers.find((r) => r.ip === ip)?.unpaid);
   const portalLogin = loginMethodForRouterIps(effectiveRouterIps, getCaptivePortalConfig);
   const loginMethod = portalLogin.ok ? portalLogin.loginMethod : "code";
+  const realLength = codeLengthOf(codeLength, loginMethod);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -284,7 +285,7 @@ export function GenerateVouchersModal({
       reference,
       quantity: batchQty,
       codeFormat,
-      codeLength,
+      codeLength: realLength,
       prefix: prefix.slice(0, 1),
       note,
       isGiveaway,
@@ -306,7 +307,7 @@ export function GenerateVouchersModal({
         packageName: batchPackageName,
         quantity: batchQty,
         codeFormat,
-        codeLength,
+        codeLength: realLength,
         prefix,
         loginMethod,
         limitBy,
@@ -558,11 +559,11 @@ export function GenerateVouchersModal({
             <GroupBox must={false} testId="voucher-optional" note="Leave as they are, or change if you need to.">
               {!isAgentMode && (
                 <section className="space-y-3 py-4" data-testid="voucher-code-step">
-                  <SectionHead step={4} must={false} title="Code" info="Longer codes are harder to guess. The prefix is one letter or number put in front of every code." />
+                  <SectionHead step={4} must={false} title="Code" info="Longer codes are harder to guess. 4 characters can be picked only when the router's login page asks for a username and password. The prefix is one letter or number put in front of every code." />
                   <div className="grid gap-3 sm:grid-cols-3">
                     <Row label="Length">
-                      <select aria-label="Code length" data-testid="voucher-code-length" value={codeLength} onChange={(event) => setCodeLength(Number(event.target.value))} className={smallSelect}>
-                        {CODE_LENGTHS.map((len) => (
+                      <select aria-label="Code length" data-testid="voucher-code-length" value={realLength} onChange={(event) => setCodeLength(Number(event.target.value))} className={smallSelect}>
+                        {codeLengthsFor(loginMethod).map((len) => (
                           <option key={len} value={len}>
                             {len} characters
                           </option>

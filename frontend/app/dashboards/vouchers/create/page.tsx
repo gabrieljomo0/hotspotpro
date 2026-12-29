@@ -11,7 +11,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Building2, Plus } from "lucide-react";
 import { GroupBox, SectionHead } from "@/components/dashboard/packages/formBits";
-import { CODE_LENGTHS, codeLengthOf } from "@/components/dashboard/vouchers/codeDefaults";
+import { codeLengthOf, codeLengthsFor } from "@/components/dashboard/vouchers/codeDefaults";
 
 import { PresetPicker } from "@/components/dashboard/vouchers/PresetPicker";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -160,7 +160,7 @@ export default function CreateVoucherPage() {
     if (source === "package" && !packageName) return;
     if (routersTouchedManually || routerIps.length > 0 || siteKey) return;
     if (pickable.length === 1) setRouterIps([pickable[0].ip]);
-    else if (groups.length === 1 && groups[0].groupRouters.length === 1) setRouterIps([groups[0].groupRouters[0].ip]);
+    else if (activeGroup?.groupRouters.length === 1) setRouterIps([activeGroup.groupRouters[0].ip]); // shown as chosen, with nothing to tick
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routers, businessLocations, selectedPackage?.id, source]);
 
@@ -186,7 +186,7 @@ export default function CreateVoucherPage() {
     applyPackageDefaults(preset.packageName);
     setQuantity(preset.quantity);
     setCodeFormat(preset.codeFormat);
-    setCodeLength(codeLengthOf(preset.codeLength));
+    setCodeLength(codeLengthOf(preset.codeLength, "credentials"));
     setPrefix(preset.prefix);
     setLimitBy(preset.limitBy ?? "both");
     setCountFrom(preset.countFrom ?? "signin");
@@ -241,8 +241,13 @@ export default function CreateVoucherPage() {
     if (routersTouchedManually) {
       // Keep their pick, but only routers this package may sell on.
       const allowed = new Set(pickableRoutersForPackage(pkg, routers).map((r) => r.ip));
-      if (allowed.size > 0) setRouterIps((current) => current.filter((ip) => allowed.has(ip)));
-      return;
+      const kept = routerIps.filter((ip) => allowed.has(ip));
+      if (allowed.size === 0 || kept.length > 0) {
+        if (allowed.size > 0) setRouterIps(kept);
+        return;
+      }
+      // None of their routers sells this package: start over.
+      setRoutersTouchedManually(false);
     }
     setSiteKey("");
     setRouterIps(defaultRouterIpsForPackage(pkg, routers));
@@ -267,6 +272,7 @@ export default function CreateVoucherPage() {
 
   const portalLogin = loginMethodForRouterIps(routerIps, getCaptivePortalConfig);
   const loginMethod = portalLogin.ok ? portalLogin.loginMethod : "code";
+  const realLength = codeLengthOf(codeLength, loginMethod);
 
   // One text per voucher. The new vouchers take a moment to reach the server, so a "not found" is tried again.
   async function textCodes(codes: string[], phone: string) {
@@ -303,7 +309,7 @@ export default function CreateVoucherPage() {
       reference,
       quantity: batchQty,
       codeFormat,
-      codeLength,
+      codeLength: realLength,
       prefix: prefix.slice(0, 1),
       note: "",
       isGiveaway,
@@ -325,7 +331,7 @@ export default function CreateVoucherPage() {
         packageName: batchPackageName,
         quantity: batchQty,
         codeFormat,
-        codeLength,
+        codeLength: realLength,
         prefix,
         loginMethod,
         limitBy,
@@ -555,11 +561,11 @@ export default function CreateVoucherPage() {
 
         <GroupBox must={false} testId="voucher-optional" note="Leave as they are, or change if you need to.">
           <section className="space-y-3 py-4" data-testid="voucher-code-step">
-            <SectionHead step={4} must={false} title="Code" info="Longer codes are harder to guess. The prefix is one letter or number put in front of every code." />
+            <SectionHead step={4} must={false} title="Code" info="Longer codes are harder to guess. 4 characters can be picked only when the router's login page asks for a username and password. The prefix is one letter or number put in front of every code." />
             <div className="grid gap-3 sm:grid-cols-3">
               <Row label="Length">
-                <select aria-label="Code length" data-testid="voucher-code-length" value={codeLength} onChange={(event) => setCodeLength(Number(event.target.value))} className={smallSelect}>
-                  {CODE_LENGTHS.map((len) => (
+                <select aria-label="Code length" data-testid="voucher-code-length" value={realLength} onChange={(event) => setCodeLength(Number(event.target.value))} className={smallSelect}>
+                  {codeLengthsFor(loginMethod).map((len) => (
                     <option key={len} value={len}>
                       {len} characters
                     </option>

@@ -61,7 +61,7 @@ export async function POST(request: Request) {
   let v = body.username ? findVoucher(body.username) : null;
   const passwordOk = !!v && (
     v.password
-      ? v.password === body.password || body.password === v.code
+      ? v.password === body.password || (v.code.length > 4 && body.password === v.code) // 4 characters alone could be guessed
       : !body.password || body.password === v.code || body.password === body.username
   );
   if (!v || !passwordOk) {
