@@ -68,13 +68,13 @@ export function VoucherTiles({ vouchers, onlineCodes, active, onPick, free = fal
   const tiles = free ? [...TILES, ...FREE_TILES] : TILES;
   const isFree = (t: Tile) => FREE_TILES.includes(t);
   return (
-    <div className={`grid grid-cols-4 gap-1.5 sm:gap-2 ${free ? "min-[1340px]:grid-cols-10" : "lg:grid-cols-8"}`} data-testid="voucher-filters">
+    <div className={`grid grid-cols-4 gap-1.5 sm:gap-2 ${free ? "xl:grid-cols-[repeat(2,minmax(0,1fr))_auto_auto_repeat(4,minmax(0,1fr))]" : "lg:grid-cols-[repeat(2,minmax(0,1fr))_auto_auto_repeat(2,minmax(0,1fr))]"}`} data-testid="voucher-filters">
       {tiles.map((t) => {
         const on = active === t.key || !!t.parts?.some((p) => p.key === active);
         return (
           <div
             key={t.key}
-            className={`flex min-w-0 rounded-xl border bg-surface transition ${t.parts ? "col-span-2" : isFree(t) ? "col-span-2 min-[1340px]:col-span-1" : ""} ${
+            className={`flex min-w-0 rounded-xl border bg-surface transition ${t.parts ? `col-span-2 ${free ? "xl:col-span-1" : "lg:col-span-1"}` : isFree(t) ? "col-span-2 xl:col-span-1" : ""} ${
               on ? "border-focus shadow-sm ring-1 ring-focus" : "border-line hover:border-line-strong"
             }`}
           >
@@ -86,7 +86,7 @@ export function VoucherTiles({ vouchers, onlineCodes, active, onPick, free = fal
               <span className="mt-0.5 block text-xl font-black tabular-nums text-ink sm:text-2xl">{count(t.key)}</span>
             </button>
             {t.parts && (
-              <span className="flex shrink-0 flex-col justify-center gap-0.5 py-1 pr-1">
+              <span className="my-1.5 flex shrink-0 flex-col justify-center divide-y divide-line border-l border-line px-1">
                 {t.parts.map((p) => (
                   <button
                     key={p.key}
@@ -95,7 +95,7 @@ export function VoucherTiles({ vouchers, onlineCodes, active, onPick, free = fal
                     aria-pressed={active === p.key}
                     title={p.hint}
                     data-testid={testId(p.key)}
-                    className={`flex items-center gap-1 rounded-lg px-1 py-1 text-[11px] font-semibold sm:gap-1.5 sm:px-2 sm:text-xs ${active === p.key ? "bg-tint text-ink" : "text-ink-2 hover:bg-soft"}`}
+                    className={`flex items-center gap-1 px-1 py-1 text-[11px] font-semibold sm:px-1.5 ${active === p.key ? "bg-tint text-ink" : "text-ink-2 hover:bg-soft"}`}
                   >
                     <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.dot }} />
                     {p.label}
