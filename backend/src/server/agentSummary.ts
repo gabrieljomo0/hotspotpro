@@ -8,6 +8,7 @@
 // SMS goes through Settings -> SMS. WhatsApp sending is not connected, so WhatsApp summaries are kept
 // in "agentSummaries" for the dashboard to send with one click.
 
+import { ownerId } from "./voucherSide";
 import crypto from "node:crypto";
 import { list, priceOf, type Pkg } from "./packages";
 import { isSale, saleValue, withPastSales } from "./saleRecords";
@@ -64,7 +65,7 @@ export function summaryText(agent: Agent, period: { from: number; to: number; la
   // Given to them alone to sell (they pay you later) vs made by them (already paid for).
   const batchOf = (v: Voucher) => batches.get(v.batchId ?? v.soldBatch?.id ?? "");
   const given = vouchers.filter((v) => v.agentId !== agent.id && batchOf(v)?.assignedAgentIds?.length === 1 && batchOf(v)!.assignedAgentIds![0] === agent.id);
-  const own = vouchers.filter((v) => v.agentId === agent.id);
+  const own = vouchers.filter((v) => v.agentId === agent.id && (agent.id !== ownerId() || (v as { agentSide?: boolean }).agentSide));
   const soldIn = (vs: Voucher[]) => vs.filter((v) => isSale(v) && (v.usedAtMs ?? v.generatedAtMs ?? 0) >= period.from && (v.usedAtMs ?? v.generatedAtMs ?? 0) < period.to);
   const sold = [...soldIn(given), ...soldIn(own)];
   const value = sold.reduce((s, v) => s + price(v), 0);

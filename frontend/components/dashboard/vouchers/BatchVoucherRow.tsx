@@ -3,6 +3,7 @@
 // One voucher in an open batch: a table row on a computer, a card on a phone. Time and data left have a bar;
 // adding more, renewing and the rest are in its three dots.
 
+import { useHolderName } from "./voucherSide";
 import Link from "next/link";
 import { Check, Copy } from "lucide-react";
 import { voucherBatchHref } from "../active-users/ActiveUserActionsMenu";
@@ -15,12 +16,13 @@ import { MeterView, voucherMeters } from "./VoucherAllowance";
 export function BatchVoucherRow({ voucher, columns, ticked, copied, soldAt, onTick, onCopy, onDelete }: {
   voucher: Voucher; /** Which of the two this list shows. */ columns: { time: boolean; data: boolean }; ticked: boolean; copied: boolean; soldAt: string; onTick: () => void; onCopy: () => void; onDelete: (code: string) => void;
 }) {
-  const { findAgent, onlineCodes, outOfRange, packages } = useDashboard();
+  const { holderOf } = useHolderName();
+  const { onlineCodes, outOfRange, packages } = useDashboard();
   const key = voucher.code.toUpperCase();
   const state = voucherState(voucher);
   const online = onlineCodes.has(key);
   const meters = voucherMeters(voucher, packages.find((p) => p.name === voucher.packageName));
-  const agent = findAgent(voucher.agentId)?.name;
+  const agent = holderOf(voucher);
   const who = voucher.redeemerPhone ?? voucher.usedByCustomerId;
   const cell = "px-3 py-3 align-middle max-md:block max-md:p-0";
   const wide = "max-md:col-span-2";

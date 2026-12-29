@@ -3,6 +3,7 @@
 // The top bar's search: finds a router, a customer or a voucher in what this person may already see
 // and opens its page. Ctrl/Cmd + K jumps to it, arrow keys pick, Enter opens, Esc closes.
 
+import { useHolderName } from "../vouchers/voucherSide";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Router as RouterIcon, Search, Ticket, UserRound } from "lucide-react";
@@ -15,6 +16,7 @@ const EACH = 5;
 
 export function TopbarSearch() {
   const { routers, users, vouchers } = useDashboard();
+  const { holderOf } = useHolderName();
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -45,10 +47,10 @@ export function TopbarSearch() {
         key: `u-${getUserId(u)}`, title: getUserId(u), detail: `Customer · ${u.package}`, href: userActionHref(getUserId(u)), icon: UserRound,
       })),
       ...vouchers.filter((v) => has(v.code, v.redeemerPhone)).slice(0, EACH).map((v) => ({
-        key: `v-${v.code}`, title: v.code, detail: `Voucher · ${v.packageName} · ${v.status}`, href: `/dashboards/vouchers/usage/${encodeURIComponent(v.code)}`, icon: Ticket,
+        key: `v-${v.code}`, title: v.code, detail: `${holderOf(v) ? `Agent voucher, ${holderOf(v)}` : "Voucher"} · ${v.packageName} · ${v.status}`, href: `/dashboards/vouchers/usage/${encodeURIComponent(v.code)}`, icon: Ticket,
       })),
     ];
-  }, [q, routers, users, vouchers]);
+  }, [q, routers, users, vouchers, holderOf]);
   const picked = Math.min(at, Math.max(0, hits.length - 1));
 
   function go(hit: Hit | undefined) {

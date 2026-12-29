@@ -100,8 +100,7 @@ export function BatchFigures({ batch, vouchers, filter, onFilter }: { batch: Vou
 }
 
 /** How they were sold and the last 7 days. Closed until someone wants it. */
-export function BatchSalesDetails({ batch }: { batch: VoucherBatch }) {
-  const { vouchers } = useDashboard();
+export function BatchSalesDetails({ batch, vouchers }: { batch: VoucherBatch; vouchers: Voucher[] }) {
   const s = useMemo(() => computeBatchSales(batch, vouchers), [batch, vouchers]);
   if (!s.sold) return null;
   const peak = Math.max(1, ...s.last7Days.map((d) => d.revenue));

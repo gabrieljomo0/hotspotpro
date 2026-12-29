@@ -6,6 +6,9 @@
 // bulk actions (extend access, top up data, pause/disconnect/block many
 // users at once). Individual per-user actions open via ActiveUserActionsMenu.
 
+import { priceLookup } from "../overview/revenueSeries";
+import { money } from "../shared/currency";
+import { isFreeVoucher, saleAmount } from "../shared/sale";
 import { LengthFields, NO_LENGTH, lengthText, minutesOf, type Length } from "@/components/dashboard/shared/LengthFields";
 import { forEachCustomer } from "@/components/dashboard/active-users/bulk";
 import { useState, type MouseEvent } from "react";
@@ -71,6 +74,7 @@ export function ActiveUsersCard({
     voucherBatches,
     agents,
     currentAgent,
+    packages,
   } = useDashboard();
   const idPrefix = hotspotPolicySettings.customerIdPrefix;
 
@@ -90,6 +94,15 @@ export function ActiveUsersCard({
   });
   const users = ofOwner(ownerFilter);
   const showOwners = currentAgent.isDefault && (agents.some((a) => !a.isDefault) || ofOwner("agents").length > 0);
+
+  const prices = priceLookup(packages);
+  /** "Sold by Ama Seller, GH₵ 10" for a customer on an agent's voucher. */
+  const soldBy = (user: (typeof everyone)[number]) => {
+    const names = (sellersOf.get(user) ?? []).map((id) => agents.find((a) => a.id === id)?.name).filter(Boolean);
+    const voucher = voucherOf.get(user.voucherUsername.toLowerCase());
+    if (!names.length || !voucher) return "";
+    return isFreeVoucher(voucher) ? `Free from ${names.join(", ")}` : `Sold by ${names.join(", ")}, ${money(saleAmount(voucher, prices))}`;
+  };
 
   const [open, setOpen] = useState(false); // the whole list, on the dashboard
   const [menuRect, setMenuRect] = useState<DOMRect | null>(null);
@@ -491,7 +504,10 @@ export function ActiveUsersCard({
                     </span>
                   </td>
 
-                  <td className="px-3 py-4">{user.package}</td>
+                  <td className="px-3 py-4">
+                    {user.package}
+                    {showOwners && soldBy(user) && <span className="mt-0.5 block whitespace-nowrap text-[11px] font-semibold text-muted" data-testid="user-sold-by">{soldBy(user)}</span>}
+                  </td>
                   <td className="px-3 py-4 font-mono font-semibold">
                     {user.voucherUsername}
                     <span className="block text-[11px] font-normal text-faint" title="Customer ID">{customerIdFor(user, idPrefix)}</span>

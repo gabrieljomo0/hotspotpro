@@ -4,6 +4,8 @@
 // Unused vouchers and ones customers are on take different actions; each line works on those it fits,
 // and shows how many that is when it is not all of them.
 
+import { madeByAgent } from "../agents/agentOwns";
+import { useHolderName } from "./voucherSide";
 import { useCallback, useState } from "react";
 import { Ban, CalendarX, ChevronDown, Clock, Copy, Database, Download, Gift, Pause, Play, Printer, Repeat, RotateCcw, Send, Tag, Trash2, Undo2, Unlock, UserCheck, type LucideIcon } from "lucide-react";
 import { useDashboard } from "../context/DashboardContext";
@@ -39,6 +41,8 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
   const owner = currentAgent.isDefault;
 
   const pkgOf = (v: Voucher) => packages.find((p) => p.name === v.packageName);
+  const { holders } = useHolderName();
+  const madeByAnAgent = (v: Voucher) => madeByAgent(v, v.agentId) && !batchOf(v)?.givenAtMs;
   const batchOf = (v: Voucher) => voucherBatches.find((b) => b.id === v.batchId);
   const unused = ticked.filter((v) => v.status === "Available");
   // One that expired before anyone used it has nothing to add to.
@@ -57,7 +61,9 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
     unsold: owner ? ticked.filter((v) => v.soldByHandMs && !v.activatedAtMs && v.status === "Used") : [],
     free: owner ? ticked.filter(canBeFree) : [],
     paid: owner ? ticked.filter(canCountAgain) : [],
-    agent: owner ? unused.filter((v) => !v.hold) : [],
+    // What an agent made is theirs for good; what was given can go to another agent, or back.
+    agent: owner ? unused.filter((v) => !v.hold && !madeByAnAgent(v)) : [],
+    back: owner ? unused.filter((v) => !madeByAnAgent(v) && holders(v).length > 0) : [],
     pause: running.filter((v) => !v.hold),
     resume: running.filter((v) => v.hold === "paused"),
     block: [...(owner ? unused : []), ...running].filter((v) => v.hold !== "blocked" && !(v.hold && v.status === "Available")),
@@ -131,6 +137,7 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
               {line(Gift, "amber", "free", fits.free, "Given for free, not sold", does(() => void askFree(fits.free).then((ok) => { if (ok) { onDone(); void voucherAction(codes(fits.free), "free"); } })))}
               {line(Undo2, "plain", "paid", fits.paid, "Not free, count again", does(() => { onDone(); void voucherAction(codes(fits.paid), "paid"); }))}
               {line(UserCheck, "plain", "agent", fits.agent, "Give to an agent", opens("agent", fits.agent))}
+              {line(Undo2, "plain", "take-back", fits.back, "Take back from the agent", asks(`Take back ${many(fits.back.length)}? The agent can no longer sell them.`, "Take back", () => voucherAction(codes(fits.back), "agent", { agentId: "business" }), "calm"))}
             </MenuGroup>
             <MenuGroup>
               {line(Play, "green", "resume", fits.resume, "Resume", does(() => { onDone(); void vouchersAction(codes(fits.resume), "resume"); }))}
@@ -197,7 +204,7 @@ function GiveToAgent({ list, onClose, onDone }: Pop) {
       <form onSubmit={(e) => { e.preventDefault(); if (!agentId) return; onClose(); onDone(); void voucherAction(codes(list), "agent", { agentId }); }}>
         <select value={agentId} onChange={(e) => setAgentId(e.target.value)} aria-label="Agent" data-testid="ticked-agent-name" className={FIELD}>
           <option value="">Choose an agent</option>
-          {choices.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          {choices.map((a) => <option key={a.id} value={a.id}>{a.name}{a.isDefault ? ", agent portal" : ""}</option>)}
         </select>
         <Buttons onClose={onClose} ready={!!agentId} word="Give vouchers" />
       </form>

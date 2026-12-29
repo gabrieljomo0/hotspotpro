@@ -319,6 +319,9 @@ export type VoucherBatch = {
   // Only agents with the "voucher.viewAssignedByAdmin" permission can see
   // batches assigned to them on their own portal.
   assignedAgentIds: string[];
+  /** When it was given to the agent; and the batch it was split from, when only a part was given. */
+  givenAtMs?: number;
+  splitFrom?: string;
   // Admin "deleted" this batch, but chose to keep it visible for the
   // agents it was pushed to — so it's hidden from every admin-facing
   // list (and admin's own direct URL to it 404s) while still showing up

@@ -3,7 +3,8 @@
 // Voucher report: per batch, how many are left to sell, used and expired, and the money made.
 // Filter by when the batch was made and search by batch, package, site or router. Download as PDF.
 
-import { useState } from "react";
+import { SideSwitch, useHolderName, useVoucherSide } from "@/components/dashboard/vouchers/voucherSide";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { Download, Search } from "lucide-react";
 
@@ -15,7 +16,15 @@ import { PeriodPicker, newPeriod, selBounds, type PeriodSel } from "@/components
 import { computeBatchSales } from "@/components/dashboard/vouchers/batchSales";
 
 export default function VoucherTrackingPage() {
-  const { voucherBatches, vouchers, routers, businessLocations, showToast } = useDashboard();
+  return <Suspense fallback={null}><VoucherReport /></Suspense>;
+}
+
+function VoucherReport() {
+  const { side, agentId, vouchers, batches: voucherBatches, allAgents, counts, open } = useVoucherSide();
+  const { holderOf, holders, nameOf } = useHolderName();
+  const theirs = side === "agents";
+  const agentIds = [...new Set(allAgents.vouchers.flatMap(holders))];
+  const { routers, businessLocations, showToast } = useDashboard();
   const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("all"));
   const [nowMs] = useState(() => Date.now());
   const created = selBounds(period, nowMs, 0);
@@ -36,14 +45,15 @@ export default function VoucherTrackingPage() {
   const rows = voucherBatches
     .filter((b) => !b.hiddenFromAdmin)
     .filter((b) => period.id === "all" || (b.createdAtMs >= created.start && b.createdAtMs < created.end))
-    .map((b) => ({ batch: b, sales: computeBatchSales(b, vouchers), where: whereFor(b.routerIps) }))
-    .filter(({ batch, where }) => {
+    .map((b) => ({ batch: b, sales: computeBatchSales(b, vouchers), where: whereFor(b.routerIps), agent: theirs ? holderOf(vouchers.find((v) => v.batchId === b.id)) : "" }))
+    .filter(({ batch, where, agent }) => {
       if (!query) return true;
       const q = query.toLowerCase();
       return (
         batch.reference.toLowerCase().includes(q) ||
         batch.packageName.toLowerCase().includes(q) ||
         where.toLowerCase().includes(q) ||
+        agent.toLowerCase().includes(q) ||
         routerNames(batch.routerIps).some((n) => n.toLowerCase().includes(q))
       );
     });
@@ -60,10 +70,10 @@ export default function VoucherTrackingPage() {
   );
 
   function downloadPdf() {
-    saveTable(`voucher-report-${new Date(nowMs).toISOString().slice(0, 10)}`, "Voucher report", [
-      ["Batch", "Package", "Where", "Created", "Total", "Left", "Used", "Expired", "Used %", "Sales"],
-      ...rows.map(({ batch, sales, where }) => [batch.reference, batch.packageName, where, batch.createdAt, sales.total, sales.available, sales.sold, sales.expired, sales.sellThrough, sales.revenue.toFixed(2)]),
-      ["Total", "", "", "", totals.total, totals.left, totals.used, totals.expired, "", totals.revenue.toFixed(2)],
+    saveTable(`voucher-report-${new Date(nowMs).toISOString().slice(0, 10)}`, theirs ? `Agent vouchers${agentId ? `: ${nameOf(agentId)}` : ""}` : "Voucher report", [
+      ["Batch", ...(theirs ? ["Agent"] : []), "Package", "Where", "Created", "Total", "Left", "Used", "Expired", "Used %", "Sales"],
+      ...rows.map(({ batch, sales, where, agent }) => [batch.reference, ...(theirs ? [agent] : []), batch.packageName, where, batch.createdAt, sales.total, sales.available, sales.sold, sales.expired, sales.sellThrough, sales.revenue.toFixed(2)]),
+      ["Total", ...(theirs ? [""] : []), "", "", "", totals.total, totals.left, totals.used, totals.expired, "", totals.revenue.toFixed(2)],
     ], `${rows.length} batch${rows.length === 1 ? "" : "es"}`, true);
     showToast(`Report downloaded (${rows.length} batch${rows.length === 1 ? "" : "es"}).`);
   }
@@ -77,6 +87,7 @@ export default function VoucherTrackingPage() {
 
   return (
     <section className="w-full">
+      <SideSwitch side={side} counts={counts} onOpen={(to) => open(to)} />
 
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -91,6 +102,12 @@ export default function VoucherTrackingPage() {
               className="h-9 w-64 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
             />
           </div>
+          {theirs && (
+            <select aria-label="Agent" data-testid="report-agent" value={agentId} onChange={(e) => open("agents", e.target.value)} className="h-9 rounded-lg border border-line bg-surface px-2.5 text-sm font-medium text-ink-2 outline-none focus:border-focus">
+              <option value="">All agents</option>
+              {agentIds.map((id) => <option key={id} value={id}>{nameOf(id)}</option>)}
+            </select>
+          )}
           <InfoTip label="About the report">
             Every voucher batch with how many are left, used and expired, and the money made. Pick a period on the right and search by
             batch, package, site or router.
@@ -142,7 +159,7 @@ export default function VoucherTrackingPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line-soft">
-              {rows.map(({ batch, sales, where }) => {
+              {rows.map(({ batch, sales, where, agent }) => {
                 const pct = sales.total > 0 ? Math.round((sales.sold / sales.total) * 100) : 0;
                 return (
                   <tr key={batch.id} className="hover:bg-soft/40">
@@ -150,7 +167,7 @@ export default function VoucherTrackingPage() {
                       <Link href={`/dashboards/vouchers/batch/${batch.id}`} className="font-semibold text-ink hover:underline">
                         {batch.reference}
                       </Link>
-                      <span className="block text-xs text-faint">{batch.packageName}</span>
+                      <span className="block text-xs text-faint">{batch.packageName}{agent && ` · ${agent}`}</span>
                     </td>
                     <td className="px-3 py-2.5 text-xs text-ink-2" title={routerNames(batch.routerIps).join(", ")}>
                       {where}

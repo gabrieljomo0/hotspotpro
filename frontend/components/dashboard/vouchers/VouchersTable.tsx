@@ -3,6 +3,9 @@
 // The list of vouchers, on the Vouchers page and inside a batch: search, one voucher's own actions (three dots),
 // and tick boxes with one Actions menu for all the ticked ones.
 
+import { priceLookup } from "../overview/revenueSeries";
+import { money } from "../shared/currency";
+import { isPaidSale, saleAmount } from "../shared/sale";
 import Link from "next/link";
 import { useState } from "react";
 import { Check, Copy, Search } from "lucide-react";
@@ -32,14 +35,17 @@ export function VouchersTable({
   onDelete,
   inBatch = false,
   title,
+  holderOf,
 }: {
+  /** On the agents' side: whose voucher it is. */
+  holderOf?: (voucher: Voucher) => string;
   vouchers: Voucher[];
   /** On a batch page: rows with time and data left (BatchVoucherRow). */
   inBatch?: boolean;
   title?: string;
   onDelete: (codeOrCodes: string | string[]) => void;
 }) {
-  const { findAgent, onlineCodes, outOfRange, packages, voucherBatches, showToast } = useDashboard();
+  const { onlineCodes, outOfRange, packages, voucherBatches, showToast } = useDashboard();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
@@ -79,6 +85,7 @@ export function VouchersTable({
   // In a batch: no column for something none of its vouchers has.
   const parts = vouchers.map((v) => voucherParts(v, packages.find((p) => p.name === v.packageName)));
   const columns = { time: parts.some((p) => p.time), data: parts.some((p) => p.data) };
+  const prices = priceLookup(packages);
   const ticked = vouchers.filter((v) => selectedCodes.includes(v.code));
 
   function downloadTicked() {
@@ -149,7 +156,7 @@ export function VouchersTable({
               <th className="px-3 py-2.5 font-semibold">Status</th>
               <th className="px-3 py-2.5 font-semibold">Sold as</th>
               <th className="px-3 py-2.5 font-semibold">Customer</th>
-              <th className="px-3 py-2.5 font-semibold">Agent</th>
+              {holderOf && <th className="px-3 py-2.5 font-semibold">Agent</th>}
               <th className="px-3 py-2.5 font-semibold">Created</th>
               <th className="px-3 py-2.5 font-semibold">Sold · first sign-in</th>
               <th className="w-12 px-3 py-2.5" aria-label="Actions" />
@@ -172,7 +179,6 @@ export function VouchersTable({
               if (inBatch) {
                 return <BatchVoucherRow key={voucher.code} columns={columns} voucher={voucher} ticked={selectedCodes.includes(voucher.code)} copied={copiedCode === voucher.code} soldAt={soldWhen(voucher)} onTick={() => toggleSelectOne(voucher.code)} onCopy={() => void handleCopy(voucher.code)} onDelete={onDelete} />;
               }
-              const agent = findAgent(voucher.agentId);
 
               return (
                 <tr
@@ -241,12 +247,13 @@ export function VouchersTable({
                   <td className="px-3 py-2.5 text-xs text-ink-2">
                     {voucher.redeemerPhone ?? (voucher.usedByCustomerId ? <span className="font-mono">{voucher.usedByCustomerId}</span> : "—")}
                   </td>
-                  <td className="px-3 py-2.5 text-xs text-ink-2">{agent?.name ?? "—"}</td>
+                  {holderOf && <td className="px-3 py-2.5 text-xs font-semibold text-ink-2" data-testid="voucher-holder">{holderOf(voucher)}</td>}
                   <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted">{voucher.generatedAt}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-xs" data-testid="voucher-sold-at">
                     {soldWhen(voucher) ? (
                       <>
                         <span className="font-semibold text-ink-2">{soldWhen(voucher)}</span>
+                        {isPaidSale(voucher) && <span className="block font-semibold text-ink" data-testid="voucher-sold-for">{money(saleAmount(voucher, prices))}</span>}
                         {voucher.activatedAtMs && voucher.usedAtMs && voucher.activatedAtMs !== voucher.usedAtMs && (
                           <span className="block text-[11px] text-faint">Signed in {stamp(voucher.activatedAtMs)}</span>
                         )}

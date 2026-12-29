@@ -2,6 +2,7 @@
 // captive portal and vouchers first used on it), customer logins and what happened to the router.
 // Data used per day/month comes from routerUsage (the page already loads it).
 
+import { sellerFinder } from "./voucherSide";
 import { dataText } from "./dataSize";
 import { allPayments, allSessions, getState, usageSnapshot, nasKeyOf, type RadiusSession } from "./store";
 import { region } from "./region";
@@ -82,6 +83,7 @@ export function routerReport(routerIp: string): RouterReport {
   }
   const agents = new Map(list<{ id: string; name?: string }>("agents").map((a) => [a.id, a.name ?? ""]));
   const prices = priceMap(getState("packages")?.value, getState("deletedPackages")?.value);
+  const sellerOf = sellerFinder();
   for (const v of withPastSales(list<Vch>("vouchers"), getState("salesHistory")?.value)) {
     if (!v.activatedAtMs && v.status === "Available") continue; // never used: not sold on any router yet
     if (paidCodes.has(v.code.toLowerCase())) continue; // already counted as an online payment
@@ -99,8 +101,8 @@ export function routerReport(routerIp: string): RouterReport {
       packageName: v.packageName,
       how: "voucher",
       code: v.code,
-      by: agents.get(v.agentId) || (businessPhone(v) ? maskPhone(businessPhone(v)!) : ""),
-      agentId: v.agentId || "",
+      by: agents.get(sellerOf(v)) || (businessPhone(v) ? maskPhone(businessPhone(v)!) : ""),
+      agentId: sellerOf(v),
       free,
     });
   }

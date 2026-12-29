@@ -1,3 +1,4 @@
+import { agentsOf, ownerId } from "@/server/voucherSide";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { agentScope, scopeOf, staffOf } from "@/server/staff";
@@ -6,16 +7,10 @@ import { listOf } from "@/server/directory";
 
 /** An agent's own voucher codes (made by them, in their batches, or sent to them), lower-case. */
 function agentCodes(tenantId: string, agentId: string): Set<string> {
-  type B = { id: string; agentId?: string | null; assignedAgentIds?: string[] };
   type V = { code: string; agentId?: string | null; batchId?: string | null };
-  const batches = new Set(
-    listOf<B>(tenantId, "voucherBatches").filter((b) => b.agentId === agentId || (b.assignedAgentIds ?? []).includes(agentId)).map((b) => b.id),
-  );
-  return new Set(
-    listOf<V>(tenantId, "vouchers")
-      .filter((v) => v.agentId === agentId || (!!v.batchId && batches.has(v.batchId)))
-      .map((v) => String(v.code).toLowerCase()),
-  );
+  const batches = new Map(listOf<{ id: string; assignedAgentIds?: string[] }>(tenantId, "voucherBatches").map((b) => [b.id, b]));
+  const owner = ownerId();
+  return new Set(listOf<V>(tenantId, "vouchers").filter((v) => agentsOf(v, batches, owner).includes(agentId)).map((v) => String(v.code).toLowerCase()));
 }
 
 // Customers online on one router, hour by hour today (from each voucher's on/off history).

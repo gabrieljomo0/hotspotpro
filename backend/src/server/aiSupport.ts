@@ -74,6 +74,8 @@ HOW SALES ARE COUNTED (the same rules on every revenue page)
 - The price is the package price on the voucher.
 - Online sales are vouchers bought on the hotspot page with mobile money; everything else is Walk-in (counter or agent sales). A voucher with no channel counts as Walk-in.
 - The seller is the agent the voucher's batch was pushed to; if there is no agent it is a direct sale by the business.
+- The Vouchers page has two tabs. Business vouchers: the business's own, not given to an agent. Agent vouchers: made by agents or given to them, with each agent's made, given, sold, left and sales; click an agent to see only theirs, per package. Printing, batches and the Report follow the open tab.
+- Giving a batch or vouchers to an agent (batch actions, ticked vouchers, or Assign) moves the unused ones to that one agent and off Business vouchers. Every later sale of them counts for that agent, whoever hands them over. What was sold before stays with the business. "Take back from the agent" returns the unused ones.
 - Each sale belongs to one router: the batch's router if it has one, otherwise the seller's router, otherwise the batch's first router.
 - Source of a sale: made (generated in the dashboard), bought (bought online) or sent (sent to someone).
 - Agent commission = the sale price × the agent's commission rate (the agent's own rate, or the business default). Online "bought" sales earn no agent commission.

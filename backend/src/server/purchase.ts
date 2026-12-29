@@ -148,9 +148,9 @@ export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; 
   return { ok: true, payment };
 }
 
-function defaultAgentId(routerIp: string | null) {
-  const agents = list<{ id: string; routerIp?: string; isDefault?: boolean }>("agents");
-  return (routerIp && agents.find((a) => a.routerIp === routerIp)?.id) || agents.find((a) => a.isDefault)?.id || "";
+/** Bought on the login page: the business sold it, no agent did. */
+function businessId() {
+  return list<{ id: string; isDefault?: boolean }>("agents").find((a) => a?.isDefault)?.id || "";
 }
 
 /**
@@ -210,7 +210,7 @@ export function markPaid(id: string, details: { providerTxId?: string; amount?: 
     generatedAt: new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }),
     generatedAtMs: ms,
     usedAtMs: ms,
-    agentId: defaultAgentId(payment.routerIp),
+    agentId: businessId(),
     batchId: null,
     serverIssuedMs: ms,
     soldPrice: payment.amount,

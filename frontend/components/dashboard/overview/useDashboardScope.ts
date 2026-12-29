@@ -52,16 +52,20 @@ export function useDashboardScope() {
   const scope = useMemo(() => normalizeScope(dashboardScope, options), [dashboardScope, options]);
   const resolved = useMemo(() => resolveScope(scope, data), [scope, data]);
 
-  const scoped = useMemo(
-    () => ({
+  const scoped = useMemo(() => {
+    const mine = vouchersInScope(vouchers, voucherBatches, resolved);
+    // An agent's customers: signed in with that agent's vouchers, not everybody on the router.
+    const codes = resolved.agentId && !resolved.isAdminDirect ? new Set(mine.map((v) => v.code.toLowerCase())) : null;
+    return {
       routers: routersInScope(routers, resolved),
-      users: usersInScope(users, routers, resolved),
-      vouchers: vouchersInScope(vouchers, voucherBatches, resolved),
+      users: codes ? users.filter((u) => codes.has(u.voucherUsername.toLowerCase())) : usersInScope(users, routers, resolved),
+      vouchers: mine,
       // The same, with past sales whose voucher was deleted: for anything that counts money.
       sales: vouchersInScope(salesVouchers, voucherBatches, resolved),
       activity: activityInScope(activityLog, resolved, data),
       unattributedVouchers: unattributedVoucherCount(vouchers, voucherBatches, resolved),
-    }),
+    };
+  },
     [routers, users, vouchers, salesVouchers, voucherBatches, activityLog, resolved, data],
   );
 

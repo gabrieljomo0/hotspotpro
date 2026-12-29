@@ -1,6 +1,7 @@
 // Read-only numbers about every business, for the super admin. Reads each business's data
 // directly (no business context is selected, so nothing can be changed from here).
 
+import { sellerFinder } from "./voucherSide";
 import { isSale, priceMap, saleValue, withPastSales } from "./saleRecords";
 import { billFor, billTotal, EXTRAS, MIN_BILL, monthlyWorth, planOf } from "./pricing";
 import { accessDecision } from "./accessGate";
@@ -679,6 +680,7 @@ function siteOverview(tenantId: string, live: PlatformRouter[]) {
         logs: logs.map((x) => ({ at: x.at, topics: x.topics, message: x.message })),
       };
     });
+    const sellerOf = sellerFinder(batches as never, agents as never);
     const siteAgents = agents
       .filter((a) => {
         const extra = Array.isArray(a.routerIps) ? (a.routerIps as unknown[]).map(str) : [];
@@ -686,12 +688,12 @@ function siteOverview(tenantId: string, live: PlatformRouter[]) {
       })
       .map((a) => {
         const id = str(a.id);
-        const held = vouchers.filter((v) => str(v.agentId) === id);
+        const held = vouchers.filter((v) => sellerOf(v) === id);
         // The same rule as the agent's own sales: used and paid for, at the price it was sold at.
-        const soldList = sales.filter((v) => str(v.agentId) === id);
+        const soldList = sales.filter((v) => sellerOf(v) === id);
         const saleMs = (v: Record<string, unknown>) => Number(v.usedAtMs ?? v.activatedAtMs ?? v.generatedAtMs) || 0;
         const recentSold = soldList.filter((v) => now - saleMs(v) < 7 * DAY_MS);
-        const received = batches.filter((b) => str(b.agentId) === id);
+        const received = batches.filter((b) => { const to = b.assignedAgentIds; return Array.isArray(to) && to.length ? to.includes(id) : str(b.agentId) === id; });
         const activity = [
           // A batch or sale whose date cannot be read is left out rather than breaking the page.
           ...received.map((b) => ({ ...b, ms: Number(b.createdAtMs) || Date.parse(str(b.createdAt)) || 0 }) as Row & { ms: number }).filter((b) => b.ms > 0).map((b) => ({ at: new Date(b.ms).toISOString(), text: `Received ${Number(b.count) || 0} × ${str(b.packageName)} vouchers` })),

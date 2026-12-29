@@ -2,6 +2,7 @@
 
 // Pop-ups for one voucher nobody has used yet: send it to a customer's phone, or give it to an agent.
 
+import { useHolderName } from "./voucherSide";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { whatsappHref } from "@/lib/portalBranding";
@@ -100,9 +101,10 @@ export function GiveToAgentDialog({ voucher, onClose }: { voucher: Voucher; onCl
   const { agents, voucherBatches, voucherAction } = useDashboard();
   const [agentId, setAgentId] = useState("");
   const [busy, setBusy] = useState(false);
+  const { holders } = useHolderName();
   const routerIps = voucherBatches.find((b) => b.id === voucher.batchId)?.routerIps ?? [];
   // Only agents on a router this voucher works on.
-  const choices = agents.filter((a) => a.id !== voucher.agentId && (a.isDefault || (a.status === "Active" && (!routerIps.length || [a.routerIp, ...(a.routerIps ?? [])].some((ip) => !!ip && routerIps.includes(ip))))));
+  const choices = agents.filter((a) => !holders(voucher).includes(a.id) && (a.isDefault || (a.status === "Active" && (!routerIps.length || [a.routerIp, ...(a.routerIps ?? [])].some((ip) => !!ip && routerIps.includes(ip))))));
   return (
     <Dialog title={`Give voucher ${voucher.code} to an agent`} onClose={onClose}>
       {choices.length === 0 ? (
@@ -111,7 +113,7 @@ export function GiveToAgentDialog({ voucher, onClose }: { voucher: Voucher; onCl
         <>
           <select value={agentId} onChange={(e) => setAgentId(e.target.value)} aria-label="Agent" data-testid="give-agent" className={FIELD}>
             <option value="">Choose an agent</option>
-            {choices.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            {choices.map((a) => <option key={a.id} value={a.id}>{a.name}{a.isDefault ? ", agent portal" : ""}</option>)}
           </select>
           <div className="mt-5 flex justify-end gap-2">
             <button type="button" onClick={onClose} className={PLAIN}>Cancel</button>

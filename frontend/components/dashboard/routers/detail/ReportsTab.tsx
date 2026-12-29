@@ -10,6 +10,8 @@
 // Sales and events come from /api/routers/report; data used from the Data Usage feed; agents, their stock
 // and their batches from the dashboard.
 
+import { sellerOf } from "@/components/dashboard/revenue/sales";
+import { batchHolder } from "@/components/dashboard/agents/agentOwns";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import Link from "next/link";
@@ -168,6 +170,7 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
 
   // Agents: those assigned to this router plus anyone whose vouchers were used on it.
   const agentRows = useMemo(() => {
+    const batchById = new Map(voucherBatches.map((b) => [b.id, b]));
     const ids = new Set(agentsAssignedToRouter(agents, routerIp).map((a) => a.id));
     for (const s of sales) if (s.agentId && agentById.has(s.agentId)) ids.add(s.agentId);
     return [...ids].flatMap((id) => {
@@ -183,8 +186,8 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
         free: mine.length - paidMine.length,
         amount,
         commission: agent.isDefault ? 0 : Math.round(amount * (agent.commissionRatePercent ?? 0)) / 100,
-        issued: voucherBatches.filter((b) => b.agentId === id && b.createdAtMs >= bounds.start && b.createdAtMs < bounds.end).reduce((n, b) => n + b.count, 0),
-        stock: vouchers.filter((v) => v.agentId === id && v.status === "Available").length,
+        issued: voucherBatches.filter((b) => batchHolder(b) === id && b.createdAtMs >= bounds.start && b.createdAtMs < bounds.end).reduce((n, b) => n + b.count, 0),
+        stock: vouchers.filter((v) => v.status === "Available" && sellerOf(v, batchById) === id).length,
         lastSale: sales.find((s) => s.agentId === id)?.at ?? null,
       }];
     }).sort((a, b) => b.amount - a.amount || b.sold - a.sold);
@@ -196,7 +199,7 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
     if (!agent) return [];
     const rows: { at: string; text: string }[] = [];
     for (const b of voucherBatches) {
-      if (b.agentId !== id || b.createdAtMs < bounds.start || b.createdAtMs >= bounds.end) continue;
+      if (batchHolder(b) !== id || b.createdAtMs < bounds.start || b.createdAtMs >= bounds.end) continue;
       rows.push({ at: new Date(b.createdAtMs).toISOString(), text: `Received ${b.count} × ${b.packageName} vouchers${b.walletCharged ? ` (paid ${money(b.walletCharged)} from wallet)` : ""}` });
     }
     for (const s of periodSales) if (s.agentId === id) rows.push({ at: s.at, text: s.free ? `Gave ${s.packageName} free (${s.code})` : `Sold ${s.packageName} for ${money(s.amount)} (${s.code})` });
@@ -326,7 +329,7 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
     }
     const mine = new Set(agentRows.map((a) => a.agent.id));
     for (const b of voucherBatches) {
-      const a = agentById.get(b.agentId);
+      const a = agentById.get(batchHolder(b));
       if (!a || !mine.has(a.id) || b.createdAtMs < bounds.start || b.createdAtMs >= bounds.end) continue;
       out.push({ at: new Date(b.createdAtMs).toISOString(), kind: "agent", text: `${a.name} received ${b.count} × ${b.packageName} vouchers` });
     }

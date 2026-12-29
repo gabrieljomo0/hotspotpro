@@ -2,6 +2,7 @@
 
 // A batch page opened from one of its vouchers: that voucher on one line, with its own actions.
 
+import { useHolderName } from "./voucherSide";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { voucherUsageHref } from "../active-users/ActiveUserActionsMenu";
@@ -12,14 +13,15 @@ import { VoucherActions } from "./VoucherActions";
 import { formatBytes, formatLeft, voucherLeft } from "./voucherLeft";
 
 export function OpenedVoucher({ voucher, wholeBatchHref, onDelete }: { voucher: Voucher; wholeBatchHref: string; onDelete: (code: string) => void }) {
-  const { packages, onlineCodes, findAgent } = useDashboard();
+  const { packages, onlineCodes } = useDashboard();
+  const { holderOf } = useHolderName();
   const state = voucherState(voucher);
   const unused = voucher.status === "Available";
   const left = voucherLeft(voucher, packages.find((p) => p.name === voucher.packageName));
   const online = onlineCodes.has(voucher.code.toUpperCase());
   const facts: [string, string | null | undefined][] = [
     ["Customer", voucher.redeemerPhone],
-    ["Agent", findAgent(voucher.agentId)?.name],
+    ["Agent", holderOf(voucher)],
     ["Time left", unused || isUsedUp(voucher) || left.msLeft === null ? null : formatLeft(left.msLeft)],
     ["Data used", unused ? null : formatBytes(left.bytesUsed)],
     ["Data left", unused || left.bytesLeft === null ? null : formatBytes(left.bytesLeft)],

@@ -4,9 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { Layers, ChevronRight, ChevronDown } from "lucide-react";
 
-import { useDashboard } from "../context/DashboardContext";
 import { money } from "../shared/currency";
-import type { VoucherBatch } from "../shared/types";
+import type { Voucher, VoucherBatch } from "../shared/types";
 import { BatchActions } from "./BatchActions";
 import { computeBatchSales } from "./batchSales";
 import { isUsedUp } from "./usedUp";
@@ -19,10 +18,15 @@ const batchPrice = (price: string) => {
   return Number.isFinite(n) ? n : 0;
 };
 
-export function RecentBatchesList({ batches: all }: { batches: VoucherBatch[] }) {
+export function RecentBatchesList({ batches: all, vouchers, holderOf }: {
+  batches: VoucherBatch[];
+  /** The vouchers of the side that is open: only these are counted and printed. */
+  vouchers: Voucher[];
+  /** On the agents' side: whose voucher it is. */
+  holderOf?: (voucher: Voucher | undefined) => string;
+}) {
   const [show, setShow] = useState<Show>("all");
   const [expanded, setExpanded] = useState(false);
-  const { vouchers } = useDashboard();
   // Batches ticked for the Actions menu. Ids of batches no longer listed are ignored.
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
 
@@ -100,7 +104,7 @@ export function RecentBatchesList({ batches: all }: { batches: VoucherBatch[] })
               {selected.length} selected · {selectedVouchers} voucher{selectedVouchers === 1 ? "" : "s"}
             </span>
           )}
-          <span className="ml-auto"><BatchActions batches={selected} onDone={() => setPicked(new Set())} /></span>
+          <span className="ml-auto"><BatchActions batches={selected} vouchers={vouchers} onDone={() => setPicked(new Set())} /></span>
         </div>
       )}
 
@@ -125,6 +129,7 @@ export function RecentBatchesList({ batches: all }: { batches: VoucherBatch[] })
                   <div className="min-w-0">
                     <p className="truncate font-bold text-ink">
                       {batch.reference}
+                      {holderOf && <span className="ml-2 text-sm font-semibold text-muted" data-testid="batch-holder">{holderOf(vouchers.find((v) => v.batchId === batch.id))}</span>}
                       {batch.isGiveaway && (
                         <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
                           Giveaway

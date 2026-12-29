@@ -2,8 +2,9 @@
 
 // Everything that can be done to a whole batch, or to the batches ticked in the list, in one menu with its pop-ups.
 
+import { madeByAgent } from "../agents/agentOwns";
 import { useCallback, useState } from "react";
-import { Ban, CalendarX, ChevronDown, Clock, Database, Download, Pencil, Plus, Printer, Trash2, Unlock, UserCheck } from "lucide-react";
+import { Ban, CalendarX, ChevronDown, Clock, Database, Download, Pencil, Plus, Printer, Trash2, Undo2, Unlock, UserCheck } from "lucide-react";
 import { useDashboard, type BatchDeleteMode } from "../context/DashboardContext";
 import { MenuGroup, MenuItem } from "../shared/ActionMenu";
 import { askConfirm, makeConfirmCode } from "../shared/askConfirm";
@@ -19,21 +20,29 @@ import { VoucherPrintPreview } from "./VoucherPrintPreview";
 
 type Open = "rename" | "extend" | "topup" | "agents" | "delete" | "print" | null;
 
-export function BatchActions({ batches, onCreateMore, onDone }: {
+export function BatchActions({ batches, vouchers: pool, onCreateMore, onDone }: {
   batches: VoucherBatch[];
+  /** The vouchers of the side that is open (business or agents); others in these batches are left alone. */
+  vouchers: Voucher[];
   /** The batch page: it has its own Print button, and can make more vouchers. */
   onCreateMore?: () => void;
   /** The batch, or all its vouchers, went away; `deleted`: the batch itself. */
   onDone: (deleted: boolean) => void;
 }) {
-  const { vouchers: all, packages, voucherAction, expireVouchers, deleteVoucher, currentAgent } = useDashboard();
+  const { vouchers: every, packages, voucherAction, expireVouchers, deleteVoucher, currentAgent } = useDashboard();
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [open, setOpen] = useState<Open>(null);
   const close = useCallback(() => setOpen(null), []);
 
   const owner = currentAgent.isDefault;
   const ids = new Set(batches.map((b) => b.id));
-  const vouchers = all.filter((v) => v.batchId && ids.has(v.batchId));
+  const inThem = (v: Voucher) => !!v.batchId && ids.has(v.batchId);
+  const vouchers = pool.filter(inThem);
+  // What an agent made is theirs for good; what was given can go to another agent, or back.
+  const canGive = batches.some((b) => !(b.agentId && madeByAgent(b, b.agentId)) || b.givenAtMs);
+  // More vouchers for an agent are made by them, or made here and given to them.
+  const isAgents = batches.some((b) => b.assignedAgentIds.length > 0 || (!!b.agentId && madeByAgent(b, b.agentId)));
+  const isGiven = batches.some((b) => b.assignedAgentIds.length > 0);
   const unused = vouchers.filter((v) => v.status === "Available");
   const partsOf = (v: Voucher) => voucherParts(v, packages.find((p) => p.name === v.packageName));
   const withTime = unused.filter((v) => partsOf(v).time);
@@ -65,10 +74,11 @@ export function BatchActions({ batches, onCreateMore, onDone }: {
         <DropdownMenuPortal anchorRect={rect} onClose={() => setRect(null)} width={250} minSpace={400}>
           <div data-testid="batch-menu">
             <MenuGroup>
-              {onCreateMore ? <MenuItem icon={Plus} testId="batch-more" onClick={does(onCreateMore)}>Create more vouchers</MenuItem> : vouchers.length > 0 && <MenuItem icon={Printer} testId="batch-menu-print" onClick={does(() => setOpen("print"))}>Print or PDF</MenuItem>}
+              {onCreateMore ? !isAgents && <MenuItem icon={Plus} testId="batch-more" onClick={does(onCreateMore)}>Create more vouchers</MenuItem> : vouchers.length > 0 && <MenuItem icon={Printer} testId="batch-menu-print" onClick={does(() => setOpen("print"))}>Print or PDF</MenuItem>}
               {vouchers.length > 0 && <MenuItem icon={Download} testId="download-pdf" onClick={does(() => saveVoucherFile(several ? "vouchers" : batches[0].reference || "vouchers", vouchers, batches, packages))}>Download codes (PDF)</MenuItem>}
               {owner && !several && <MenuItem icon={Pencil} testId="batch-rename" onClick={does(() => setOpen("rename"))}>Edit batch name</MenuItem>}
-              {owner && vouchers.length > 0 && <MenuItem icon={UserCheck} testId="batch-agents" onClick={does(() => setOpen("agents"))}>Give to agents</MenuItem>}
+              {owner && canGive && unused.length > 0 && <MenuItem icon={UserCheck} testId="batch-agents" onClick={does(() => setOpen("agents"))}>{isGiven ? "Give to another agent" : "Give to an agent"}</MenuItem>}
+              {owner && isGiven && canGive && unused.length > 0 && <MenuItem icon={Undo2} testId="batch-take-back" onClick={ask(`Take back ${many(unused.length)}? The agent can no longer sell them. What was sold stays with the agent.`, "Take back", () => voucherAction(codes(unused), "agent", { agentId: "business" }).then((ok) => { if (ok) onDone(false); }), "calm")}>Take back from the agent</MenuItem>}
             </MenuGroup>
             {owner && unused.length > 0 && (
               <MenuGroup>
@@ -92,8 +102,8 @@ export function BatchActions({ batches, onCreateMore, onDone }: {
 
       {(open === "extend" || open === "topup") && <AddDialog part={open === "topup" ? "data" : "time"} vouchers={open === "topup" ? withData : withTime} onClose={close} />}
       {open === "rename" && <RenameBatch batch={batches[0]} onClose={close} />}
-      {open === "agents" && <GiveBatchToAgents batches={batches} vouchers={vouchers} onClose={close} />}
-      {open === "delete" && <DeleteBatch batches={batches} count={vouchers.length} onClose={close} onDone={() => onDone(true)} />}
+      {open === "agents" && <GiveBatchToAgent batches={batches} unused={unused} sold={vouchers.length - unused.length} onClose={close} onDone={() => onDone(false)} />}
+      {open === "delete" && <DeleteBatch batches={batches} count={every.filter(inThem).length} onClose={close} onDone={() => onDone(true)} />}
       {open === "print" && (
         <VoucherPrintPreview
           title={several ? `Print ${batches.length} batches` : `Print ${batches[0].reference}`}
@@ -106,29 +116,34 @@ export function BatchActions({ batches, onCreateMore, onDone }: {
   );
 }
 
-function GiveBatchToAgents({ batches, vouchers, onClose }: { batches: VoucherBatch[]; vouchers: Voucher[]; onClose: () => void }) {
-  const { agents, bulkAssignVouchersToAgents } = useDashboard();
-  const [picked, setPicked] = useState<string[]>([]);
-  const choices = agents.filter((a) => !a.isDefault && batches.some((b) => [a.routerIp, ...(a.routerIps ?? [])].some((ip) => !!ip && b.routerIps.includes(ip))));
+function GiveBatchToAgent({ batches, unused, sold, onClose, onDone }: { batches: VoucherBatch[]; unused: Voucher[]; sold: number; onClose: () => void; onDone: () => void }) {
+  const { agents, voucherAction } = useDashboard();
+  const [picked, setPicked] = useState("");
+  const [busy, setBusy] = useState(false);
+  const has = (id: string) => batches.every((b) => b.assignedAgentIds.length === 1 && b.assignedAgentIds[0] === id);
+  const choices = agents.filter((a) => !has(a.id) && (a.isDefault || (a.status === "Active" && batches.some((b) => !b.routerIps.length || [a.routerIp, ...(a.routerIps ?? [])].some((ip) => !!ip && b.routerIps.includes(ip))))));
+  const n = `${unused.length} voucher${unused.length === 1 ? "" : "s"}`;
   return (
-    <Dialog title={batches.length > 1 ? `Give ${batches.length} batches to agents` : "Give this batch to agents"} onClose={onClose}>
-      {choices.length === 0 ? <p className="text-sm text-muted">No agent is on the router of {batches.length > 1 ? "these batches" : "this batch"} yet.</p> : (
-        <>
-          <div className="max-h-72 divide-y divide-line-soft overflow-y-auto">
-            {choices.map((agent) => (
-              <label key={agent.id} className="flex cursor-pointer items-center gap-3 py-2.5 text-sm text-ink">
-                <input type="checkbox" checked={picked.includes(agent.id)} onChange={() => setPicked((now) => (now.includes(agent.id) ? now.filter((id) => id !== agent.id) : [...now, agent.id]))} className="h-4 w-4 accent-focus" />
-                <span className="min-w-0 flex-1 truncate">{agent.name}</span>
-                {batches.every((b) => b.assignedAgentIds.includes(agent.id)) && <span className="text-xs text-muted">Has it already</span>}
-              </label>
-            ))}
-          </div>
-          <div className="mt-5 flex justify-end gap-2">
-            <button type="button" onClick={onClose} className={PLAIN}>Cancel</button>
-            <button type="button" disabled={!picked.length} data-testid="batch-agents-save" onClick={() => { bulkAssignVouchersToAgents(vouchers.map((v) => v.code), picked); onClose(); }} className={MAIN}>{batches.length > 1 ? "Give batches" : "Give batch"}</button>
-          </div>
-        </>
-      )}
+    <Dialog title={batches.length > 1 ? `Give ${batches.length} batches to an agent` : "Give this batch to an agent"} onClose={onClose}>
+      {!choices.some((a) => !a.isDefault) && <p className="mb-2 text-sm text-muted">No other active agent is on the router of {batches.length > 1 ? "these batches" : "this batch"}.</p>}
+      <div role="radiogroup" aria-label="Agent" className="max-h-72 divide-y divide-line-soft overflow-y-auto">
+        {choices.map((agent) => (
+          <label key={agent.id} className="flex cursor-pointer items-center gap-3 py-2.5 text-sm text-ink">
+            <input type="radio" name="give-batch" checked={picked === agent.id} onChange={() => setPicked(agent.id)} className="h-4 w-4 accent-focus" />
+            <span className="min-w-0 flex-1 truncate">{agent.name}{agent.isDefault ? ", agent portal" : ""}</span>
+          </label>
+        ))}
+      </div>
+      <p className="mt-3 text-sm text-muted">{n} move to Agent vouchers and only this agent can sell them.{sold > 0 ? ` The ${sold} already sold or used stay where they are.` : ""}</p>
+      <div className="mt-5 flex justify-end gap-2">
+        <button type="button" onClick={onClose} className={PLAIN}>Cancel</button>
+        <button
+          type="button" disabled={!picked || busy} data-testid="batch-agents-save" className={MAIN}
+          onClick={() => { setBusy(true); void voucherAction(unused.map((v) => v.code), "agent", { agentId: picked }).then((ok) => { setBusy(false); if (ok) { onClose(); onDone(); } }); }}
+        >
+          Give {n}
+        </button>
+      </div>
     </Dialog>
   );
 }

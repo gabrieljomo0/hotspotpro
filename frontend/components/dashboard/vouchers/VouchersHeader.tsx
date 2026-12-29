@@ -23,6 +23,9 @@ const ACTIONS = [
 ];
 
 export function VouchersHeader({
+  side = "business",
+  sideSwitch,
+  agentSales,
   vouchers,
   activeFilter,
   onFilterChange,
@@ -30,6 +33,10 @@ export function VouchersHeader({
   salesLine,
   periodPicker,
 }: {
+  /** Agent vouchers: made by the agents, so nothing is created or assigned from there. */
+  side?: "business" | "agents";
+  sideSwitch?: React.ReactNode;
+  agentSales?: React.ReactNode;
   vouchers: Voucher[];
   activeFilter: string;
   onFilterChange: (filter: string) => void;
@@ -70,7 +77,7 @@ export function VouchersHeader({
           <ConnectedAgentBanner className="" />
           {periodPicker}
           <div className="flex flex-wrap items-center gap-2 sm:justify-end" data-testid="voucher-actions">
-          <button
+          {side === "business" && <button
             type="button"
             data-testid="vouchers-create"
             onClick={onGenerateClick}
@@ -78,11 +85,11 @@ export function VouchersHeader({
           >
             <Plus size={16} />
             Create vouchers
-          </button>
-          {ACTIONS.map((action) => {
+          </button>}
+          {ACTIONS.filter((a) => side === "business" || a.label === "Report").map((action) => {
             const Icon = action.icon;
             return (
-              <Link key={action.href} href={action.href} title={action.hint} className={smallButton}>
+              <Link key={action.href} href={side === "agents" ? `${action.href}?side=agents` : action.href} title={action.hint} className={smallButton}>
                 <Icon size={16} />
                 {action.label}
               </Link>
@@ -91,6 +98,9 @@ export function VouchersHeader({
           </div>
         </div>
       </div>
+
+      {sideSwitch && <div className="mt-4">{sideSwitch}</div>}
+      {agentSales}
 
       <div className="mt-4 grid grid-cols-4 gap-1.5 sm:gap-2 lg:grid-cols-8" data-testid="voucher-filters">
         {tiles.map((tile) => {

@@ -14,6 +14,7 @@
 //     generated it (voucher.agentId)
 //   * an AGENT works one router (agent.routerIp)
 
+import { agentsOf } from "../agents/agentOwns";
 import { dataText, MB } from "@/lib/dataSize";
 import type { ActiveUser, RouterInfo } from "../data/dashboard-data";
 import type { ActivityLogEntry, Voucher, VoucherBatch } from "../shared/types";
@@ -238,8 +239,14 @@ export function usersInScope(users: ActiveUser[], allRouters: RouterInfo[], scop
 }
 
 export function vouchersInScope(vouchers: Voucher[], batches: VoucherBatch[], scope: ResolvedScope): Voucher[] {
-  // Selling is attributed to whoever generated the voucher.
-  if (scope.agentId) return vouchers.filter((voucher) => voucher.agentId === scope.agentId);
+  // An agent's: made by them, or given to them. The owner's: the business's own, and their own agent portal's.
+  if (scope.agentId) {
+    const byId = new Map(batches.map((batch) => [batch.id, batch]));
+    return vouchers.filter((voucher) => {
+      const of = agentsOf(voucher, byId);
+      return of.includes(scope.agentId!) || (scope.isAdminDirect && !of.length);
+    });
+  }
   if (!scope.routerIps) return vouchers;
   const routersOfBatch = new Map(batches.map((batch) => [batch.id, batch.routerIps]));
   return vouchers.filter((voucher) => {

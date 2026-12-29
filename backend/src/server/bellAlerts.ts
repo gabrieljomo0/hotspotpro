@@ -2,6 +2,7 @@
 // here, so they also come when nobody has a dashboard open. The rules are set in Settings -> Alerts.
 // Vouchers an agent made can also be sent by email and SMS (agent page -> Settings).
 
+import { sellerFinder } from "./voucherSide";
 import crypto from "node:crypto";
 import { list, type Vch } from "./packages";
 import { region } from "./region";
@@ -59,10 +60,12 @@ export function checkStock(now = Date.now()) {
   if (!vouchers.length && !last) return;
   const agents = new Map(list<AgentRow>("agents").filter((a) => a && !a.isDefault).map((a) => [a.id, a]));
   const stock: Stock = { pkg: {}, agent: {} };
+  const sellerOf = sellerFinder();
   for (const v of vouchers) {
     const one = v?.status === "Available" ? 1 : 0;
     stock.pkg[v.packageName] = (stock.pkg[v.packageName] ?? 0) + one;
-    if (agents.has(v.agentId)) stock.agent[v.agentId] = (stock.agent[v.agentId] ?? 0) + one;
+    const holder = sellerOf(v);
+    if (agents.has(holder)) stock.agent[holder] = (stock.agent[holder] ?? 0) + one;
   }
   if (JSON.stringify(last) === JSON.stringify(stock)) return;
   setState("stockAlertState", stock, "server");

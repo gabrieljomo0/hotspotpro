@@ -125,7 +125,7 @@ function RevenueOverview() {
       .reduce((sum, v) => sum + (saleAmount(v, priceByPackage) * rate) / 100, 0);
     return {
       agent,
-      totalGenerated: vouchers.filter((v) => v.agentId === agent.id).length,
+      totalGenerated: vouchers.filter((v) => sellerOf(v, batchById) === agent.id).length,
       totalSold: mine.length,
       revenue,
       commission,

@@ -14,7 +14,7 @@ export const madeByAgent = (row: Made, agentId: string) => row.agentId === agent
 export function agentsOf(voucher: Voucher | undefined, batchById: Map<string, VoucherBatch>): string[] {
   if (!voucher) return [];
   if (voucher.agentId && madeByAgent(voucher, voucher.agentId)) return [voucher.agentId];
-  return (voucher.batchId ? batchById.get(voucher.batchId)?.assignedAgentIds : voucher.soldBatch?.assignedAgentIds) ?? [];
+  return ((voucher.batchId ? batchById.get(voucher.batchId) : undefined) ?? voucher.soldBatch)?.assignedAgentIds ?? [];
 }
 
 type Router = { ip: string; status?: string };
@@ -29,4 +29,23 @@ export function sellingRouterIps(agent: { routerIp?: string | null; isDefault?: 
   // "pending-…": added here but never connected, so nobody signs in there.
   const connected = routers.filter((r) => !r.ip.startsWith("pending-"));
   return (working.length ? working : connected.length ? connected : routers).map((r) => r.ip);
+}
+
+/** Who has a batch: the agent it was given to, else whoever made it. */
+export const batchHolder = (b: VoucherBatch) => (b.assignedAgentIds?.length === 1 ? b.assignedAgentIds[0] : b.agentId);
+
+export type VoucherSide = "business" | "agents";
+export type SidePart = { vouchers: Voucher[]; batches: VoucherBatch[] };
+/** Agents a batch belongs to; none: the business's own. */
+const agentsOfBatch = (b: VoucherBatch) => (b.agentId && madeByAgent(b, b.agentId) ? [b.agentId] : b.assignedAgentIds ?? []);
+
+/** The vouchers and batches of the business, and those of the agents (or of one agent). A voucher is never in both. */
+export function sidePart(vouchers: Voucher[], batches: VoucherBatch[], side: VoucherSide, agentId = ""): SidePart {
+  const byId = new Map(batches.map((b) => [b.id, b]));
+  const fits = (of: string[]) => (side === "business" ? !of.length : agentId ? of.includes(agentId) : of.length > 0);
+  const mine = vouchers.filter((v) => fits(agentsOf(v, byId)));
+  const filled = new Set(vouchers.map((v) => v.batchId));
+  const here = new Set(mine.map((v) => v.batchId));
+  // A batch without vouchers goes by its own owner.
+  return { vouchers: mine, batches: batches.filter((b) => (filled.has(b.id) ? here.has(b.id) : fits(agentsOfBatch(b)))) };
 }

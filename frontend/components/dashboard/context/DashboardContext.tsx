@@ -1,5 +1,6 @@
 "use client";
 
+import { madeByAgent } from "../agents/agentOwns";
 import { batchNameTaken, cleanBatchName, newBatchName } from "../vouchers/batchName";
 import { useRouterLocks } from "@/components/dashboard/shared/useAccess";
 import type { DashboardTheme } from "./useUiPreferences";
@@ -418,7 +419,6 @@ type DashboardContextValue = {
   sendVoucherSms: (code: string, phone: string) => Promise<{ ok: boolean; message: string }>;
   bulkAssignVouchersToBatch: (codes: string[], batchRef: string | null) => void;
   bulkUpdateVoucherPackage: (codes: string[], newPackageName: string) => Promise<void>;
-  bulkAssignVouchersToAgents: (codes: string[], agentIds: string[]) => void;
   voucherBatches: VoucherBatch[];
   voucherPresets: VoucherPreset[];
   packageTemplates: SavedPackageTemplate[];
@@ -2628,7 +2628,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       }
       const n = data.changed.length;
       const them = n === 1 ? `Voucher ${data.changed[0]}` : `${n} vouchers`;
-      const done = { block: "blocked", unblock: "unblocked", sold: "marked as sold", unsold: "put back to not sold", free: "marked as free and out of the revenue", paid: "counted as sold again", extend: "extended", topup: "got more data", agent: "given to the agent" }[action];
+      const done = { block: "blocked", unblock: "unblocked", sold: "marked as sold", unsold: "put back to not sold", free: "marked as free and out of the revenue", paid: "counted as sold again", extend: "extended", topup: "got more data", agent: extra.agentId === "business" ? "taken back, under Business vouchers" : `given to ${agents.find((a) => a.id === extra.agentId)?.name ?? "the agent"}, now under Agent vouchers` }[action];
       showToast(`${them} ${done}.${data.skipped ? ` Not changed: ${data.skipped}.` : ""}`);
       // The routers keep a copy of the vouchers: these change what is on it.
       if (action === "block" || action === "unblock" || action === "extend" || action === "topup") {
@@ -2769,6 +2769,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       const existing = voucherBatches.find(
         (batch) => batch.reference.toLowerCase() === batchRef.toLowerCase(),
       );
+      if (existing && (existing.assignedAgentIds.length > 0 || madeByAgent(existing, existing.agentId))) {
+        showToast(`"${existing.reference}" is a batch of an agent. Choose another batch, or give them to that agent.`);
+        return;
+      }
       targetBatchId = existing?.id ?? `batch-${Date.now()}`;
 
       if (!existing) {
@@ -2827,68 +2831,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       batchRef
         ? `Bulk-assigned ${codes.length} voucher(s) to batch "${batchRef}".`
         : `Bulk-removed ${codes.length} voucher(s) from their batch.`,
-    );
-  }
-
-  // Pushes the batches these vouchers belong to onto each selected agent —
-  // but only the agents whose own router is actually covered by that
-  // batch. An agent linked to a router the batch doesn't cover is simply
-  // skipped, so a mixed selection of agents across different routers on
-  // the same site each only get what's actually theirs.
-  function bulkAssignVouchersToAgents(codes: string[], agentIds: string[]) {
-    if (codes.length === 0 || agentIds.length === 0) return;
-
-    const affectedBatchIds = new Set(
-      vouchers
-        .filter((v) => codes.includes(v.code) && v.batchId)
-        .map((v) => v.batchId as string),
-    );
-
-    if (affectedBatchIds.size === 0) {
-      showToast("No matching vouchers to push.");
-      return;
-    }
-
-    const eligibleFor = (batch: VoucherBatch) =>
-      agentIds.filter((agentId) => {
-        const agent = agents.find((a) => a.id === agentId);
-        return !!agent && [agent.routerIp, ...(agent.routerIps ?? [])].some((ip) => !!ip && batch.routerIps.includes(ip));
-      });
-    const matchedAgentIds = new Set(voucherBatches.filter((b) => affectedBatchIds.has(b.id)).flatMap(eligibleFor));
-
-    setVoucherBatches((current) =>
-      current.map((batch) => {
-        const eligible = affectedBatchIds.has(batch.id) ? eligibleFor(batch) : [];
-        if (eligible.length === 0) return batch;
-        return {
-          ...batch,
-          assignedAgentIds: Array.from(new Set([...batch.assignedAgentIds, ...eligible])),
-        };
-      }),
-    );
-
-    if (matchedAgentIds.size === 0) {
-      showToast("None of the selected agents are linked to a router these vouchers cover.");
-      return;
-    }
-
-    const skipped = agentIds.length - matchedAgentIds.size;
-    const matchedNames = agentIds
-      .filter((id) => matchedAgentIds.has(id))
-      .map((id) => agents.find((a) => a.id === id)?.name)
-      .filter(Boolean)
-      .join(", ");
-
-    showToast(
-      `Pushed to ${matchedAgentIds.size} agent${matchedAgentIds.size === 1 ? "" : "s"}.${
-        skipped > 0 ? ` ${skipped} skipped (router mismatch).` : ""
-      }`,
-    );
-    logActivity(
-      "Voucher",
-      `Bulk-pushed vouchers to: ${matchedNames}.${
-        skipped > 0 ? ` ${skipped} agent(s) skipped — their router isn't covered by these vouchers.` : ""
-      }`,
     );
   }
 
@@ -3382,7 +3324,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     sendVoucherSms,
     bulkAssignVouchersToBatch,
     bulkUpdateVoucherPackage,
-    bulkAssignVouchersToAgents,
     voucherBatches,
     voucherPresets,
     packageTemplates,

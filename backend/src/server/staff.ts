@@ -6,6 +6,7 @@
 // The server checks both on every request, and filters every saved list down to their sites/routers
 // on read; when they save a list, the rows they cannot see are kept as they were.
 
+import { ownerId } from "./voucherSide";
 import type { Session } from "./auth";
 import { getState } from "./store";
 
@@ -94,14 +95,16 @@ const touches = (ips: unknown, scope: Extract<Scope, { all: false }>) =>
   Array.isArray(ips) && (ips.length === 0 || ips.some((ip) => scope.routers.has(String(ip))));
 
 /** Lists that belong to sites/routers, and how to tell whether a row is one of theirs. */
-type Ctx = { batches: Set<string>; packages: Set<string>; agents?: Set<string>; me?: string; /** An agent's own voucher codes. */ codes?: Set<string> };
+type Ctx = { batches: Set<string>; packages: Set<string>; agents?: Set<string>; me?: string; /** An agent's own voucher codes. */ codes?: Set<string>; /** For an agent: every batch by its id. */ batch?: Map<string, Row> };
 
 /**
  * Whose vouchers they are. Made by an agent, or pushed to one: that agent's, also on the way to the revenue. Everything
  * else is the business's own, also when it is for a router an agent works on.
  */
-function agentOwns(row: Row, agent: { id: string; team: Set<string> }): boolean {
-  const pushed = (row.assignedAgentIds ?? (row.soldBatch as Row | undefined)?.assignedAgentIds) as unknown;
+function agentOwns(row: Row, agent: { id: string; team: Set<string> }, batch?: Row): boolean {
+  // One made by, or given to, one agent is only theirs, whatever happened to its batch.
+  if (row.code && row.agentId && row.agentId !== ownerId()) return row.agentId === agent.id || agent.team.has(String(row.agentId));
+  const pushed = (row.assignedAgentIds ?? (batch ?? (row.soldBatch as Row | undefined))?.assignedAgentIds) as unknown;
   const mine = (id: unknown) => id === agent.id || agent.team.has(String(id ?? ""));
   return mine(row.agentId) || (Array.isArray(pushed) && pushed.some(mine));
 }
@@ -155,12 +158,12 @@ function visibleRow(key: string, row: Row, scope: Extract<Scope, { all: false }>
     case "voucherPresets":
       return touches(row.routerIps, scope);
     case "salesHistory":
-      if (scope.agent) return agentOwns(row, scope.agent) || ctx.batches.has(String(row.batchId ?? ""));
+      if (scope.agent) return agentOwns(row, scope.agent, ctx.batch?.get(String(row.batchId ?? "")));
       // Its batch may be gone: the record kept the batch's routers.
       if (row.soldBatch) return touches((row.soldBatch as Row).routerIps, scope);
       return row.batchId ? ctx.batches.has(String(row.batchId)) : ctx.packages.has(String(row.packageName ?? ""));
     case "vouchers":
-      if (scope.agent) return agentOwns(row, scope.agent) || ctx.batches.has(String(row.batchId ?? ""));
+      if (scope.agent) return agentOwns(row, scope.agent, ctx.batch?.get(String(row.batchId ?? "")));
       return row.batchId ? ctx.batches.has(String(row.batchId)) : ctx.packages.has(String(row.packageName ?? ""));
     default:
       return true;
@@ -194,13 +197,14 @@ function context(scope: Extract<Scope, { all: false }>, me?: string): Ctx {
     return Array.isArray(v) ? (v as Row[]) : [];
   };
   const batchesSeen = new Set(list("voucherBatches").filter((b) => visibleRow("voucherBatches", b, scope, { batches: new Set(), packages: new Set() })).map((b) => String(b.id)));
+  const batchById = new Map(list("voucherBatches").map((b) => [String(b?.id), b]));
   const none: Ctx = { batches: new Set<string>(), packages: new Set<string>() };
   return {
     batches: batchesSeen,
     packages: new Set(list("packages").filter((p) => visibleRow("packages", p, scope, none)).map((p) => String(p.name ?? ""))),
     agents: new Set(list("agents").filter((a) => visibleRow("agents", a, scope, none)).map((a) => String(a.id))),
     me,
-    ...(scope.agent ? { codes: new Set(list("vouchers").filter((v) => v?.code && (agentOwns(v, scope.agent!) || batchesSeen.has(String(v.batchId ?? "")))).map((v) => String(v.code).trim().toLowerCase())) } : {}),
+    ...(scope.agent ? { batch: batchById, codes: new Set(list("vouchers").filter((v) => v?.code && agentOwns(v, scope.agent!, batchById.get(String(v.batchId ?? "")))).map((v) => String(v.code).trim().toLowerCase())) } : {}),
   };
 }
 

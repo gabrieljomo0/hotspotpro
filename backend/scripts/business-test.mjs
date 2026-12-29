@@ -173,9 +173,10 @@ try {
   const a1 = await call("POST", "/api/auth/login", { email: "a1@x.test", password: "first-password-1" });
   const a2 = await call("POST", "/api/auth/login", { email: "a2@x.test", password: "first-password-1" });
   {
-    await patch("vouchers", { by: "code", add: [{ row: v("GIVE1"), front: true }] });
+    await patch("vouchers", { by: "code", add: [{ row: v("GIVE1", { agentId: "agent-owner-default" }), front: true }] });
     const give = await call("POST", "/api/vouchers/action", { codes: ["GIVE1"], action: "agent", agentId: "a1" }, own);
-    check("unused: one voucher given to an agent on its router", give.status === 200 && (await find("GIVE1")).agentId === "a1", give);
+    const give1 = await find("GIVE1");
+    check("unused: one voucher given to an agent on its router", give.status === 200 && (await get("voucherBatches")).find((b) => b.id === give1.batchId)?.assignedAgentIds.join() === "a1", [give, give1]);
     check("unused: an agent cannot use the owner's action", (await call("POST", "/api/vouchers/action", { codes: ["GIVE1"], action: "sold" }, a1.cookie)).status === 403);
     await patch("vouchers", { by: "code", remove: ["GIVE1"] });
   }

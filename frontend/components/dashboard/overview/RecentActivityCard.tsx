@@ -1,5 +1,6 @@
 "use client";
 
+import { sellerOf } from "@/components/dashboard/revenue/sales";
 import { isPaidSale, saleAmount } from "@/components/dashboard/shared/sale";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { channelOf } from "@/components/dashboard/revenue/sales";
@@ -40,7 +41,8 @@ type View = "transactions" | "activities";
 /** simple: fewer lines, for the dashboard's Cards look. */
 export function RecentActivityCard({ simple = false }: { simple?: boolean } = {}) {
   const shown = simple ? 4 : 6;
-  const { packages, agents } = useDashboard();
+  const { packages, agents, voucherBatches } = useDashboard();
+  const batchById = new Map(voucherBatches.map((b) => [b.id, b]));
   // Only what falls inside the dashboard filter (everything, by default).
   const { activity: activityLog, sales, resolved } = useDashboardScope();
   // Defaults to Recent Transactions, per how this card is meant to open.
@@ -100,7 +102,7 @@ export function RecentActivityCard({ simple = false }: { simple?: boolean } = {}
         ) : (
           <div className="divide-y divide-line-soft">
             {recentTransactions.map((v) => {
-              const agent = agents.find((a) => a.id === v.agentId);
+              const agent = agents.find((a) => a.id === sellerOf(v, batchById));
               return (
                 <div key={v.code} className="flex items-center gap-3 px-5 py-3">
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">

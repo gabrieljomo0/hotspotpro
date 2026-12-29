@@ -1,5 +1,7 @@
 "use client";
 
+import { AgentSales } from "@/components/dashboard/vouchers/AgentSales";
+import { SideSwitch, useHolderName, useVoucherSide } from "@/components/dashboard/vouchers/voucherSide";
 import { isPaidSale } from "@/components/dashboard/shared/sale";
 import { Suspense, useMemo, useState } from "react";
 import { PeriodPicker, newPeriod, selBounds, type PeriodSel, type PeriodSize } from "@/components/dashboard/routers/detail/PeriodPicker";
@@ -55,7 +57,9 @@ export default function VouchersPage() {
 function VouchersPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { vouchers, voucherBatches, deleteVoucher, routers, businessLocations, packages, hotspotPolicySettings } = useDashboard();
+  const { side, agentId, vouchers, batches: voucherBatches, allAgents, counts, open: openSide } = useVoucherSide();
+  const { holderOf } = useHolderName();
+  const { deleteVoucher, routers, businessLocations, packages, hotspotPolicySettings } = useDashboard();
   // Opened from a router's page (Vouchers button): show that router's vouchers straight away.
   const linkedRouter = searchParams.get("router") ?? "";
   const linkedSite = searchParams.get("site") ?? (linkedRouter ? routers.find((r) => r.ip === linkedRouter)?.siteId ?? "" : null);
@@ -177,6 +181,15 @@ function VouchersPageInner() {
   return (
     <section className="w-full">
       <VouchersHeader
+        side={side}
+        sideSwitch={<SideSwitch side={side} counts={counts} onOpen={(to) => { setFilter("All"); setBatchQuery(""); openSide(to); }} />}
+        agentSales={side === "agents" && (
+          <AgentSales
+            vouchers={allAgents.vouchers} batches={allAgents.batches} agentId={agentId}
+            onPick={(id) => { setFilter("All"); openSide("agents", id); }}
+            onSold={(id) => { setFilter("Used"); openSide("agents", id); }}
+          />
+        )}
         vouchers={scopedForTabs}
         activeFilter={filter}
         onFilterChange={setFilter}
@@ -261,8 +274,8 @@ function VouchersPageInner() {
         </div>
       </div>
 
-      <ActiveBatchesBalance />
-      <RecentBatchesList batches={voucherBatches.filter((b) => !b.hiddenFromAdmin)} />
+      <ActiveBatchesBalance key={`balance-${side}-${agentId}`} side={side} agentId={agentId} />
+      <RecentBatchesList key={`batches-${side}-${agentId}`} batches={voucherBatches.filter((b) => !b.hiddenFromAdmin)} vouchers={vouchers} holderOf={side === "agents" ? holderOf : undefined} />
 
       {(filter === "Used" || filter === "Expired") && (
         <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-soft/50 px-4 py-2.5 text-sm" data-testid="used-vouchers-bar">
@@ -314,7 +327,7 @@ function VouchersPageInner() {
         </p>
       )}
 
-      <VouchersTable vouchers={shownVouchers} onDelete={deleteVoucher} />
+      <VouchersTable key={`list-${side}-${agentId}`} vouchers={shownVouchers} onDelete={deleteVoucher} holderOf={side === "agents" ? holderOf : undefined} />
 
       <GenerateVouchersModal
         open={generateOpen}

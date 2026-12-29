@@ -94,7 +94,7 @@ export default function AgentVoucherBatchPage({
               </BatchHeader>
 
               <BatchFigures batch={batch} vouchers={batchVouchers} filter={filter} onFilter={setFilter} />
-              <BatchSalesDetails batch={batch} />
+              <BatchSalesDetails batch={batch} vouchers={vouchers} />
               <BatchBalancePanel batchId={batch.id} />
 
               <div className="overflow-hidden rounded-2xl bg-surface shadow-sm">

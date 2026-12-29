@@ -90,8 +90,8 @@ export function BatchBalancePanel({ batchId }: { batchId: string }) {
 }
 
 /** Every batch that still has a voucher to use, together or one at a time. */
-export function ActiveBatchesBalance() {
-  const { rows } = useBalances("");
+export function ActiveBatchesBalance({ side, agentId = "" }: { side: "business" | "agents"; agentId?: string }) {
+  const { rows } = useBalances(`?side=${side}${agentId ? `&agent=${encodeURIComponent(agentId)}` : ""}`);
   const [picked, setPicked] = useState("");
   const [open, setOpen] = useRememberedChoice("hotspotpro:batch-balance", ["open", "closed"]);
   const [list, setList] = useState(false);

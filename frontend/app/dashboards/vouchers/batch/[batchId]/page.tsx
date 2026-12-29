@@ -3,6 +3,7 @@
 // One batch: a small header with its actions, one row of figures that filters the list, and the list.
 // Opened from one of its vouchers (?voucher=CODE), that voucher comes first with its own actions.
 
+import { agentVouchersHref, useHolderName } from "@/components/dashboard/vouchers/voucherSide";
 import { use, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -31,6 +32,7 @@ export default function VoucherBatchPage({ params }: { params: Promise<{ batchId
   const router = useRouter();
   const openedCode = useSearchParams().get("voucher")?.toLowerCase();
   const { findBatch, setBatchPrintDesign, routers, businessLocations, vouchers, agents, deleteVoucher } = useDashboard();
+  const { holders, nameOf } = useHolderName();
   const batch = findBatch(batchId);
   const [filter, setFilter] = useState<BatchGroup>("all");
   const [printing, setPrinting] = useState(false);
@@ -44,7 +46,12 @@ export default function VoucherBatchPage({ params }: { params: Promise<{ batchId
     );
   }
 
-  const mine = vouchers.filter((v) => v.batchId === batch.id);
+  // A batch is the business's or one agent's. In an older one with a voucher given away on its own, only the main side shows.
+  const inBatch = vouchers.filter((v) => v.batchId === batch.id);
+  const ownOnes = inBatch.filter((v) => !holders(v).length);
+  const mine = ownOnes.length ? ownOnes : inBatch;
+  const holder = mine.length && !ownOnes.length ? holders(mine[0]) : [];
+  const listHref = holder.length ? agentVouchersHref(holder.length === 1 ? holder[0] : "") : "/dashboards/vouchers";
   const opened = openedCode ? mine.find((v) => v.code.toLowerCase() === openedCode) : undefined;
   const listed = mine.filter((v) => v !== opened && (filter === "all" || batchGroupOf(v) === filter));
 
@@ -68,15 +75,15 @@ export default function VoucherBatchPage({ params }: { params: Promise<{ batchId
       )}
 
       <div className="print:hidden">
-        <BatchHeader batch={batch} backHref="/dashboards/vouchers" details={[batch.packageName, !batch.isGiveaway && batch.price && `${localizeAmountString(batch.price)} each`, where, `made ${batch.createdAtMs ? dateTimeText(batch.createdAtMs) : batch.createdAt}${maker ? ` by ${maker}` : ""}`]}>
+        <BatchHeader batch={batch} backHref={listHref} details={[holder.length > 0 && `Agent: ${holder.map(nameOf).join(", ")}${batch.givenAtMs ? `, given ${dateTimeText(batch.givenAtMs)}` : ""}`, batch.packageName, !batch.isGiveaway && batch.price && `${localizeAmountString(batch.price)} each`, where, `made ${batch.createdAtMs ? dateTimeText(batch.createdAtMs) : batch.createdAt}${maker ? ` by ${maker}` : ""}`]}>
           <button type="button" data-testid="batch-print" disabled={!mine.length} onClick={() => setPrinting(true)} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50"><Printer size={15} /> Print or PDF</button>
-          <BatchActions batches={[batch]} onCreateMore={() => setGenerateOpen(true)} onDone={() => router.push("/dashboards/vouchers")} />
+          <BatchActions batches={[batch]} vouchers={mine} onCreateMore={() => setGenerateOpen(true)} onDone={() => router.push(listHref)} />
         </BatchHeader>
 
         {opened && <OpenedVoucher key={opened.code} voucher={opened} wholeBatchHref={`/dashboards/vouchers/batch/${encodeURIComponent(batch.id)}`} onDelete={deleteVoucher} />}
 
         <BatchFigures batch={batch} vouchers={mine} filter={filter} onFilter={setFilter} />
-        <BatchSalesDetails batch={batch} />
+        <BatchSalesDetails batch={batch} vouchers={mine} />
         <BatchBalancePanel batchId={batch.id} />
         {mine.some((v) => v.activatedAtMs || v.usedAtMs) && <BatchSignal batchId={batch.id} />}
         <VouchersTable key={filter} vouchers={listed} onDelete={deleteVoucher} inBatch title={opened ? `${listed.length} other voucher${listed.length === 1 ? "" : "s"} in this batch` : undefined} />

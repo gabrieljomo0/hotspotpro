@@ -1,5 +1,6 @@
 "use client";
 
+import { sellerOf } from "@/components/dashboard/revenue/sales";
 import { customersPerPackage } from "@/components/dashboard/packages/packageCustomers";
 import { isPaidSale, saleAmount } from "@/components/dashboard/shared/sale";
 import { sym } from "@/components/dashboard/shared/currency";
@@ -49,8 +50,9 @@ function parsePrice(price: string) {
 }
 
 export default function AnalyticsOverviewPage() {
-  const { vouchers: liveVouchers, salesVouchers: vouchers, packages, users, agents, routers, commissionSettings } =
+  const { vouchers: liveVouchers, salesVouchers: vouchers, voucherBatches, packages, users, agents, routers, commissionSettings } =
     useDashboard();
+  const batchById = new Map(voucherBatches.map((b) => [b.id, b]));
 
   const voucherStatusData = ["Available", "Used", "Expired"].map((status) => ({
     name: status,
@@ -73,7 +75,7 @@ export default function AnalyticsOverviewPage() {
     totalSold: number;
     revenue: number;
   }> = agents.map((agent) => {
-    const agentVouchers = vouchers.filter((v) => v.agentId === agent.id);
+    const agentVouchers = vouchers.filter((v) => sellerOf(v, batchById) === agent.id);
     const soldVouchers = agentVouchers.filter(isPaidSale);
     const revenue = soldVouchers.reduce(
       (sum, voucher) => sum + saleAmount(voucher, priceByPackage),
@@ -136,7 +138,7 @@ export default function AnalyticsOverviewPage() {
   // Real sales: used vouchers at their package price (giveaways left out), dated by when they were sold.
   const paidSales: AgentSale[] = vouchers
     .filter(isPaidSale)
-    .map((voucher) => ({ voucher, seller: voucher.agentId, amount: saleAmount(voucher, priceByPackage), source: "made" as const }));
+    .map((voucher) => ({ voucher, seller: sellerOf(voucher, batchById), amount: saleAmount(voucher, priceByPackage), source: "made" as const }));
   const totalRevenueAllTime = paidSales.reduce((sum, sale) => sum + sale.amount, 0);
 
   // Revenue History: one row per revenue day inside the chosen period (this month to start).

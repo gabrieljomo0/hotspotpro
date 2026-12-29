@@ -3,6 +3,7 @@
 // Assign vouchers in bulk: pick a group of vouchers with a few filters, then do one thing to them:
 // give them to agents, move them into a batch, or switch their package.
 
+import { sidePart } from "@/components/dashboard/agents/agentOwns";
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRightLeft, Building2, Layers, UserCheck } from "lucide-react";
@@ -20,8 +21,11 @@ const smallSelect = "h-9 rounded-lg border border-line bg-surface px-2 text-sm f
 const smallInput = "h-9 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus";
 
 export default function BulkAssignPage() {
-  const { vouchers, packages, voucherBatches, bulkAssignVouchersToBatch, bulkUpdateVoucherPackage, bulkAssignVouchersToAgents, agents, routers, businessLocations } =
+  const { vouchers: everyVoucher, packages, voucherBatches: everyBatch, bulkAssignVouchersToBatch, bulkUpdateVoucherPackage, voucherAction, agents, routers, businessLocations } =
     useDashboard();
+
+  // Only the business's own: vouchers of the agents are under Agent vouchers.
+  const { vouchers, batches: voucherBatches } = useMemo(() => sidePart(everyVoucher, everyBatch, "business"), [everyVoucher, everyBatch]);
 
   const [packageFilter, setPackageFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | VoucherStatus>("Available");
@@ -33,7 +37,7 @@ export default function BulkAssignPage() {
   const [limit, setLimit] = useState("");
 
   const [action, setAction] = useState<Action>("agents");
-  const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([]);
+  const [agentId, setAgentId] = useState("");
   const [batchName, setBatchName] = useState("");
   const [takeOutOfBatch, setTakeOutOfBatch] = useState(false);
   const [newPackageName, setNewPackageName] = useState("");
@@ -67,13 +71,13 @@ export default function BulkAssignPage() {
 
   const ready =
     count > 0 &&
-    (action === "agents" ? selectedAgentIds.length > 0 : action === "batch" ? takeOutOfBatch || !!batchName.trim() : !!newPackageName);
+    (action === "agents" ? !!agentId : action === "batch" ? takeOutOfBatch || !!batchName.trim() : !!newPackageName);
 
   function apply() {
     if (!ready) return;
     if (action === "agents") {
-      bulkAssignVouchersToAgents(codes(), selectedAgentIds);
-      setSelectedAgentIds([]);
+      void voucherAction(codes(), "agent", { agentId });
+      setAgentId("");
     } else if (action === "batch") {
       bulkAssignVouchersToBatch(codes(), takeOutOfBatch ? null : batchName.trim());
       setBatchName("");
@@ -86,7 +90,7 @@ export default function BulkAssignPage() {
   }
 
   const actionLabel =
-    action === "agents" ? `Give ${count} to agents` : action === "batch" ? (takeOutOfBatch ? `Take ${count} out of their batch` : `Move ${count} to batch`) : `Switch ${count} to new package`;
+    action === "agents" ? `Give ${count} to the agent` : action === "batch" ? (takeOutOfBatch ? `Take ${count} out of their batch` : `Move ${count} to batch`) : `Switch ${count} to new package`;
 
   return (
     <section className="mx-auto w-full max-w-4xl">
@@ -172,7 +176,7 @@ export default function BulkAssignPage() {
             <div role="radiogroup" className="grid gap-2 sm:grid-cols-3">
               {(
                 [
-                  ["agents", "Give to agents", UserCheck],
+                  ["agents", "Give to an agent", UserCheck],
                   ["batch", "Move to a batch", Layers],
                   ["package", "Change package", ArrowRightLeft],
                 ] as const
@@ -197,10 +201,10 @@ export default function BulkAssignPage() {
             {action === "agents" && (
               <div data-testid="assign-agents">
                 <p className="mb-2 flex items-center gap-1 text-sm font-semibold text-ink-2">
-                  Agents
-                  <InfoTip label="About giving to agents">
-                    Agents get the batches these vouchers are in, but only batches on their own router. They then see and sell them from
-                    their dashboard.
+                  Agent
+                  <InfoTip label="About giving to an agent">
+                    The vouchers move to that agent: only they see and sell them, and every sale counts for them. You find them under Agent
+                    vouchers. Only unused vouchers for a router the agent is on can be given.
                   </InfoTip>
                 </p>
                 {fieldAgents.length === 0 ? (
@@ -213,8 +217,6 @@ export default function BulkAssignPage() {
                 ) : (
                   <div className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-line bg-surface p-2.5">
                     {agentGroups.map((g) => {
-                      const ids = g.list.map((a) => a.id);
-                      const all = ids.every((id) => selectedAgentIds.includes(id));
                       return (
                         <div key={g.key}>
                           <div className="mb-1 flex items-center justify-between">
@@ -222,21 +224,15 @@ export default function BulkAssignPage() {
                               <Building2 size={11} />
                               {g.name}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => setSelectedAgentIds((c) => (all ? c.filter((id) => !ids.includes(id)) : [...new Set([...c, ...ids])]))}
-                              className="text-[11px] font-semibold text-ink hover:underline"
-                            >
-                              {all ? "Unselect" : "Select all"}
-                            </button>
                           </div>
                           <div className="grid gap-1 sm:grid-cols-2">
                             {g.list.map((a) => (
                               <label key={a.id} className="flex items-center gap-2 rounded px-1.5 py-1 text-sm text-ink-2 hover:bg-soft">
                                 <input
-                                  type="checkbox"
-                                  checked={selectedAgentIds.includes(a.id)}
-                                  onChange={() => setSelectedAgentIds((c) => (c.includes(a.id) ? c.filter((x) => x !== a.id) : [...c, a.id]))}
+                                  type="radio"
+                                  name="assign-agent"
+                                  checked={agentId === a.id}
+                                  onChange={() => setAgentId(a.id)}
                                   className="h-4 w-4 accent-focus"
                                 />
                                 <span className="truncate">
