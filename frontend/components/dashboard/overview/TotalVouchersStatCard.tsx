@@ -2,6 +2,7 @@
 
 import { Ticket } from "lucide-react";
 
+import { wasUsed } from "../shared/sale";
 import { StatCard } from "./StatCard";
 import { useDashboardScope } from "./useDashboardScope";
 
@@ -10,7 +11,7 @@ export function TotalVouchersStatCard() {
   const { vouchers } = useDashboardScope();
 
   const availableCount = vouchers.filter((v) => v.status === "Available").length;
-  const usedCount = vouchers.filter((v) => v.status === "Used").length;
+  const usedCount = vouchers.filter(wasUsed).length;
 
   return (
     <StatCard href="/dashboards/vouchers" icon={Ticket} label="Total Vouchers" value={vouchers.length} tint="bg-soft">

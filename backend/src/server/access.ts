@@ -313,6 +313,11 @@ function keepServerFields(row: Vouch, before: Vouch | undefined): Vouch {
   // A tab that has not heard yet that it was renewed does not end it again.
   const extra = (v: Vouch) => (Number(v.extraSeconds) || 0) + (Number(v.extraBytes) || 0);
   if (before && row.status === "Expired" && before.status !== "Expired" && extra(before) > extra(row)) out.status = before.status;
+  // Its time and data are on another voucher: a tab that still shows it as available does not make it usable again.
+  if (before?.addedTo) {
+    out.status = before.status;
+    if (before.usedAtMs !== undefined) out.usedAtMs = before.usedAtMs;
+  }
   // Which phone has it is decided by sign-ins: a tab that still knows the old phone does not give it back.
   if (before?.boundMac) out.boundMac = before.boundMac;
   // A tab that has not heard yet that it was marked as sold (or put back) does not undo that.

@@ -67,7 +67,7 @@ export async function POST(request: Request) {
   if (!Object.hasOwn(AGENT_NEEDS, action)) return no("Unknown action.", 400);
   const v = findVoucher(String(body.code ?? ""));
   if (!v) return no("This customer's voucher is no longer in the list.", 404);
-  if (v.addedTo) return no(`This is only the record of a top-up. Its time and data went to voucher ${v.addedTo}.`, 400);
+  if (v.addedTo) return no(`The time and data of this voucher went to voucher ${v.addedTo}. Open that one instead.`, 400);
   if (!mayDo(session, v, action)) return no("You are not allowed to do this. Ask the business owner.", 403);
   const now = Date.now();
   const pkg = findPackageByName(v.packageName);

@@ -55,7 +55,8 @@ export async function POST(request: Request) {
     }
     if (action === "free") {
       if (v.saleType === "Giveaway" || v.saleType === "Free Trial") return "already free";
-      if (v.saleType === "Online" || v.addedTo) return "paid online";
+      if (v.saleType === "Online") return "paid online";
+      if (v.addedTo) return "added to another voucher";
       if (v.status === "Expired" && !v.activatedAtMs && !v.usedAtMs) return "expired without being used";
       // Marked as sold by hand and not used yet: that was no sale, so it is an unused voucher again.
       const waiting = v.soldByHandMs && !v.activatedAtMs && v.status === "Used";

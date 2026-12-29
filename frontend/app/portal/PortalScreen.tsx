@@ -61,6 +61,7 @@ import { payCountry, setPayCountry, type TransferDetails } from "@/components/po
 import { PortalBrandName, PortalBrandingContext, PortalFooter, PortalAnnouncement, PoweredByPopup } from "@/components/portal/PortalHeader";
 import { OtpBox, TransferBox } from "@/components/portal/PayBoxes";
 import { AutoRenewTick, RunningOut } from "@/components/portal/RunningOut";
+import { ownCode, WhatYouHave } from "@/components/portal/WhatYouHave";
 import { BoughtCodeShare } from "@/components/portal/BoughtCodeShare";
 import { PortalLoading } from "@/components/portal/PortalLoading";
 import { whatsappHref, type PortalBranding } from "@/lib/portalBranding";
@@ -1954,7 +1955,7 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
       const response = await fetch("/api/portal/voucher", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(routerToken ? { "x-hsp-rt": routerToken } : {}) },
-        body: JSON.stringify({ username, password, mac: phoneMac || undefined, phone: customerPhone.trim() || undefined, proof: (askProof && proof.trim()) || undefined }),
+        body: JSON.stringify({ username, password, mac: phoneMac || undefined, phone: customerPhone.trim() || undefined, proof: (askProof && proof.trim()) || undefined, current: ownCode() || undefined }),
       });
       const body = await response.json().catch(() => ({}));
       if ((!response.ok || !body.valid) && retry && body.code === "invalid") {
@@ -1971,6 +1972,11 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
             ? body.message
             : "That voucher isn't valid.",
         );
+        return;
+      }
+      if (routerToken && (body.code === "added" || body.code === "running")) {
+        // This phone still had time or data: the new voucher went on top of it. Show the total.
+        window.location.assign(`/portal/status?rt=${encodeURIComponent(routerToken)}${body.code === "added" ? "&added=1" : ""}#u=${encodeURIComponent(username)}&m=${phoneMac}`);
         return;
       }
       setVoucherError("");
@@ -2451,6 +2457,7 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
       )}
       <div className="pt-card mx-auto w-full max-w-[450px] overflow-hidden rounded-[28px] border border-line bg-surface shadow-sm">
         <div className="px-6 py-10 sm:px-10 md:py-12">
+          {routerToken && <WhatYouHave token={routerToken} />}
           <HomePortal
             voucherUsername={
               voucherUsername

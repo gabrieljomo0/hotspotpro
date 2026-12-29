@@ -7,6 +7,7 @@
 // Days follow Revenue Settings (when a revenue day starts). (Exact hex colours: the theme turns
 // Tailwind greens and reds black.)
 
+import { wasUsed } from "../shared/sale";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
@@ -340,7 +341,7 @@ export function VouchersChart({ vouchers }: { vouchers: Voucher[] }) {
   const items: Item[] = [];
   for (const v of vouchers) {
     if (v.generatedAtMs && inRange(v.generatedAtMs)) items.push({ ms: v.generatedAtMs, series: "generated", value: 1 });
-    if (v.status === "Used" && inRange(saleTimeMs(v))) items.push({ ms: saleTimeMs(v), series: "used", value: 1 });
+    if (wasUsed(v) && inRange(saleTimeMs(v))) items.push({ ms: saleTimeMs(v), series: "used", value: 1 });
   }
   return (
     <ChartCard

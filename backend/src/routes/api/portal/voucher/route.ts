@@ -21,6 +21,9 @@ import {
 } from "@/server/packages";
 import { portalDesign } from "@/server/hotspotPages";
 import { createLoginTicket } from "@/server/portalLogin";
+import { holderOf, isPhoneOf, joinVouchers, canJoin, runningOn } from "@/server/voucherJoin";
+import { leftWords, voucherLeft } from "@/server/runningOut";
+import { onlineCodes } from "@/server/letIn";
 import { canMove, moveCodeFor, moveOpen, moveTo, oneHolder, openMove, proveOwner, stillHere, voucherMoveOn } from "@/server/voucherMove";
 import { SWAP_MOVED, swapRefusal, swapTakeOver } from "@/server/swap";
 import { radiusCloudEnabled, usedBytes, usedSeconds } from "@/server/radius";
@@ -39,7 +42,7 @@ const GOOGLE = "https://www.google.com/";
 // Public: is this voucher good to use, and how much is left?
 // Also push the voucher onto the router so MikroTik login can put the phone online.
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as { username?: string; password?: string; mac?: string; phone?: string; proof?: string };
+  const body = (await request.json().catch(() => ({}))) as { username?: string; password?: string; mac?: string; phone?: string; proof?: string; current?: string };
   // Right codes from a full shop always go through; it is guessing (wrong codes) that is held back.
   const wrong = `vch-wrong|${clientIp(request)}`;
   if (atLimit(wrong, 60, 60_000) || crowdLimited("vch", request, body.mac, 20, 1200)) {
@@ -53,7 +56,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ valid: false, code: "deactivated", message: "This Wi-Fi network has been deactivated. Please contact the network administrator to restore service." }, { status: 403 });
   }
 
-  const v = body.username ? findVoucher(body.username) : null;
+  let v = body.username ? findVoucher(body.username) : null;
   const passwordOk = !!v && (
     v.password
       ? v.password === body.password || body.password === v.code
@@ -65,6 +68,16 @@ export async function POST(request: Request) {
       { valid: false, code: "invalid", message: "That voucher code or password isn't right." },
       { status: 401 },
     );
+  }
+
+  // Added to the voucher that was already on this phone: either code signs the phone in with that one.
+  const added = (code: "added" | "running", into: string) => NextResponse.json({ valid: true, code, into, message: "Added to what you had." });
+  const phone = normalizeMac(body.mac);
+  if (v.addedTo) {
+    const holder = holderOf(v);
+    if (!holder || !isPhoneOf(holder, phone)) return NextResponse.json({ valid: false, code: "used", message: "This voucher was already used: it was added to the one before it. Log in with that one." }, { status: 403 });
+    if (onlineCodes().has(holder.code.toLowerCase())) return added("running", holder.packageName);
+    v = holder;
   }
 
   if (!voucherAllowedOnRouter(v.batchId, v.packageName, routerIp)) {
@@ -135,6 +148,25 @@ export async function POST(request: Request) {
   const givenPhone = askNow && typeof body.phone === "string" ? body.phone.replace(/[^0-9+]/g, "").slice(0, 16) : "";
   if (askNow && (givenPhone ? givenPhone.replace(/\D/g, "").length < 9 : ask === "required")) {
     return NextResponse.json({ valid: false, code: "phone_needed", message: "Enter your phone number, like 0244123456, to use this voucher." }, { status: 400 });
+  }
+
+  // The voucher before it is still running on this phone: this one goes on top of it.
+  let total: ReturnType<typeof voucherLeft> | null = null;
+  if (!v.activatedAtMs && !normalizeMac(v.boundMac)) {
+    const current = runningOn({ mac: phone, code: typeof body.current === "string" ? body.current.trim().slice(0, 64) : "" }, routerIp, v.code, now);
+    if (current && canJoin(v, current.v)) {
+      // Online: the router is told. Not signed in just now: it signs in below, with the voucher that has the total.
+      const online = current.online || !isPhoneOf(current.v, phone);
+      if (joinVouchers(v, current.v, { mac: phone, routerIp, online, phone: givenPhone || undefined }, now)) {
+        if (online) return added("added", current.v.packageName);
+        v = findVoucher(current.v.code) ?? current.v;
+        total = voucherLeft(v, findPackageByName(v.packageName) ?? pkg, now);
+      }
+    } else if (current?.online) {
+      // Another speed or kind: it cannot be added up, and the router takes no second sign-in now. It stays unused.
+      const p = findPackageByName(current.v.packageName)!, left = voucherLeft(current.v, p, now);
+      return NextResponse.json({ valid: false, code: "still_running", message: `You still have ${leftWords(left, left.secondsLeft === null ? "data" : "time")} on ${current.v.packageName}. This voucher is another kind of package, so it cannot be added to it. It is not used yet: enter it when the first one finishes.` }, { status: 409 });
+    }
   }
 
   const requestMac = normalizeMac(body.mac);
@@ -235,9 +267,9 @@ export async function POST(request: Request) {
     message: "Login successful! You are connected to the internet.",
     packageName: v.packageName,
     moveCode: moveCodeFor(findVoucher(v.code) ?? v, requestMac),
-    secondsLeft: seconds,
+    secondsLeft: total ? total.secondsLeft : seconds,
     started: !!v.activatedAtMs,
-    bytesLeft: cap === null ? null : cap - used,
+    bytesLeft: total ? total.bytesLeft : cap === null ? null : cap - used,
     hotspotLogin,
     continueUrl,
     ticketId,

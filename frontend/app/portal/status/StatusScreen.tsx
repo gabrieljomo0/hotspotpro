@@ -36,6 +36,8 @@ type Status = {
   endsAtMs: number | null;
   activatedAtMs: number | null;
   finished: boolean;
+  /** More than one package on this voucher: what each gave. */
+  parts?: { name: string | null; seconds: number | null; bytes: number | null; at: number | null }[] | null;
   /** Speed after the data is used up; null: the internet stops then. */
   slowMbps?: number | null;
   /** Shown only on the phone that has the voucher: lets the customer take it to a new phone. */
@@ -51,6 +53,11 @@ function span(seconds: number) {
   const parts = [d && `${d} day${d === 1 ? "" : "s"}`, h && `${h} hr${h === 1 ? "" : "s"}`, (m || (!d && !h)) && `${m} min`].filter(Boolean);
   return parts.slice(0, 2).join(" ");
 }
+
+type Part = { seconds: number | null; bytes: number | null };
+/** "2 days · 5 GB": what a package gives, or all of them together. */
+const gives = (p: Part) => [p.seconds ? span(p.seconds) : "", p.bytes ? size(p.bytes) : ""].filter(Boolean).join(" · ");
+const total = (parts: Part[]): Part => parts.reduce((sum: Part, p) => ({ seconds: (sum.seconds ?? 0) + (p.seconds ?? 0), bytes: (sum.bytes ?? 0) + (p.bytes ?? 0) }), { seconds: 0, bytes: 0 });
 
 function clock(seconds: number) {
   const s = Math.max(0, Math.floor(seconds));
@@ -105,6 +112,7 @@ type LoadedConfig = { design?: Partial<PortalBranding> & { template: string }; c
 function StatusInner({ initial }: { initial: LoadedConfig | null }) {
   const searchParams = useSearchParams();
   const token = searchParams.get("rt") ?? "";
+  const added = searchParams.get("added") === "1";
   const [code, setCode] = useState<string | null>(null);
   const [mac, setMac] = useState("");
   const [design, setDesign] = useState<(Partial<PortalBranding> & { template: string }) | null>(typeof initial?.design?.template === "string" ? initial.design : null);
@@ -211,8 +219,10 @@ function StatusInner({ initial }: { initial: LoadedConfig | null }) {
 
   const theme = { ...themeWithOverrides(design?.template, design?.accent, { page: design?.page, header: design?.header, ink: design?.ink, corner: design?.corner }) };
   if (design?.backgroundImage) theme.pageBg = `url("${design.backgroundImage}") center / cover no-repeat fixed, ${theme.pageBg}`;
-  const buyUrl = token ? `/portal?rt=${encodeURIComponent(token)}` : "/portal";
+  const buyUrl = token ? `/portal?rt=${encodeURIComponent(token)}${mac ? `&mac=${encodeURIComponent(mac)}` : ""}` : "/portal";
   const t = (key: PortalTextKey) => portalText(design?.language, key);
+  // More than one voucher added up: the total has its own box.
+  const summed = (st?.parts?.length ?? 0) > 1;
   const usedPct = st?.dataCapBytes ? Math.min(100, Math.round((st.bytesUsed / st.dataCapBytes) * 100)) : 0;
 
   return (
@@ -237,8 +247,8 @@ function StatusInner({ initial }: { initial: LoadedConfig | null }) {
             <div className={`flex items-center gap-3 rounded-2xl border p-4 ${st?.finished ? "border-[#fecdca] bg-[#fef3f2]" : "border-[#abefc6] bg-[#ecfdf3]"}`}>
               <CheckCircle2 size={28} className={st?.finished ? "text-[#b42318]" : "text-[#067647]"} />
               <div>
-                <p className={`text-base font-black ${st?.finished ? "text-[#b42318]" : "text-[#067647]"}`}>{st?.finished ? t("statusFinished") : t("statusConnected")}</p>
-                <p className="text-xs text-ink-2">{st?.finished ? t("statusFinishedHelp") : t("statusIntro")}</p>
+                <p className={`text-base font-black ${st?.finished ? "text-[#b42318]" : "text-[#067647]"}`}>{st?.finished ? t("statusFinished") : added ? t("joined") : t("statusConnected")}</p>
+                <p className="text-xs text-ink-2">{st?.finished ? t("statusFinishedHelp") : added ? t("joinedHelp") : t("statusIntro")}</p>
               </div>
             </div>
 
@@ -255,18 +265,33 @@ function StatusInner({ initial }: { initial: LoadedConfig | null }) {
                   <p className="text-xs font-semibold text-muted">{t("yourPackage")}</p>
                   <p data-testid="status-package" className="text-xl font-black text-ink">{st.packageName}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {st.durationSeconds !== null && (
+                    {!summed && st.durationSeconds !== null && (
                       <span className="rounded-full bg-soft px-3 py-1 text-xs font-bold text-ink">
                         {span(st.durationSeconds)} {st.countFrom === "usage" ? "of online time" : ""}
                       </span>
                     )}
-                    {st.dataCapBytes !== null && <span className="rounded-full bg-soft px-3 py-1 text-xs font-bold text-ink">{size(st.dataCapBytes)} data</span>}
+                    {!summed && st.dataCapBytes !== null && <span className="rounded-full bg-soft px-3 py-1 text-xs font-bold text-ink">{size(st.dataCapBytes)} data</span>}
                     {st.dataCapBytes === null && <span className="rounded-full bg-soft px-3 py-1 text-xs font-bold text-ink">{t("unlimitedData")}</span>}
                     {st.durationSeconds === null && <span className="rounded-full bg-soft px-3 py-1 text-xs font-bold text-ink">{t("noTimeLimit")}</span>}
                     {st.speedDownMbps && <span className="rounded-full bg-soft px-3 py-1 text-xs font-bold text-ink">Up to {st.speedDownMbps} Mbps</span>}
                   </div>
                   <p className="mt-2 text-xs text-muted">Voucher {st.code}</p>
                 </div>
+
+                {summed && st.parts && (
+                  <div data-testid="status-total" className="rounded-2xl border border-line p-4 text-sm">
+                    <p className="text-xs font-semibold text-muted">{t("yourTotal")}</p>
+                    <p data-testid="status-total-value" className="text-2xl font-black text-ink">{gives(total(st.parts))}</p>
+                    <ul className="mt-2 divide-y divide-line-soft">
+                      {st.parts.map((p, i) => (
+                        <li key={i} className="flex items-baseline justify-between gap-3 py-2">
+                          <span className="min-w-0"><b className="block truncate text-ink">{p.name ?? t("extra")}</b>{p.at && <span className="block text-xs text-muted">{when(p.at)}</span>}</span>
+                          <b className="shrink-0 text-ink">{i ? "+ " : ""}{gives(p)}</b>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
                 <div className="divide-y divide-line-soft rounded-2xl border border-line px-4">
                   {secondsLeft !== null && (

@@ -6,6 +6,12 @@ export const PORTAL_LANGUAGES = ["English", "French", "Swahili", "Twi", "Hausa"]
 export type PortalLanguage = (typeof PORTAL_LANGUAGES)[number];
 
 const EN = {
+  joined: "Added to what you had",
+  joinedHelp: "Your new voucher went on top of the one before it. Here is your total and what is left.",
+  yourTotal: "Your total",
+  extra: "Added by the shop",
+  addsUp: "A new voucher is added to this.",
+  seeTotal: "See my total",
   phoneNumber: "Phone number",
   optional: "optional",
   sendCode: "Send me a code",
@@ -89,6 +95,12 @@ const EN = {
 export type PortalTextKey = keyof typeof EN;
 
 const FR: Partial<Record<PortalTextKey, string>> = {
+  joined: "Ajouté à ce que vous aviez",
+  joinedHelp: "Votre nouveau code s'ajoute au précédent. Voici votre total et ce qu'il reste.",
+  yourTotal: "Votre total",
+  extra: "Ajouté par la boutique",
+  addsUp: "Un nouveau code s'ajoute à ceci.",
+  seeTotal: "Voir mon total",
   phoneNumber: "Numéro de téléphone",
   optional: "facultatif",
   sendCode: "Envoyez-moi un code",
@@ -169,6 +181,12 @@ const FR: Partial<Record<PortalTextKey, string>> = {
 };
 
 const SW: Partial<Record<PortalTextKey, string>> = {
+  joined: "Imeongezwa kwenye uliyokuwa nayo",
+  joinedHelp: "Vocha yako mpya imeongezwa kwenye ile ya kwanza. Hii ni jumla yako na kilichobaki.",
+  yourTotal: "Jumla yako",
+  extra: "Imeongezwa na duka",
+  addsUp: "Vocha mpya huongezwa hapa.",
+  seeTotal: "Ona jumla yangu",
   phoneNumber: "Nambari ya simu",
   optional: "si lazima",
   sendCode: "Nitumie msimbo",

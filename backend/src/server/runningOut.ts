@@ -109,12 +109,12 @@ export function topUpPackages(v: Vch, routerIp: string | null): Pkg[] {
 }
 
 /** Money for more on this voucher arrived: its time and data go up, also when it had just run out, and the phone is let in. */
-export function pourIn(code: string, pkg: Pkg, now = Date.now(), auto = false): boolean {
+export function pourIn(code: string, pkg: Pkg, now = Date.now(), auto = false, given: { seconds?: number; bytes?: number | null; letIn?: boolean } = {}): boolean {
   const v = findVoucher(code);
   const own = v ? findPackageByName(v.packageName) : null;
   if (!v || !own || v.addedTo) return false;
   const left = voucherLeft(v, own, now);
-  const seconds = packageSeconds(pkg), bytes = packageBytes(pkg);
+  const seconds = given.seconds ?? packageSeconds(pkg), bytes = given.bytes === undefined ? packageBytes(pkg) : given.bytes;
   const calendar = voucherUsesCalendar(v), byData = voucherLimitBy(v) === "data";
   const ends = calendar && v.activatedAtMs ? Math.max(now, left.endsAtMs ?? now) + seconds * 1000 : undefined;
   updateVoucher(v.code, {
@@ -128,7 +128,7 @@ export function pourIn(code: string, pkg: Pkg, now = Date.now(), auto = false): 
     ...(left.dataCapBytes !== null && bytes ? { extraBytes: (v.extraBytes ?? 0) + bytes + Math.max(0, left.bytesUsed - left.dataCapBytes) } : {}),
     ...(v.status === "Expired" ? { status: "Used" as const } : {}),
   });
-  letIn(v.code, now);
+  if (given.letIn !== false) letIn(v.code, now);
   return true;
 }
 
@@ -267,7 +267,11 @@ export async function checkRunningOut(now = Date.now()) {
 export function voucherAsking(input: { code?: unknown; mac?: unknown }, routerIp: string, now = Date.now()): Vch | null {
   const code = String(input.code ?? "").trim().slice(0, 64);
   const ok = (v: Vch | null) => (v && !v.addedTo && !v.hold && voucherAllowedOnRouter(v.batchId, v.packageName, routerIp) ? v : null);
-  if (code) return ok(findVoucher(code));
+  if (code) {
+    // Added to another voucher: that one has the time and data now.
+    const typed = findVoucher(code);
+    return ok(typed?.addedTo ? findVoucher(typed.addedTo) : typed);
+  }
   const mac = normalizeMac(String(input.mac ?? "").slice(0, 40));
   if (!mac) return null;
   const mine = list<Vch>("vouchers").filter((v) => v?.activatedAtMs && normalizeMac(v.boundMac) === mac && now - Math.max(v.lastSeenMs ?? 0, v.expiresAtMs ?? 0, v.activatedAtMs) < REMEMBER_MS);

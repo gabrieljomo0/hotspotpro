@@ -10,6 +10,7 @@ import {
 } from "@/server/packages";
 import { voucherLeft } from "@/server/runningOut";
 import { findRouterByToken } from "@/server/provision";
+import { holderOf, partsOf } from "@/server/voucherJoin";
 import { moveCodeFor } from "@/server/voucherMove";
 
 // Public, read only: what a voucher gives and how much is left, for the "You're connected" page
@@ -25,8 +26,10 @@ export async function POST(request: Request) {
   const token = (request.headers.get("x-hsp-rt") || "").trim();
   const router = token ? findRouterByToken(token) : null;
   const code = String(body.username ?? "").trim().slice(0, 64);
-  const v = code ? findVoucher(code) : null;
-  if (!router || !v || !voucherAllowedOnRouter(v.batchId, v.packageName, router.ip)) {
+  // One that was added to another: the total is on that one.
+  const typed = code ? findVoucher(code) : null;
+  const v = holderOf(typed);
+  if (!router || !typed || !v || !voucherAllowedOnRouter(v.batchId, v.packageName, router.ip)) {
     limited(wrong, 60, 60_000);
     return NextResponse.json({ ok: false, message: "We could not find this voucher on this WiFi." }, { status: 404 });
   }
@@ -40,8 +43,10 @@ export async function POST(request: Request) {
   return NextResponse.json(
     {
       ok: true,
-      code: v.code,
+      code: typed.code,
       packageName: pkg.name,
+      // More than one package on it: what each gave.
+      parts: partsOf(v, pkg),
       speedDownMbps: pkg.downloadMbps || null,
       speedUpMbps: pkg.uploadMbps || null,
       devices: v.devices ?? pkg.devices ?? 1,
