@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { installerMode } from "@/server/installerAccess";
-import { isResponse, ownClient, requireInstaller, viewCookie } from "@/server/installers";
+import { isResponse, ownClient, requireApproved, viewCookie } from "@/server/installers";
 import { addAudit } from "@/server/store";
 
 // Open a client's dashboard: only while still setting it up, or while the owner has help access open.
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = requireInstaller(request);
+  const session = requireApproved(request);
   if (isResponse(session)) return session;
   const { id } = await params;
   const tenant = ownClient(session, id);
@@ -13,7 +13,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const mode = installerMode(session.sub, id);
   if (!mode) {
     return NextResponse.json(
-      { message: "Locked. The client has not opened help access for you. Ask them, or press Request help access.", locked: true },
+      { message: "Locked. This business belongs to the client now. Press Ask for access, then enter the code they give you.", locked: true },
       { status: 403 },
     );
   }

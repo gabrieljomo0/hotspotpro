@@ -57,7 +57,7 @@ export function Installers() {
               <div>
                 <h2 className="text-3xl font-black">Are you an installer?</h2>
                 <p className="mt-3 max-w-2xl leading-7 text-muted">
-                  Register a free HotspotPro account, then apply from <b>Client Sites</b> to be listed here. Once our team approves you, business owners near you can find and call you.
+                  Register a free HotspotPro account, then apply. Once our team approves you, business owners near you can find and call you, and you can build WiFi businesses for clients and hand them over.
                 </p>
               </div>
               <div className="flex flex-wrap gap-3">

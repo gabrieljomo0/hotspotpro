@@ -8,7 +8,7 @@ import { dropUnpaidVouchers } from "./accessGate";
 import { hashPassword, type Session } from "./auth";
 import { findPackageByName, priceOf } from "./packages";
 import { addAudit, currentTenantId, getState, getTenant, setState, tenantData } from "./store";
-import { clientKeyLocked } from "./installerAccess";
+import { clientKeyLocked, isHandedOverClient } from "./installerAccess";
 import { loyaltyKey } from "./loyalty";
 import { keepSignIns } from "./agentSignIns";
 import { agentScope, filterByScope, filterForStaff, mergeByScope, mergeForStaff, staffCanRead, staffCanWrite, giveNewRoutersTo, staffConfigures, staffOf, staffRoleOf } from "./staff";
@@ -175,6 +175,16 @@ const ROUTER_LOCKED = [
 ] as const;
 /** Package fields that set what is charged: only the owner changes them. */
 const PACKAGE_LOCKED = ["price", "agentPrice", "durationValue", "durationUnit", "fupValue", "fupUnit", "slowAfterMbps", "downloadMbps", "uploadMbps"] as const;
+
+/** How a router is set up. The owner of a business that was set up for them keeps selling, pausing and looking; this stays. */
+const PAUSING = new Set<string>(["liveUsers", "pauseLan", "pausedPorts", "disconnected", "paused", "freeWifiEnabled", "freeWifiUntilMs"]);
+const CLIENT_ROUTER_LOCKED = ROUTER_LOCKED.filter((f) => !PAUSING.has(f));
+/** Their saved router list: no router added or taken away, and none set up differently. */
+function clientRouters(incoming: Row[], stored: unknown): Row[] {
+  const oldRows = (Array.isArray(stored) ? (stored as Row[]) : []).filter(Boolean);
+  const old = new Map(oldRows.map((r) => [r.ip, r])), sent = new Set(incoming.map((r) => r?.ip));
+  return [...incoming.filter((r) => r && old.has(r.ip)).map((r) => keepFields(r, old.get(r.ip)!, CLIENT_ROUTER_LOCKED)), ...oldRows.filter((r) => !sent.has(r.ip))];
+}
 
 function keepFields(row: Row, before: Row, fields: readonly string[]): Row {
   const out: Row = { ...row };
@@ -432,6 +442,7 @@ export function mergeForWrite(session: Session, key: string, incoming: unknown, 
       if (key === "systemUsers" && Array.isArray(incoming)) incoming = keepOwnerRow(incoming as Row[], stored);
     }
   }
+  if (key === "routers" && session.role === "admin" && !session.via && !session.sup && Array.isArray(incoming) && isHandedOverClient(getTenant(session.tid ?? ""))) incoming = clientRouters(incoming as Row[], stored);
   const result = mergeForWriteInner(session, key, incoming, stored);
   return WITH_PASSWORDS.has(key) && Array.isArray(result) ? hashPasswords(result as Row[], stored) : result;
 }

@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Network, Search } from "lucide-react";
+import { noConfiguration, useMe } from "@/components/dashboard/shared/useMe";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { DeviceList, type ListedRouter } from "@/components/dashboard/networkmap/DeviceList";
@@ -15,6 +16,7 @@ import { NetworkMapPanel, Notice } from "@/components/dashboard/networkmap/Netwo
 
 function NetworkMapInner() {
   const { routers, cloudGateways, businessLocations } = useDashboard();
+  const me = useMe();
   const params = useSearchParams();
   const navigate = useRouter();
   const choices = [...routers, ...cloudGateways].filter((r) => r.provisioningToken);
@@ -114,7 +116,7 @@ function NetworkMapInner() {
         <div className="rounded-2xl border border-dashed border-line bg-surface px-5 py-14 text-center" data-testid="map-empty">
           <Network size={28} className="mx-auto text-faint" />
           <p className="mt-2 text-sm font-semibold text-ink">No connected router yet</p>
-          <Link href="/dashboards/configuration/routers" className="mt-1 inline-block text-xs font-semibold text-ink underline">Go to Routers</Link>
+          {!noConfiguration(me) && <Link href="/dashboards/configuration/routers" className="mt-1 inline-block text-xs font-semibold text-ink underline">Go to Routers</Link>}
         </div>
       ) : view === "all" ? (
         !list ? !error && <p className="py-16 text-center text-sm text-muted">Loading the maps…</p> : (

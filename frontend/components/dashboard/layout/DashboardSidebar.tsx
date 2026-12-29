@@ -147,8 +147,8 @@ export function DashboardSidebar({
                     }),
                 };
               })
-              // A business someone set up for this owner: no Client Sites, and "My Network" instead of Configuration.
-              .filter((group) => !(isClientView(me) && group.title === "Client Sites"))
+              // Client Sites: approved installers only. A business someone set up for this owner: none, and "My Network" instead of Configuration.
+              .filter((group) => !((isClientView(me) || !me?.installs) && group.title === "Client Sites"))
               .map((group) => (noConfiguration(me) && group.title === "Configuration" ? clientNetworkGroup : group))
               .map((group) => (me?.clientOff?.length ? { ...group, items: group.items.filter((item) => !keptBack(me, item.href)) } : group))
               // A system user: only the sections their role uses.

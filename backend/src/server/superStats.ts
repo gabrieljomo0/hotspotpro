@@ -254,8 +254,8 @@ function helpReasons(
 
 export function tenantSummary(tenant: TenantRecord) {
   // Never send the saved card's charge code or referral ledgers to the browser.
-  const { billing: _billing, referralEarnings: _earned, referralWithdrawals: _withdrawn, salesLedger: _ledger, balancingChosen: _chosen, routerSubs: _subs, ...rest } = tenant as TenantRecord & { billing?: unknown };
-  void _billing; void _earned; void _withdrawn; void _ledger; void _chosen; void _subs;
+  const { billing: _billing, referralEarnings: _earned, referralWithdrawals: _withdrawn, salesLedger: _ledger, supportCode: _code, balancingChosen: _chosen, routerSubs: _subs, ...rest } = tenant as TenantRecord & { billing?: unknown };
+  void _code; void _billing; void _earned; void _withdrawn; void _ledger; void _chosen; void _subs;
   const owner = ownerOf(tenant);
   const stats = statsFor(tenant.id);
   const subscription = subscriptionOf(tenant);

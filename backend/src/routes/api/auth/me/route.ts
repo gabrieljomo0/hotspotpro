@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { endedIdle, sessionFromRequest, viewTenantFromRequest } from "@/server/auth";
 import { findAccountByLogin, getTenant, listAccounts } from "@/server/store";
-import { clientOffOf, isHandedOverClient } from "@/server/installerAccess";
+import { clientOffOf, isHandedOverClient, mayInstall } from "@/server/installerAccess";
 import { staffRoleName, scopeOf, staffOf, staffPerms, staffRoleOf } from "@/server/staff";
 import { featuresFor, testingFor } from "@/server/features";
 import { greetingsAllowed, mayGreet } from "@/server/greetings";
@@ -80,6 +80,8 @@ export async function GET(request: Request) {
     suspended: tenant?.status === "suspended",
     // A business set up for its owner by someone else: no Client Sites or Configuration for the owner.
     managed: session.role === "admin" && !session.via && !isSuper && isHandedOverClient(tenant),
+    // An approved installer (or the super admin): Client Sites is theirs to use.
+    installs: session.role === "admin" && !session.via && mayInstall(session.sub),
     // What the person who set it up kept back.
     clientOff: !session.via && !isSuper ? clientOffOf(tenant) : [],
     managedBy:

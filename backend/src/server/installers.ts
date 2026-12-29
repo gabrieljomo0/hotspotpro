@@ -3,7 +3,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { rawSessionFromRequest, VIEW_COOKIE, sessionCookie, type Session } from "./auth";
-import { activeSupport, INSTALLER_ROLES } from "./installerAccess";
+import { activeSupport, INSTALLER_ROLES, mayInstall, waitingCode } from "./installerAccess";
 import { sendSms, smsReady } from "./sms";
 import { getTenant, listAccounts, listTenants, withTenant, type TenantRecord } from "./store";
 
@@ -17,6 +17,13 @@ export function requireInstaller(request: Request): Session | NextResponse {
   const account = listAccounts().find((a) => a.id === session.sub && INSTALLER_ROLES.has(a.role));
   if (!account) return NextResponse.json({ message: "This account no longer exists." }, { status: 401 });
   return session;
+}
+
+/** The same, and approved: anything that works on client businesses. */
+export function requireApproved(request: Request): Session | NextResponse {
+  const session = requireInstaller(request);
+  if (session instanceof Response || mayInstall(session.sub)) return session;
+  return NextResponse.json({ message: "Client Sites is for approved installers. Apply first: it opens when you are approved.", apply: true }, { status: 403 });
 }
 
 export function isResponse(value: unknown): value is NextResponse {
@@ -44,7 +51,8 @@ export function clientSummary(tenant: TenantRecord, now = Date.now()) {
     handedOverAt: tenant.handedOverAt ?? null,
     clientSignedIn: !!owner && !owner.passwordPending,
     support: support ? { mode: support.mode, untilMs: support.untilMs } : null,
-    supportRequestedAt: tenant.supportRequestedAt ?? null,
+    /** Asked, and the client has not answered yet: until when their code works. */
+    codeUntil: waitingCode(tenant, now)?.untilMs ?? null,
     off: tenant.clientOff ?? [],
   };
 }

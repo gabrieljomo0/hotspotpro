@@ -7,6 +7,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ShieldCheck } from "lucide-react";
 
+import { SupportRequest } from "@/components/dashboard/layout/SupportRequest";
 import { isClientView, useMe } from "@/components/dashboard/shared/useMe";
 
 export function ClientTheme({ children }: { children: ReactNode }) {
@@ -23,6 +24,7 @@ export function ClientTheme({ children }: { children: ReactNode }) {
         <Link href="/dashboards/settings/support-access" className="underline underline-offset-2">
           Support access
         </Link>
+        <SupportRequest />
       </div>
       {children}
     </div>

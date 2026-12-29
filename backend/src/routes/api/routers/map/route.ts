@@ -1,6 +1,6 @@
 import { routerLocked, ROUTER_UNPAID } from "@/server/accessGate";
 import { NextResponse } from "next/server";
-import { sessionFromRequest } from "@/server/auth";
+import { sessionFromRequest, type Session } from "@/server/auth";
 import { featureOn } from "@/server/features";
 import { isLoginGateway } from "@/server/cloudGateway";
 import { doorReady } from "@/server/deviceDoor";
@@ -8,7 +8,8 @@ import { deviceKey, mapFeatureOn, mapOf, mappable, routerList, setPlace } from "
 import { deviceScript } from "@/server/networkMapScripts";
 import { publicOrigin } from "@/server/provision";
 import { staffConfigures, staffMayUseRouter, staffOf } from "@/server/staff";
-import { currentTenantId } from "@/server/store";
+import { isHandedOverClient } from "@/server/installerAccess";
+import { currentTenantId, getTenant } from "@/server/store";
 
 // The network map of one router (?ip=): its ports, what is on them, and who is on what.
 // System users are held to their own routers in the adapter (staffQueryRouterBlock).
@@ -18,6 +19,8 @@ function signedIn(request: Request) {
   if (!featureOn("network-map", currentTenantId(), session)) return NextResponse.json({ message: "The network map is not available yet." }, { status: 403 });
   return session;
 }
+/** The owner of a business that was set up for them looks at the map; changing it stays with their installer. */
+const looksOnly = (session: Session) => !session.via && !session.sup && isHandedOverClient(getTenant(session.tid ?? ""));
 function open(request: Request) {
   const session = signedIn(request);
   if (session instanceof Response) return session;
@@ -25,7 +28,7 @@ function open(request: Request) {
   const router = routerList().find((r) => r.ip === ip);
   if (!router) return NextResponse.json({ message: "That router was not found." }, { status: 404 });
   const staff = session.st ? staffOf(session) : null;
-  const edit = !session.ro && (!session.st || (!!staff && staffConfigures(staff)));
+  const edit = !session.ro && !looksOnly(session) && (!session.st || (!!staff && staffConfigures(staff)));
   return { router, edit };
 }
 
@@ -36,7 +39,7 @@ export async function GET(request: Request) {
     if (session instanceof Response) return session;
     const staff = session.st ? staffOf(session) : null;
     const routers = routerList().filter((r) => mappable(r) && (!session.st || (!!staff && staffMayUseRouter(staff, r.ip!))));
-    const edit = !session.ro && (!session.st || (!!staff && staffConfigures(staff)));
+    const edit = !session.ro && !looksOnly(session) && (!session.st || (!!staff && staffConfigures(staff)));
     return NextResponse.json({ routers: routers.slice(0, 300).map((r) => ({ ip: r.ip, name: r.name ?? r.ip, map: { ...mapOf(r), edit, collecting: mapFeatureOn(), deviceScript: null } })) }, { headers: { "Cache-Control": "no-store" } });
   }
   const o = open(request);

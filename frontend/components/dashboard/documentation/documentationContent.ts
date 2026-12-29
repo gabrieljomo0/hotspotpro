@@ -527,8 +527,19 @@ export const DOCUMENTATION: DocCategory[] = [
         summary: "Client Sites → What they can use: give the client the full business, or a simple one like an agent's.",
         feature: "client-sites",
         points: [
-          "Configuration always stays with you. When you open the client's dashboard you have it; they do not.",
+          "Configuration always stays with you: the client cannot add or set up a router. They can look at the network map.",
           "Their payments, subscription and support access always stay with them.",
+        ],
+      },
+      {
+        id: "client-sites-access",
+        title: "Client Sites: installers and access after handing over",
+        summary: "Client Sites opens once your installer application is approved. Apply on the Certified Installers page of the website.",
+        feature: "client-sites",
+        points: [
+          "Handing a business over is for good: it becomes the client's and you can no longer open it.",
+          "To work on it again, press Ask for access. The client gets a 6-digit code by text and at the top of their dashboard. Type the code they give you, or wait until they press Confirm.",
+          "It then stays open for 24 hours, or until the client turns it off in Settings → Support access.",
         ],
       },
     ],

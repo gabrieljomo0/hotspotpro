@@ -10,10 +10,11 @@ import { dateTimeText } from "@/lib/dates";
 import { useEffect, useState } from "react";
 import { Lock, Unlock, Wrench } from "lucide-react";
 
+import { SUPPORT_EVENT } from "@/components/dashboard/shared/supportEvent";
+
 type Info = {
   installer: { name: string; phone: string; email: string } | null;
   support: { mode: "view" | "edit"; untilMs: number | null; grantedAt: string } | null;
-  requestedAt: string | null;
 };
 
 const DURATIONS: Array<{ key: string; label: string; hours: number | null }> = [
@@ -30,9 +31,14 @@ export function InstallerSupportPanel() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    fetch("/api/business/installer-support", { cache: "no-store" })
-      .then(async (r) => (r.ok ? setInfo(await r.json()) : setError((await r.json().catch(() => ({}))).message ?? "Only the owner can see this.")))
-      .catch(() => setError("Could not reach the server."));
+    const load = () =>
+      fetch("/api/business/installer-support", { cache: "no-store" })
+        .then(async (r) => (r.ok ? setInfo(await r.json()) : setError((await r.json().catch(() => ({}))).message ?? "Only the owner can see this.")))
+        .catch(() => setError("Could not reach the server."));
+    void load();
+    // Answered in the strip at the top.
+    window.addEventListener(SUPPORT_EVENT, load);
+    return () => window.removeEventListener(SUPPORT_EVENT, load);
   }, []);
 
   async function save(body: object) {
@@ -79,12 +85,6 @@ export function InstallerSupportPanel() {
           {info.installer.phone ? ` · ${info.installer.phone}` : ""} set up this business and looks after its routers. They can only open your dashboard while you allow it here.
         </p>
       </div>
-
-      {info.requestedAt && !open && (
-        <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800" data-testid="support-requested">
-          They asked for support access on {dateTimeText(info.requestedAt)}.
-        </p>
-      )}
 
       {open ? (
         <div className="rounded-xl border-2 border-[#16a34a] bg-[#f0fdf4] p-4" data-testid="support-open">

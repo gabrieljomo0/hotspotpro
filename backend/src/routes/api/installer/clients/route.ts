@@ -2,13 +2,13 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createAccountWithBusiness } from "@/server/auth";
 import { cleanClientOff } from "@/server/installerAccess";
-import { clientsOf, clientSummary, isResponse, requireInstaller } from "@/server/installers";
+import { clientsOf, clientSummary, isResponse, requireApproved } from "@/server/installers";
 import { addAudit, findAccountByEmail, findAccountByPhone, getTenant, listAccounts, saveAccount, updateTenant } from "@/server/store";
 
 // An installer's clients: the businesses they built (GET), and starting a new one (POST).
 
 export async function GET(request: Request) {
-  const session = requireInstaller(request);
+  const session = requireApproved(request);
   if (isResponse(session)) return session;
   const me = listAccounts().find((a) => a.id === session.sub);
   return NextResponse.json(
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
 
 //   POST { clientName, clientPhone, businessName, clientEmail?, off? }
 export async function POST(request: Request) {
-  const session = requireInstaller(request);
+  const session = requireApproved(request);
   if (isResponse(session)) return session;
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const clientName = String(body.clientName ?? "").replace(/[<>]/g, "").trim().slice(0, 60);

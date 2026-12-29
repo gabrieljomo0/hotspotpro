@@ -5,6 +5,7 @@
 //  - during help access: whether they may only look or also make changes.
 // Always with a way back to the installer portal.
 
+import { HAND_OVER_LABEL, handOverWarning } from "@/components/client-sites/handOverWarning";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Circle, Send, Wrench } from "lucide-react";
@@ -47,7 +48,7 @@ export function InstallerBar() {
 
   async function handOver() {
     if (!view) return;
-    if (!(await askConfirm(`Hand "${view.name}" over to its owner now?\n\nThey get a text with a link to choose their password. You keep access to work on it until they turn it off in Support access.`, "Hand it over", { calm: true }))) return;
+    if (!(await askConfirm(handOverWarning(view.name, "its owner"), HAND_OVER_LABEL))) return;
     setBusy(true);
     setMessage("");
     try {
@@ -77,7 +78,7 @@ export function InstallerBar() {
           <button type="button" onClick={() => navigator.clipboard?.writeText(link)} className="rounded-md bg-surface px-3 py-1 text-xs font-bold text-ink">
             Copy link
           </button>
-          <button type="button" onClick={() => window.location.assign(portal)} className="rounded-md border border-white/40 px-3 py-1 text-xs font-bold">
+          <button type="button" onClick={() => window.location.assign(clientSites)} className="rounded-md border border-white/40 px-3 py-1 text-xs font-bold">
             Back to my dashboard
           </button>
         </div>

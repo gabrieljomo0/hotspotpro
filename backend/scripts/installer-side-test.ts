@@ -84,6 +84,28 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   check("router set-up never", no("POST", "/api/provision") && no("POST", "/api/routers/jobs", { action: "set-dns" }) && ia.clientBlock("POST", "/api/provision") !== null);
   check("at least one part is left, unknown names are dropped", ia.cleanClientOff(Object.keys(ia.CLIENT_PERM_NAMES)) === null && ia.cleanClientOff("x") === null && ia.cleanClientOff(["agents", "gateway"])?.join() === "agents");
 
+  // Being let in again after handing over
+  st.saveAccount({ id: "inst", email: "i@x.test", name: "Inst", role: "admin", tenantId: b, passwordHash: "", createdAt: new Date().toISOString() } as unknown as Parameters<typeof st.saveAccount>[0]);
+  const app = (status: string) => st.setPlatformSettings({ installerApps: [{ id: "ia", accountId: "inst", name: "Inst", phone: "0", region: "x", brands: [], status, createdAt: "" }] } as unknown as Parameters<typeof st.setPlatformSettings>[0]);
+  const at = new Date(Date.now() - 60000).toISOString(), mode = () => ia.installerMode("inst", a), T = () => st.getTenant(a)!;
+  st.updateTenant(a, { handedOverAt: at, support: { mode: "edit", untilMs: null, grantedAt: at } });
+  app("approved");
+  check("access that handing over used to leave open is closed", mode() === null);
+  const wrong = (c: string) => (c === "111111" ? "222222" : "111111");
+  let code = ia.newSupportCode(a);
+  for (let i = 0; i < 5; i++) ia.tryCode(T(), wrong(code));
+  check("five wrong codes end the request", ia.waitingCode(T()) === null && ia.tryCode(T(), code) !== null && mode() === null);
+  code = ia.newSupportCode(a);
+  st.updateTenant(a, { supportCode: { ...T().supportCode!, untilMs: Date.now() - 1 } });
+  check("a code runs out", ia.tryCode(T(), code) !== null && mode() === null);
+  code = ia.newSupportCode(a);
+  check("the right one opens it", ia.tryCode(T(), code) === null && mode() === "edit" && ia.waitingCode(T()) === null);
+  app("rejected");
+  check("not for somebody who is no longer approved", mode() === null && !ia.mayInstall("inst"));
+  app("approved");
+  st.updateTenant(a, { support: { ...T().support!, untilMs: Date.now() - 1 } });
+  check("and it closes by itself", mode() === null);
+
   console.log(`\n${passed} passed, ${failed} failed`);
   fs.rmSync(dir, { recursive: true, force: true });
   process.exit(failed ? 1 : 0);

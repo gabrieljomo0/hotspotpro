@@ -19,8 +19,8 @@ const KEPT = [
   "/dashboards/settings/sites",
   "/dashboards/settings/domain",
 ];
-/** Pages under Configuration that stay the owner's: pausing internet. (Selling online is Settings → Payments.) */
-const OPEN = ["/dashboards/configuration/pause-internet"];
+/** Pages under Configuration that stay the owner's: pausing internet, and looking at the network map. (Selling online is Settings → Payments.) */
+const OPEN = ["/dashboards/configuration/pause-internet", "/dashboards/configuration/network-map"];
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
 
 export function ManagedGate({ children }: { children: ReactNode }) {
@@ -87,7 +87,7 @@ export function ManagedGate({ children }: { children: ReactNode }) {
       <p className="text-lg font-bold text-ink">{config ? "Configuration is handled for you" : "Client Sites is not part of this account"}</p>
       <p className="mt-2 text-sm text-muted">
         {config
-          ? "The person who set up your business looks after router settings, sites, the hotspot and the login page. You can still see your routers, reboot them and manage users in My Network. If something needs changing, turn on Support access so they can do it."
+          ? "The person who set up your business looks after router settings, sites, the hotspot and the login page. You can still see your routers and the network map, reboot routers and manage users in My Network. If something needs changing, turn on Support access so they can do it."
           : "This business was set up for you. Everything else, including agents, packages and vouchers, is yours to run."}
       </p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">

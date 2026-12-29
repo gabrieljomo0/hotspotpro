@@ -27,7 +27,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     { href: "/super-admin/routers", label: "Routers", icon: Router, find: "mikrotik online offline archived pending" },
     { href: "/super-admin/network", label: "Network", icon: Network, find: "map access points ap clients devices off down red point to point ports fault" },
     { href: "/super-admin/clear", label: "Clear accounts", icon: Eraser, find: "delete remove format reset empty wipe clean businesses examples demo test" },
-    { href: "/super-admin/installers", label: "Installers", icon: BadgeCheck, find: "certified applications approve reject" },
+    { href: "/super-admin/installers", label: "Installers", icon: BadgeCheck, find: "certified applications approve reject client businesses dispatched handed over give back access" },
     { href: "/super-admin/reviews", label: "Device reviews", icon: Star, find: "ratings stars equipment approve reject" },
   ] },
   { title: "Money", items: [

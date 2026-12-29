@@ -1,25 +1,66 @@
 // When may an installer open a client's business, and how much may they do there?
 //
 //  - While they are still building it (handover "setup"): everything, like the owner.
-//  - After handing it over: whatever Support access the owner has open. Handover opens it as
-//    "edit" with no end, so the builder can keep working; otherwise nothing, unless the owner opened it
-//    ("view" = look only, "edit" = make changes), until the time the owner chose or until
-//    the owner turns it off. The server checks this on every request.
+//  - After handing it over: nothing, until the owner lets them in. The installer asks, the owner gets a
+//    one-time code to pass on or a Confirm button, and that opens it for HELP_HOURS. The owner can also open
+//    it themselves in Settings ("view" = look only, "edit" = make changes) and close it at any time. The
+//    super admin can give it back to the installer too. The server checks this on every request.
+//  - Only installers the super admin approved (Super admin -> Installers) build for clients at all.
 //  - Never, whatever the access: the owner's password and account, online-access payments,
 //    payment and staff settings, wiping data, or the help-access switch itself (see adapter.ts).
 
 import { AGENT_KEYS, PACKAGE_KEYS, VOUCHER_KEYS } from "./staff";
-import { getTenant, listAccounts, type TenantRecord } from "./store";
+import { randomInt } from "node:crypto";
+import { getTenant, listAccounts, platformSettings, updateTenant, type TenantRecord } from "./store";
 
 export type InstallerMode = "edit" | "view";
 
-/** Who can set up businesses for clients: every business owner (and older installer-only accounts). */
+/** The kinds of account that can be an installer. Which of them are: mayInstall. */
 export const INSTALLER_ROLES = new Set<string>(["admin", "superadmin", "installer"]);
+
+/** May this account build businesses for clients? The super admin, and people whose application was approved. */
+export function mayInstall(accountId: string): boolean {
+  const account = listAccounts().find((a) => a.id === accountId);
+  if (!account) return false;
+  if (account.role === "superadmin" || account.role === "installer") return true;
+  if (isHandedOverClient(getTenant(account.tenantId))) return false; // somebody's client, not an installer
+  return (platformSettings().installerApps ?? []).some((a) => a.accountId === accountId && a.status === "approved");
+}
+
+/** How long a confirmed request keeps the business open for the installer, and how long its code works. */
+export const HELP_HOURS = 24;
+const CODE_TRIES = 5;
+
+/** The request that is waiting for the owner's answer, if any. */
+export const waitingCode = (tenant: TenantRecord, now = Date.now()) => (tenant.supportCode && tenant.supportCode.untilMs > now ? tenant.supportCode : null);
+export function newSupportCode(tenantId: string): string {
+  const code = String(randomInt(100000, 1000000));
+  updateTenant(tenantId, { supportCode: { code, untilMs: Date.now() + HELP_HOURS * 3600000, tries: 0 }, supportRequestedAt: new Date().toISOString() });
+  return code;
+}
+/** The owner said yes: open for the installer until it runs out or the owner closes it. */
+export function openForInstaller(tenantId: string) {
+  updateTenant(tenantId, { support: { mode: "edit", untilMs: Date.now() + HELP_HOURS * 3600000, grantedAt: new Date().toISOString() }, supportCode: undefined, supportRequestedAt: undefined });
+}
+/** The installer typed the code. Null when it was right (it is open now), else why not. */
+export function tryCode(tenant: TenantRecord, typed: string): string | null {
+  const wait = waitingCode(tenant);
+  if (!wait) return "There is no request waiting. Ask the client again.";
+  if (typed.replace(/\D/g, "") === wait.code) {
+    openForInstaller(tenant.id);
+    return null;
+  }
+  const tries = wait.tries + 1;
+  updateTenant(tenant.id, { supportCode: tries >= CODE_TRIES ? undefined : { ...wait, tries } });
+  return tries >= CODE_TRIES ? "Wrong code too many times. Ask the client again to get a new one." : "That is not the code. Check it with the client.";
+}
 
 /** Help access the owner gave, if it is still open right now. */
 export function activeSupport(tenant: TenantRecord, now = Date.now()) {
   const s = tenant.support;
   if (!s) return null;
+  // Handing over used to leave it open by itself: the owner never agreed to that one.
+  if (s.grantedAt === tenant.handedOverAt) return null;
   if (s.untilMs !== null && s.untilMs <= now) return null;
   return s;
 }
@@ -28,7 +69,7 @@ export function installerMode(installerAccountId: string, tenantId: string, now 
   const tenant = getTenant(tenantId);
   if (!tenant || tenant.installerId !== installerAccountId) return null;
   const account = listAccounts().find((a) => a.id === installerAccountId);
-  if (!account || !INSTALLER_ROLES.has(account.role)) return null;
+  if (!account || !INSTALLER_ROLES.has(account.role) || !mayInstall(installerAccountId)) return null;
   if (tenant.handover === "setup") return "edit";
   return activeSupport(tenant, now)?.mode ?? null;
 }
@@ -57,12 +98,14 @@ const CLIENT_ROUTER_ACTIONS = new Set([
 const CLIENT_LOCKED_KEYS = new Set([
   "businessLocations", "accessPoints", "ipBindings", "masterPortal", "captivePortalConfigs", "routerConfigs", "hotspotSettings", "routerSettings",
 ]);
+/** Adding or setting up routers, and changing the map or the sites. */
+const CLIENT_NEVER = /^\/api\/(provision(\/address)?|routers\/(winbox-arm|map|device-page)|sites\/delete)$/;
 const CONFIG_MESSAGE = "Configuration is done by the person who set up your business. Turn on Support access in Settings so they can do it.";
 
 /** What the installer may give or keep back. Configuration is not here: it is never the client's. Payments, support
  *  access and the subscription are not here either: those always stay with the owner. */
 export const CLIENT_PERM_NAMES = {
-  vouchers: "Vouchers", packages: "Packages and prices", customers: "Active users", agents: "Agents", money: "Revenue and reports", network: "Routers and passwords",
+  vouchers: "Vouchers", packages: "Packages and prices", customers: "Active users", agents: "Agents", money: "Revenue and reports", network: "Routers, map and passwords",
 } as const;
 export type ClientPerm = keyof typeof CLIENT_PERM_NAMES;
 const CLIENT_PERMS = Object.keys(CLIENT_PERM_NAMES) as ClientPerm[];
@@ -89,6 +132,7 @@ function offBlock(method: string, pathname: string, body: unknown, off: ClientPe
   if (!off.length) return false;
   const reading = method === "GET" || method === "HEAD";
   if (off.includes("money") && /^\/api\/(payments|reports)(\/|$)/.test(pathname) && !/^\/api\/payments\/(info|paystack-check)(\/|$)/.test(pathname)) return true;
+  if (off.includes("network") && pathname === "/api/routers/map") return true;
   if (reading) return false;
   if (off.includes("vouchers") && /^\/api\/vouchers(\/|$)/.test(pathname)) return true;
   if (off.includes("customers") && /^\/api\/customers(\/|$)/.test(pathname)) return true;
@@ -100,7 +144,9 @@ function offBlock(method: string, pathname: string, body: unknown, off: ClientPe
 export function clientBlock(method: string, pathname: string, body?: unknown, off: ClientPerm[] = []): string | null {
   if (offBlock(method, pathname, body, off)) return OFF_MESSAGE;
   if (/^\/api\/installer(\/|$)/.test(pathname)) return "Client Sites is not part of a business that was set up for you.";
-  if (method === "POST" && (pathname === "/api/provision" || pathname === "/api/routers/winbox-arm")) return CONFIG_MESSAGE;
+  if (/^\/api\/installers\/apply(\/|$)/.test(pathname)) return "This business was set up for you by an installer, so it cannot apply as one.";
+  if (/^\/api\/routers\/ruijie-setup(\/|$)/.test(pathname)) return CONFIG_MESSAGE;
+  if (method !== "GET" && method !== "HEAD" && CLIENT_NEVER.test(pathname)) return CONFIG_MESSAGE;
   const key = method === "PUT" ? pathname.match(/^\/api\/state\/([^/]+)$/)?.[1] : undefined;
   if (key && CLIENT_LOCKED_KEYS.has(decodeURIComponent(key))) return CONFIG_MESSAGE;
   if (method === "POST" && pathname === "/api/routers/jobs") {

@@ -24,7 +24,7 @@ function StatusCard({ status, reapply }: { status: Status; reapply: () => void }
       <div className="rounded-2xl border border-line bg-surface p-6" data-testid="certified-status">
         <BadgeCheck className="h-10 w-10" />
         <p className="mt-3 text-2xl font-black">You&apos;re a certified installer</p>
-        <p className="mt-1 text-muted">Business owners can find you on the <Link href="/installers" className="font-semibold underline">Certified Installers</Link> page.</p>
+        <p className="mt-1 text-muted">Business owners can find you on the <Link href="/installers" className="font-semibold underline">Certified Installers</Link> page, and you can build for clients in <Link href="/dashboards/client-sites" className="font-semibold underline">Client Sites</Link>.</p>
       </div>
     );
   }
@@ -33,7 +33,7 @@ function StatusCard({ status, reapply }: { status: Status; reapply: () => void }
       <div className="rounded-2xl border border-line bg-surface p-6" data-testid="certified-status">
         <Clock className="h-10 w-10" />
         <p className="mt-3 text-2xl font-black">Application received</p>
-        <p className="mt-1 text-muted">Our team will check your details and call you. Once approved, you&apos;ll appear on the Certified Installers page.</p>
+        <p className="mt-1 text-muted">Our team will check your details and call you. Once approved, you&apos;ll appear on the Certified Installers page and Client Sites opens for you.</p>
       </div>
     );
   }
@@ -97,7 +97,7 @@ export default function CertifiedInstallerPage() {
       <h1 className="mb-2 text-3xl font-black text-ink md:text-4xl">Become a certified installer</h1>
       <p className="mb-6 text-sm text-muted md:text-base">
         Set up hotspots for businesses near you and get listed on the public <Link href="/installers" className="font-semibold underline">Certified Installers</Link> page with a badge, Call and WhatsApp buttons.
-        Use <Link href="/dashboards/client-sites" className="font-semibold underline">Client Sites</Link> to build and manage your clients&apos; WiFi businesses.
+        Once you are approved, Client Sites opens in your menu: there you build WiFi businesses for your clients and hand them over.
       </p>
 
       {loadError && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{loadError}</p>}

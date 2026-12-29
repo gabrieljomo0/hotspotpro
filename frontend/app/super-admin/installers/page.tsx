@@ -1,11 +1,14 @@
 "use client";
 
-// Super admin → Installers. Applications from the public Certified Installers page (/installers).
-// Approve to list someone publicly, reject, or remove. Approved installers show with a badge.
+// Super admin → Installers. Applications from the public Certified Installers page (/installers):
+// approving somebody lists them publicly and opens Client Sites for them. Client businesses: everything
+// installers built for people, to look into, or to give back to an installer to work on.
 
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useMemo, useState } from "react";
 import { Trash2 } from "lucide-react";
+
+import { ClientBusinesses, type ClientList } from "./ClientBusinesses";
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { ListBar } from "../ListBar";
@@ -15,11 +18,12 @@ type Application = {
   id: string; name: string; business?: string; phone: string; email?: string; region: string; town?: string;
   brands: string[]; experience?: string; status: "pending" | "approved" | "rejected"; createdAt: string;
 };
-const TABS = [["pending", "Waiting"], ["approved", "Certified"], ["rejected", "Rejected"]] as const;
+const TABS = [["pending", "Waiting"], ["approved", "Certified"], ["rejected", "Rejected"], ["clients", "Client businesses"]] as const;
 
 export default function InstallersPage() {
   const { data, error, reload } = useApi<{ applications: Application[] }>("/api/super/installer-apps", 30000);
-  const [tab, setTab] = useState<Application["status"]>("pending");
+  const built = useApi<ClientList>("/api/super/installer-clients", 30000);
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>("pending");
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -31,7 +35,7 @@ export default function InstallersPage() {
   }, [all, tab, query]);
 
   async function act(a: Application, action: "approve" | "reject" | "remove", done: string) {
-    if (action === "reject" && !(await askConfirm(`Reject ${a.name}? They are not listed as a certified installer.`, "Reject"))) return;
+    if (action === "reject" && !(await askConfirm(`Reject ${a.name}? They are not listed as a certified installer and cannot use Client Sites.`, "Reject"))) return;
     if (action === "remove" && !(await askConfirm(`Remove ${a.name}'s application for good?`, "Remove"))) return;
     setBusy(true);
     setMessage(null);
@@ -48,13 +52,13 @@ export default function InstallersPage() {
 
   return (
     <>
-    <PageInfo>Applications from the Certified Installers page (/installers). Approve someone to list them publicly. Switch the page on or off under Super admin → Landing page.</PageInfo>
+    <PageInfo>Applications from the Certified Installers page (/installers). Approve someone to list them publicly and let them build businesses for clients (Client Sites). Client businesses shows what installers built: open one to see or change it, or give it back to an installer to work on. Switch the page on or off under Super admin → Landing page.</PageInfo>
     <ListBar
-      query={query} onQuery={setQuery} placeholder="Search by name, phone or place" testId="installers" value={tab} onPick={setTab}
-      pills={TABS.map(([id, label]) => ({ id, label, count: all.filter((a) => a.status === id).length }))}
+      query={query} onQuery={setQuery} placeholder={tab === "clients" ? "Search by business, client or installer" : "Search by name, phone or place"} testId="installers" value={tab} onPick={(id) => { setMessage(null); setTab(id); }}
+      pills={TABS.map(([id, label]) => ({ id, label, count: id === "clients" ? built.data?.clients.length ?? 0 : all.filter((a) => a.status === id).length }))}
     />
     {message && <p role="status" className={`mb-3 text-sm font-semibold ${message.ok ? "text-ink" : "text-red-600"}`}>{message.text}</p>}
-    {!data ? <Loading error={error} /> : (
+    {tab === "clients" ? <ClientBusinesses list={built.data} error={built.error} query={query} reload={built.reload} say={setMessage} /> : !data ? <Loading error={error} /> : (
       <Card flush>
         <Table head={["Installer", "Contact", "Place", "Works with", "Applied", ""]} empty={shown.length ? undefined : query ? "No one matches." : tab === "pending" ? "No applications waiting." : "Nobody here."}>
           {shown.map((a) => (
@@ -69,7 +73,7 @@ export default function InstallersPage() {
               <Td className="whitespace-nowrap">{ago(a.createdAt)}</Td>
               <Td>
                 <span className="flex flex-wrap justify-end gap-2">
-                  {a.status !== "approved" && <button type="button" className={`${primaryButton} py-1.5!`} disabled={busy} onClick={() => act(a, "approve", `${a.name} is now a certified installer.`)} data-testid="approve">Approve</button>}
+                  {a.status !== "approved" && <button type="button" className={`${primaryButton} py-1.5!`} disabled={busy} onClick={() => act(a, "approve", `${a.name} is now a certified installer and can use Client Sites.`)} data-testid="approve">Approve</button>}
                   {a.status !== "rejected" && <button type="button" className={`${quietButton} py-1.5!`} disabled={busy} onClick={() => act(a, "reject", a.status === "approved" ? `${a.name} is no longer listed.` : "Rejected.")}>{a.status === "approved" ? "Take off the list" : "Reject"}</button>}
                   <button type="button" className={`${dangerButton} px-2.5! py-1.5!`} disabled={busy} aria-label={`Remove ${a.name}`} title="Remove" onClick={() => act(a, "remove", "Removed.")}><Trash2 size={14} /></button>
                 </span>

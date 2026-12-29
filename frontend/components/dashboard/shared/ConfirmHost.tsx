@@ -47,7 +47,7 @@ export function ConfirmHost() {
         key={`${request.message}-${request.code ?? ""}`}
         open
         title={title}
-        points={rest ? [rest] : []}
+        points={rest.split("\n").filter((line) => line.trim())}
         confirmLabel={request.confirmLabel ?? "Yes, continue"}
         code={request.code}
         calm={request.calm}

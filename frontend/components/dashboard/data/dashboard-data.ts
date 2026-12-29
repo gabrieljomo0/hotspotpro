@@ -345,6 +345,7 @@ export const clientNetworkGroup: NavigationGroup = {
   title: "My Network",
   items: [
     { label: "Routers & Passwords", icon: Router, href: "/dashboards/my-network" },
+    { label: "Network Map", icon: Network, href: "/dashboards/configuration/network-map" },
     { label: "Pause Internet", icon: Activity, href: "/dashboards/configuration/pause-internet" },
   ],
 };

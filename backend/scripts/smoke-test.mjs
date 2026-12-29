@@ -874,6 +874,12 @@ try {
   check("the installer keeps their own business", (await kwameRouter(instCookie)) === "Kwame Own Router");
   check("agents cannot use installer routes", (await send("GET", "/api/installer/clients", undefined, agentCookie)).status === 401);
   check("nobody signed out can use installer routes", (await send("GET", "/api/installer/clients")).status === 401);
+  check("Client Sites is for approved installers only", (await send("GET", "/api/installer/clients", undefined, instCookie)).status === 403 && (await send("POST", "/api/installer/clients", { clientName: "Abena Client", businessName: "Abena Net", clientPhone: "0551112233" }, instCookie)).status === 403);
+  await send("POST", "/api/installers/apply", { name: "Kwame Installer", phone: "0249990001", region: "Accra, Ghana", brands: ["MikroTik"] }, instCookie);
+  const kwameApp = (await json(await send("GET", "/api/super/installer-apps", undefined, superCookie))).applications?.find((a) => a.name === "Kwame Installer");
+  check("applying alone does not open it", !!kwameApp && (await send("GET", "/api/installer/clients", undefined, instCookie)).status === 403);
+  await send("POST", "/api/super/installer-apps", { action: "approve", id: kwameApp?.id }, superCookie);
+  check("once approved it opens", (await send("GET", "/api/installer/clients", undefined, instCookie)).status === 200 && (await json(await send("GET", "/api/auth/me", undefined, instCookie))).installs === true);
   check("a client needs a phone", (await send("POST", "/api/installer/clients", { clientName: "Abena Client", businessName: "Abena Net" }, instCookie)).status === 400);
   check("a client's phone cannot already have an account", (await send("POST", "/api/installer/clients", { clientName: "Abena Client", businessName: "Abena Net", clientPhone: "0207771234" }, instCookie)).status === 409);
   r = await send("POST", "/api/installer/clients", { clientName: "Abena Client", businessName: "Abena Net", clientPhone: "0551112233" }, instCookie);
@@ -906,9 +912,9 @@ try {
   r = await send("POST", `/api/installer/clients/${client.id}/dispatch`, {}, inCookie);
   const handed = await json(r);
   check("the installer hands the business over (link shown when no SMS)", r.status === 200 && handed.client?.handover === "done" && /\/set-password\?t=[0-9a-f]{48}$/.test(handed.link ?? ""), JSON.stringify(handed));
-  check("after handover the installer still has access to keep working on it", (await kwameRouter(inCookie)) === "Abena Router");
+  check("after handover the installer is out at once", (await kwameRouter(inCookie)) === "Kwame Own Router");
   const reopened = await send("POST", `/api/installer/clients/${client.id}/open`, {}, instCookie);
-  check("…and can reopen it with 'can make changes'", reopened.status === 200 && (await json(reopened)).mode === "edit");
+  check("…and cannot open it or change what the client has", reopened.status === 403 && (await send("PUT", `/api/installer/clients/${client.id}/permissions`, { off: ["agents"] }, instCookie)).status === 403);
   const resent = await json(await send("POST", `/api/installer/clients/${client.id}/dispatch`, {}, instCookie));
   check("the link can be sent again until the client signs in", !!resent.link && resent.link !== handed.link, JSON.stringify(resent));
   const token = new URL(resent.link).searchParams.get("t");
@@ -926,6 +932,13 @@ try {
   check("a normal owner is not marked as set up by someone", (await json(await send("GET", "/api/auth/me", undefined, amaCookie))).managed === false);
   check("the client gets no Client Sites of their own", (await send("GET", "/api/installer/clients", undefined, abenaCookie)).status === 403);
   check("the client cannot set up a new router", (await send("POST", "/api/provision", { token: "tok-abena-new-1", name: "New" }, abenaCookie)).status === 403);
+  await send("PUT", "/api/state/routers", { value: [{ ip: "10.9.0.1", name: "Abena Router", status: "Online", apiUsername: "me" }, { ip: "10.9.0.77", name: "Added by the client", status: "Online" }] }, abenaCookie);
+  const abenaRouters = (await json(await send("GET", "/api/state", undefined, abenaCookie))).docs?.routers?.value;
+  check("the client cannot add or set up a router by saving the list", abenaRouters?.length === 1 && abenaRouters[0].apiUsername !== "me", JSON.stringify(abenaRouters?.map((x) => x.name)));
+  await send("PUT", "/api/state/routers", { value: [] }, abenaCookie);
+  check("…or take one away", (await json(await send("GET", "/api/state", undefined, abenaCookie))).docs?.routers?.value?.length === 1);
+  check("the client can look at the network map, not change it", (await send("GET", "/api/routers/map", undefined, abenaCookie)).status !== 403 && (await send("POST", "/api/routers/map?ip=10.9.0.1", { mac: "AA:BB:CC:DD:EE:01", name: "x" }, abenaCookie)).status === 403);
+  check("the client cannot apply as an installer", (await send("POST", "/api/installers/apply", { name: "Abena", phone: "0551112233", region: "Accra", brands: ["MikroTik"] }, abenaCookie)).status === 403);
   check("the client can still run the business (agents, packages, vouchers…)", (await send("PUT", "/api/state/packages", { value: [{ name: "Day", price: "5" }] }, abenaCookie)).status === 200);
   check("the client cannot type commands into the router (no console)", (await send("POST", "/api/routers/jobs", { ip: "10.9.0.1", script: "/system reset-configuration" }, abenaCookie)).status === 403);
   check("the client cannot change router settings (Wi-Fi, reprovision, router logins, WinBox)", (await Promise.all(["wifi", "full-provision", "router-user", "remote-winbox", "multiwan"].map((action) => send("POST", "/api/routers/jobs", { ip: "10.9.0.1", action }, abenaCookie)))).every((x) => x.status === 403));
@@ -933,13 +946,30 @@ try {
   check("the client cannot change sites, access points or the captive portal", (await Promise.all(["businessLocations", "accessPoints", "masterPortal", "captivePortalConfigs"].map((k) => send("PUT", `/api/state/${k}`, { value: [] }, abenaCookie)))).every((x) => x.status === 403));
   check("the client can sell online (payment settings are theirs)", (await send("PUT", "/api/state/paymentSettings", { value: { momo: true } }, abenaCookie)).status === 200);
   check("no re-sending once the client has signed in", (await send("POST", `/api/installer/clients/${client.id}/dispatch`, {}, instCookie)).status === 409);
-  // Help access: once the owner closes the access the installer kept at handover
-  await send("PUT", "/api/business/installer-support", { off: true }, abenaCookie);
-  check("when the owner closes it the installer is locked out", (await send("POST", `/api/installer/clients/${client.id}/open`, {}, instCookie)).status === 403);
-  check("the installer asks for help access", (await send("POST", `/api/installer/clients/${client.id}/request`, {}, instCookie)).status === 200);
+  // Help access: only when the owner lets them in
+  check("until the owner agrees the installer is locked out", (await send("POST", `/api/installer/clients/${client.id}/open`, {}, instCookie)).status === 403);
+  const asked = await send("POST", `/api/installer/clients/${client.id}/request`, {}, instCookie), askedText = await asked.text();
+  check("the installer asks for help access", asked.status === 200);
   check("…not twice in a row", (await send("POST", `/api/installer/clients/${client.id}/request`, {}, instCookie)).status === 429);
   const sup0 = await json(await send("GET", "/api/business/installer-support", undefined, abenaCookie));
   check("the owner sees the request and who their installer is", !!sup0.requestedAt && sup0.installer?.name === "Kwame Installer" && sup0.support === null, JSON.stringify(sup0));
+  const code = sup0.request?.code ?? "", enter = (c) => send("POST", `/api/installer/clients/${client.id}/confirm`, { code: c }, instCookie);
+  const waiting = await (await send("GET", "/api/installer/clients", undefined, instCookie)).text(), tenantsText = await (await send("GET", "/api/super/tenants", undefined, superCookie)).text();
+  check("only the owner sees the code", /^\d{6}$/.test(code) && ![askedText, waiting, tenantsText].some((t) => t.includes(code)) && waiting.includes("codeUntil"));
+  check("a wrong code does not open it", (await enter(code === "111111" ? "222222" : "111111")).status === 400 && (await send("POST", `/api/installer/clients/${client.id}/open`, {}, instCookie)).status === 403);
+  const byCode = await json(await enter(code));
+  check("the right code opens it to make changes, for a day", byCode.client?.support?.mode === "edit" && byCode.client.support.untilMs > Date.now() + 23 * 3600000 && byCode.client.support.untilMs < Date.now() + 25 * 3600000 && (await json(await send("POST", `/api/installer/clients/${client.id}/open`, {}, instCookie))).mode === "edit", JSON.stringify(byCode));
+  check("the code works once", (await enter(code)).status === 400);
+  // Super admin: what installers built, and giving one back
+  const built = await json(await send("GET", "/api/super/installer-clients", undefined, superCookie));
+  check("the super admin sees every client business and who built it", built.clients?.some((c) => c.id === client.id && c.installer.name === "Kwame Installer" && c.support?.mode === "edit") && built.installers.some((i) => i.name === "Kwame Installer"), JSON.stringify(built).slice(0, 400));
+  check("nobody else does", (await send("GET", "/api/super/installer-clients", undefined, instCookie)).status === 403);
+  await send("POST", "/api/super/installer-clients", { id: client.id, action: "close" }, superCookie);
+  check("the super admin can close the installer's access", (await send("POST", `/api/installer/clients/${client.id}/open`, {}, instCookie)).status === 403);
+  check("…and give the business back to work on", (await send("POST", "/api/super/installer-clients", { id: client.id, action: "give" }, superCookie)).status === 200 && (await send("POST", `/api/installer/clients/${client.id}/open`, {}, instCookie)).status === 200);
+  check("only to an approved installer", (await send("POST", "/api/super/installer-clients", { id: client.id, action: "give", installerId: "nobody" }, superCookie)).status === 400);
+  await send("PUT", "/api/business/installer-support", { off: true }, abenaCookie);
+  check("the owner can close that too", (await send("POST", `/api/installer/clients/${client.id}/open`, {}, instCookie)).status === 403);
   await send("PUT", "/api/business/installer-support", { mode: "view", hours: 1 }, abenaCookie);
   r = await send("POST", `/api/installer/clients/${client.id}/open`, {}, instCookie);
   const helpCookie = `${instCookie}; ${cookieOf(r)}`;

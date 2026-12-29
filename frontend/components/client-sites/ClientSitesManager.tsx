@@ -3,14 +3,14 @@
 // Client Sites: the WiFi businesses this account built for clients.
 //  - New client site: a business that belongs to the client, built here first.
 //  - Hand over: the client gets a link to choose their password; from then on they own it.
-//  - Afterwards it can only be opened while the client has Support access switched on
-//    (their Settings → Support access). "Request support access" texts the client.
+//  - Afterwards it is locked for the person who built it. "Ask for access" sends the client a code: they
+//    pass it on (typed here) or press Confirm in their dashboard, and it opens for a day.
 
+import { HAND_OVER_LABEL, handOverWarning } from "@/components/client-sites/handOverWarning";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import Link from "next/link";
-import { BadgeCheck, Building2, ListChecks, Plus, Send, Lock, Unlock, ExternalLink, RefreshCw } from "lucide-react";
+import { Building2, ListChecks, Plus, Send, Lock, Unlock, ExternalLink, RefreshCw } from "lucide-react";
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
@@ -28,7 +28,8 @@ type Client = {
   handedOverAt: string | null;
   clientSignedIn: boolean;
   support: { mode: "view" | "edit"; untilMs: number | null } | null;
-  supportRequestedAt: string | null;
+  /** Asked, and not answered yet: until when the code works. */
+  codeUntil: number | null;
   /** Parts the client does not have. */
   off: string[];
 };
@@ -40,7 +41,7 @@ const PARTS = [
   { key: "customers", label: "Active users" },
   { key: "agents", label: "Agents" },
   { key: "money", label: "Revenue and reports" },
-  { key: "network", label: "Routers and passwords" },
+  { key: "network", label: "Routers, map and passwords" },
 ];
 /** Like an agent's dashboard: sell vouchers and see who is online. */
 const SIMPLE_OFF = ["packages", "agents", "money", "network"];
@@ -52,7 +53,7 @@ function PartsPicker({ off, onChange }: { off: string[]; onChange: (off: string[
     <fieldset data-testid="client-parts">
       <legend className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-ink-2">
         What the client can use
-        <InfoTip>Configuration (router setup, the login page, sites) always stays with you. Their payments, subscription and support access always stay with them.</InfoTip>
+        <InfoTip>Configuration (router setup, the login page, sites) always stays with you: they cannot add or set up a router. Their payments, subscription and support access always stay with them.</InfoTip>
       </legend>
       <div className="mb-3 flex flex-wrap gap-2">
         <button type="button" aria-pressed={same([])} onClick={() => onChange([])} className={pill(same([]))} data-testid="parts-full">Full business</button>
@@ -90,7 +91,7 @@ function StatusBadge({ c }: { c: Client }) {
     text = "Handed over · client has not signed in yet";
     tone = "bg-amber-100 text-amber-700";
   } else {
-    text = c.supportRequestedAt ? "Locked · support access requested" : "Locked";
+    text = c.codeUntil ? "Locked · waiting for the client's code" : "Locked";
   }
   return (
     <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${tone}`} data-testid="client-status">
@@ -109,6 +110,8 @@ export function ClientSitesManager() {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState("");
   const [form, setForm] = useState({ clientName: "", clientPhone: "", clientEmail: "", businessName: "", off: [] as string[] });
+  /** What is typed as a client's code. */
+  const [codes, setCodes] = useState<Record<string, string>>({});
   /** The client whose parts are open, and what is ticked there. */
   const [parts, setParts] = useState<{ id: string; off: string[] } | null>(null);
 
@@ -173,10 +176,10 @@ export function ClientSitesManager() {
   }
 
   async function handOver(c: Client, resend: boolean) {
-    const ask = resend
-      ? `Send ${c.clientName} a new sign-in link? The old one stops working.`
-      : `Hand "${c.businessName}" over to ${c.clientName} now?\n\nThey get a text with a link to choose their password. You keep access to work on it until they turn it off in Support access.`;
-    if (!(await askConfirm(ask, undefined, { calm: true }))) return;
+    const yes = resend
+      ? await askConfirm(`Send ${c.clientName} a new sign-in link? The old one stops working.`, "Send it", { calm: true })
+      : await askConfirm(handOverWarning(c.businessName, c.clientName), HAND_OVER_LABEL);
+    if (!yes) return;
     const body = await call(`hand:${c.id}`, `/api/installer/clients/${encodeURIComponent(c.id)}/dispatch`);
     if (!body) return;
     if (body.link) setLink({ name: c.clientName, url: body.link });
@@ -198,9 +201,19 @@ export function ClientSitesManager() {
     if (!body) return;
     setNotice(
       body.sent
-        ? `Asked. ${c.clientName} got a text; they can open it in Settings → Support access.`
-        : `Asked. The text could not be sent, so tell ${c.clientName} to open Settings → Support access in their dashboard.`,
+        ? `Asked. ${c.clientName} got a code by text and in their dashboard. Type it here, or wait until they press Confirm.`
+        : `Asked. The text could not be sent, so tell ${c.clientName} to open their dashboard: the code and a Confirm button are at the top.`,
     );
+    await load();
+  }
+
+  async function enterCode(event: FormEvent, c: Client) {
+    event.preventDefault();
+    const body = await call(`code:${c.id}`, `/api/installer/clients/${encodeURIComponent(c.id)}/confirm`, { body: JSON.stringify({ code: codes[c.id] ?? "" }) });
+    if (body) {
+      setCodes({ ...codes, [c.id]: "" });
+      setNotice(`Right code. "${c.businessName}" is open for you for 24 hours.`);
+    }
     await load();
   }
 
@@ -212,14 +225,9 @@ export function ClientSitesManager() {
         <div className="mb-6">
           <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Client sites</h2>
           <p className="text-sm text-muted md:text-base">
-            Build a complete WiFi business for a client, hand it over, and help later only when they allow it.
+            Build a complete WiFi business for a client, hand it over, and work on it later only when they let you in.
           </p>
         </div>
-
-        <Link href="/dashboards/client-sites/certified" className="mb-4 flex items-center gap-3 rounded-xl border border-line bg-surface p-4 text-sm hover:bg-soft" data-testid="certified-link">
-          <BadgeCheck size={20} className="shrink-0" />
-          <span><b>Become a certified installer.</b> Get listed on the public Certified Installers page so business owners near you can call you.</span>
-        </Link>
 
         {notice && <p className="mb-4 rounded-xl bg-surface p-3 text-sm font-semibold text-[#15803d]" data-testid="installer-notice">{notice}</p>}
         {error && <p className="mb-4 rounded-xl bg-surface p-3 text-sm font-semibold text-[#b91c1c]" data-testid="installer-error">{error}</p>}
@@ -316,10 +324,10 @@ export function ClientSitesManager() {
                         </button>
                       ) : (
                         <button type="button" disabled={!!busy} onClick={() => requestHelp(c)} className={`${btn} border border-focus text-ink`} data-testid="request-help">
-                          <Unlock size={13} /> {busy === `req:${c.id}` ? "Asking…" : "Request support access"}
+                          <Unlock size={13} /> {busy === `req:${c.id}` ? "Asking…" : c.codeUntil ? "Ask again" : "Ask for access"}
                         </button>
                       )}
-                      <button type="button" disabled={!!busy} aria-expanded={parts?.id === c.id} onClick={() => setParts(parts?.id === c.id ? null : { id: c.id, off: c.off })} className={`${btn} border border-line text-ink-2`} data-testid="client-can-use">
+                      <button type="button" disabled={!!busy || !canOpen} title={canOpen ? undefined : "Ask for access first"} aria-expanded={parts?.id === c.id} onClick={() => setParts(parts?.id === c.id ? null : { id: c.id, off: c.off })} className={`${btn} border border-line text-ink-2`} data-testid="client-can-use">
                         <ListChecks size={13} /> What they can use
                       </button>
                       {c.handover === "setup" && (
@@ -333,7 +341,19 @@ export function ClientSitesManager() {
                         </button>
                       )}
                     </div>
-                    {parts?.id === c.id && (
+                    {!canOpen && c.codeUntil && (
+                      <form onSubmit={(e) => void enterCode(e, c)} className="flex w-full flex-wrap items-center gap-2 rounded-xl bg-soft p-3 text-sm" data-testid="enter-code">
+                        <label className="flex flex-wrap items-center gap-2">
+                          Code {c.clientName} received
+                          <input value={codes[c.id] ?? ""} onChange={(e) => setCodes({ ...codes, [c.id]: e.target.value.replace(/\D/g, "").slice(0, 6) })} inputMode="numeric" autoComplete="one-time-code" placeholder="6 digits" className="h-10 w-32 rounded-lg border border-line bg-surface px-3 text-base tabular-nums tracking-widest outline-none focus:border-focus" data-testid="client-code" />
+                        </label>
+                        <button type="submit" disabled={!!busy || (codes[c.id] ?? "").length !== 6} className={`${btn} bg-primary text-on-primary`} data-testid="client-code-send">
+                          {busy === `code:${c.id}` ? "Checking…" : "Unlock"}
+                        </button>
+                        <span className="text-xs text-muted">or wait until they press Confirm. The code works until {when(c.codeUntil)}.</span>
+                      </form>
+                    )}
+                    {parts?.id === c.id && canOpen && (
                       <div className="w-full rounded-xl bg-soft p-4">
                         <PartsPicker off={parts.off} onChange={(off) => setParts({ id: c.id, off })} />
                         <button type="button" disabled={!!busy} onClick={() => void saveParts(c)} className={`${btn} mt-4 bg-primary text-on-primary`} data-testid="parts-save">
@@ -348,7 +368,7 @@ export function ClientSitesManager() {
           )}
         </section>
         <p className="mt-4 text-center text-xs text-faint">
-          After handover your clients own their business. You keep access to work on it until they turn it off in Support access.
+          Handing over is for good: the business is the client&apos;s, and you can open it again only when they let you in.
         </p>
     </section>
   );

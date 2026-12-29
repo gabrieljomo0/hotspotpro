@@ -17,6 +17,8 @@ export type Me = {
   greets?: boolean;
   /** A business that someone set up and handed over to this owner: no Client Sites or Configuration. */
   managed?: boolean;
+  /** An approved installer (or the super admin): may use Client Sites. */
+  installs?: boolean;
   /** The same business, for somebody its owner added. */
   setUpFor?: boolean;
   /** What the person who set it up kept back from the owner. */
@@ -69,7 +71,7 @@ const PART_PAGES: Record<ClientPart, string[]> = {
   customers: ["/dashboards/users", "/dashboards/active-users", "/dashboards/active-sessions"],
   agents: ["/dashboards/agents"],
   money: ["/dashboards/revenue", "/dashboards/transactions", "/dashboards/analytics", "/dashboards/point-of-sale", "/dashboards/orders", "/dashboards/marketing-transactions", "/dashboards/top-sellers", "/dashboards/reports"],
-  network: ["/dashboards/my-network", "/dashboards/configuration/pause-internet"],
+  network: ["/dashboards/my-network", "/dashboards/configuration/pause-internet", "/dashboards/configuration/network-map"],
 };
 /** A page the installer kept back from this client. */
 export const keptBack = (me: Me | null | undefined, href: string | undefined) => {

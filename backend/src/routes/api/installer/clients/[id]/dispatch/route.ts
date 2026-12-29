@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { welcomeAccount } from "@/server/groupInvites";
-import { clientSummary, isResponse, newSetupToken, ownClient, platformSms, requireInstaller, siteUrl, viewCookie } from "@/server/installers";
+import { clientSummary, isResponse, newSetupToken, ownClient, platformSms, requireApproved, siteUrl, viewCookie } from "@/server/installers";
 import { addAudit, getTenant, listAccounts, saveAccount, updateTenant } from "@/server/store";
 
 const LINK_DAYS = 7;
@@ -9,7 +9,7 @@ const LINK_DAYS = 7;
 // and the installer's access ends (until the owner opens help access). Also re-sends the link
 // while the owner has not signed in yet.
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = requireInstaller(request);
+  const session = requireApproved(request);
   if (isResponse(session)) return session;
   const { id } = await params;
   const tenant = ownClient(session, id);
@@ -23,11 +23,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const token = newSetupToken();
   saveAccount({ ...owner, setupToken: token, setupTokenExpiresMs: Date.now() + LINK_DAYS * 86400000, setupAllows: "password" });
-  // For now the person who built it keeps working on it after handover: Support access starts open
-  // ("can make changes", until the owner turns it off). The owner sees it and can close it at any time.
+  // From here on it is the owner's: the installer is out until the owner lets them in (see the request route).
   if (!resend) {
     const now = new Date().toISOString();
-    updateTenant(id, { handover: "done", handedOverAt: now, support: { mode: "edit", untilMs: null, grantedAt: now }, supportRequestedAt: undefined });
+    updateTenant(id, { handover: "done", handedOverAt: now, support: null, supportCode: undefined, supportRequestedAt: undefined });
   }
 
   const link = `${siteUrl(request)}/set-password?t=${token}`;
