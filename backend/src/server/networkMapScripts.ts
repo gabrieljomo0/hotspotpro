@@ -39,10 +39,11 @@ export function networkMapLines(origin: string, token: string, on: boolean): str
     each("/ip dhcp-client print as-value where status=bound", 4800, `:set o ($o . "g|" . ($h->"interface") . "|" . ($h->"gateway") . ${NL})`) +
     wifiLines(12000) +
     each("/ip hotspot print as-value", 5000, `:set o ($o . "q|" . ($h->"name") . "|" . ($h->"interface") . ${NL})`) +
-    each("/ip hotspot active print as-value", 18000, `:set o ($o . "a|" . ($h->"mac-address") . "|" . ($h->"user") . "|" . ($h->"address") . ${NL})`) +
+    // One by one: "print as-value" leaves this menu's rows without names on some routers (seen on a hAP ax S, RouterOS 7).
+    `:do { :foreach i in=[/ip hotspot active find] do={ :if ([:len $o] < 18000) do={ :do { :set o ($o . "a|" . [/ip hotspot active get $i mac-address] . "|" . [/ip hotspot active get $i user] . "|" . [/ip hotspot active get $i address] . ${NL}) } on-error={ } } } } on-error={ }; ` +
     bridge(32000) +
     each("/ip hotspot host print as-value where bypassed=no", 44000, `:set o ($o . "o|" . ($h->"mac-address") . "|" . ($h->"address") . "|" . ($h->"server") . ${NL})`) +
-    each("/ip dhcp-server lease print as-value where status=bound", 58000, `:set o ($o . "l|" . ($h->"mac-address") . "|" . ($h->"address") . "|" . ($h->"agent-remote-id") . "|" . ($h->"agent-circuit-id") . "|" . ($h->"host-name") . ${NL})`) +
+    each("/ip dhcp-server lease print as-value where status=bound", 58000, `:local n ($h->"host-name"); :if ([:len $n] = 0) do={ :do { :set n [/ip dhcp-server lease get ($h->".id") host-name] } on-error={ } }; :set o ($o . "l|" . ($h->"mac-address") . "|" . ($h->"address") . "|" . ($h->"agent-remote-id") . "|" . ($h->"agent-circuit-id") . "|" . $n . ${NL})`) +
     // Last, so a full report never loses people for it. Someone who leaves meanwhile is passed over.
     `:do { :foreach i in=[/interface find where type~"^(ether|wlan|wifi)"] do={ :if ([:len $o] < 62000) do={ :set o ($o . "b|" . [/interface get $i name] . "|" . [/interface get $i rx-byte] . "|" . [/interface get $i tx-byte] . ${NL}) } } } on-error={ }; ` +
     `:do { :foreach i in=[/ip hotspot active find] do={ :if ([:len $o] < 63000) do={ :do { :set o ($o . "u|" . [/ip hotspot active get $i mac-address] . "|" . [/ip hotspot active get $i bytes-in] . "|" . [/ip hotspot active get $i bytes-out] . ${NL}) } on-error={ } } } } on-error={ }; ` +

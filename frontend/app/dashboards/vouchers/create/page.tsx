@@ -628,9 +628,9 @@ export default function CreateVoucherPage() {
           <section className="space-y-3 py-4" data-testid="batch-extras">
             <SectionHead step={source === "package" && packageName ? 6 : 5} must={false} title="Batch" />
             <div className="grid gap-3 sm:grid-cols-3">
-              <Row label="Reference">
+              <Row label="Batch name">
                 <input
-                  aria-label="Batch reference"
+                  aria-label="Batch name" maxLength={60}
                   value={reference}
                   onChange={(event) => setReference(event.target.value)}
                   placeholder="Made for you if empty"

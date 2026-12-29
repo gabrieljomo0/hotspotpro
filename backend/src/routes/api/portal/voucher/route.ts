@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { portalDeactivated } from "@/server/accessGate";
+import { phoneModel } from "@/server/agentSignIns";
+import { noteNames } from "@/server/wifiSignal";
 import { isLoginGateway, noteGatewayLogin } from "@/server/cloudGateway";
 import { atLimit, clientIp, crowdLimited, limited } from "@/server/limit";
 import { ensureOneLocalUser, queuePortalPush } from "@/server/localUsers";
@@ -202,6 +204,10 @@ export async function POST(request: Request) {
 
   if (!swap && bound && bound === requestMac) stillHere(v);
   if (givenPhone) updateVoucher(v.code, { redeemerPhone: givenPhone });
+
+  // What the phone says it is, for the voucher's page.
+  const model = phoneModel(request.headers.get("user-agent") ?? "");
+  if (requestMac && model) noteNames([{ mac: requestMac, user: v.code, model }], now);
 
   let gatewayIp = "10.10.0.1";
   let syncQueued = false;

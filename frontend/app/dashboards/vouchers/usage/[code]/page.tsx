@@ -21,6 +21,9 @@ import { useRememberedChoice } from "@/components/dashboard/shared/useRemembered
 import { BalancePanel, type Balance } from "@/components/dashboard/vouchers/usage/BalancePanel";
 import { UsageChart } from "@/components/dashboard/vouchers/usage/UsageChart";
 import { duration } from "@/components/dashboard/vouchers/usage/time";
+import { DevicesPanel, type Device } from "@/components/dashboard/vouchers/usage/DevicesPanel";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import type { SpeedLimit } from "@/components/dashboard/networkmap/flow";
 import { VoucherSignal } from "@/components/dashboard/signal/VoucherSignal";
 import { getUserId, userActionHref } from "@/components/dashboard/active-users/userLinks";
 
@@ -28,7 +31,6 @@ import { TowerLoading } from "@/components/TowerLoader";
 
 type Site = { site: string; kind: string; down: number; up: number; total: number; minutes: number; firstSeen: string; lastSeen: string; busiestHour: string | null };
 type Session = { id: string; startedAt: string; endedAt: string | null; lastUpdate: string; online: boolean; seconds: number; down: number; up: number; mac: string | null; ip: string | null; router: string };
-type Device = { mac: string; ip: string | null; router: string | null; firstSeen: string; lastSeen: string };
 type Data = {
   code: string;
   found: boolean;
@@ -39,6 +41,10 @@ type Data = {
   totals: { down: number; up: number; seconds: number; sessions: number; sites: number; online: boolean };
   sessions: Session[];
   devices: Device[];
+  limit?: SpeedLimit | null;
+  /** The server's clock, in ms. */
+  now?: number;
+  finished?: { from: number; to: number }[];
   sites: Site[];
   tracking: { router: string; lastReport: string; online: number; names: number; sending?: boolean | null; lastTraffic?: string | null }[];
   timeline?: Spell[];
@@ -53,7 +59,7 @@ type Spell = { on: string; off: string | null; lastSeen: string; online: boolean
 
 const KIND: Record<string, string> = {
   video: "Video", social: "Social media", messaging: "Messaging & calls", music: "Music", games: "Games",
-  betting: "Betting", updates: "Phone & app updates", other: "Website", unnamed: "No site name",
+  betting: "Betting", updates: "Phone & app services", other: "Website", unnamed: "No site name",
 };
 
 const when = (iso: string | null | undefined) =>
@@ -100,6 +106,9 @@ function ShowHide({ open, onClick, testId, what = "" }: { what?: string; open: b
   );
 }
 
+/** Not a visit: services the phone calls by itself, and addresses only touched in passing. */
+const inBackground = (s: { kind: string; total: number }) => s.kind === "updates" || (s.kind !== "unnamed" && s.total < 50_000);
+
 /** Why the list of sites is empty, from what the routers themselves say. */
 function whyNoSites(data: Data): string {
   const last = data.timeline?.[data.timeline.length - 1]?.router;
@@ -117,9 +126,8 @@ const ON_HOVER = "#15803d";
 const OFF = "#ef4444";
 
 /** Each time the voucher was on (green) and off (red), across its allowed time, with data per stretch. */
-function OnOffPanel({ spells, allowance }: { spells: Spell[]; allowance: NonNullable<Data["allowance"]> }) {
+function OnOffPanel({ spells, allowance, now, finished }: { spells: Spell[]; allowance: NonNullable<Data["allowance"]>; now: number; /** Times it had run out and was not renewed yet. */ finished: { from: number; to: number }[] }) {
   const [hover, setHover] = useState<number | null>(null);
-  const [now] = useState(() => Date.now());
   const [times, setTimes] = useRememberedChoice("hotspotpro:voucher-panel-times", ["closed", "open"]);
   const showTimes = times === "open";
   if (!spells.length) {
@@ -140,18 +148,31 @@ function OnOffPanel({ spells, allowance }: { spells: Spell[]; allowance: NonNull
   const hasData = spells.some((sp) => sp.bytes !== null);
 
   // Rows: each "on" stretch, with the "off" gap before it.
-  type Row = { kind: "on" | "off"; from: number; to: number; spell?: Spell; index?: number };
+  type Row = { kind: "on" | "off" | "finished"; from: number; to: number; spell?: Spell; index?: number };
   const rows: Row[] = [];
+  // Time away, without the part when the voucher had finished: the customer could not be online then.
+  const away = (from: number, to: number) => {
+    let at = from;
+    for (const f of [...finished].sort((a, b) => a.from - b.from)) {
+      const a = Math.max(f.from, at), b = Math.min(f.to, to);
+      if (b <= a) continue;
+      if (a - at > 60_000) rows.push({ kind: "off", from: at, to: a });
+      rows.push({ kind: "finished", from: a, to: b });
+      at = b;
+    }
+    // Under a minute is the phone signing in or connecting again.
+    if (to - at > 60_000) rows.push({ kind: "off", from: at, to });
+  };
+  if (Date.parse(spells[0].on) > start) away(start, Date.parse(spells[0].on));
   spells.forEach((sp, i) => {
     const from = Date.parse(sp.on);
     if (i > 0) {
-      const prevEnd = endOf(spells[i - 1]);
-      if (from - prevEnd > 60_000) rows.push({ kind: "off", from: prevEnd, to: from });
+      away(endOf(spells[i - 1]), from);
     }
     rows.push({ kind: "on", from, to: endOf(sp), spell: sp, index: i });
   });
   const lastSpell = spells[spells.length - 1];
-  if (!lastSpell.online) rows.push({ kind: "off", from: endOf(lastSpell), to: ends !== null ? Math.min(ends, now) : now });
+  if (!lastSpell.online) away(endOf(lastSpell), ends !== null ? Math.min(ends, now) : now);
   const shown = hover === null ? null : spells[hover];
   const offTotal = rows.filter((r) => r.kind === "off").reduce((n, r) => n + Math.max(0, r.to - r.from), 0);
 
@@ -171,12 +192,12 @@ function OnOffPanel({ spells, allowance }: { spells: Spell[]; allowance: NonNull
               {" "}· {shown.router}
             </span>
           ) : (
-            <span className="text-faint">Green: online. Red: off. Grey: time still to come. Hover a green part for its times.</span>
+            <span className="text-faint">Green: online. Red: off. Grey: {finished.length ? "finished before it was renewed, or " : ""}time still to come. Hover a green part for its times.</span>
           )}
         </div>
         <div className="relative h-8 overflow-hidden rounded-[4px] bg-soft" onMouseLeave={() => setHover(null)}>
-          {/* Red: off, from its first login until now (or until it ended). Grey after that: time not reached yet. */}
-          <div className="absolute inset-y-0 left-0" style={{ width: `${pct(stop)}%`, background: OFF, opacity: 0.85 }} />
+          {/* Red: off. Left grey: finished and not renewed yet, or time still to come. */}
+          {rows.filter((x) => x.kind === "off").map((x) => <div key={x.from} data-testid="onoff-off" className="absolute inset-y-0" style={{ left: `${pct(x.from)}%`, width: `${pct(x.to) - pct(x.from)}%`, background: OFF, opacity: 0.85 }} />)}
           {spells.map((sp, i) => (
             <div
               key={`${sp.on}-${i}`}
@@ -215,7 +236,7 @@ function OnOffPanel({ spells, allowance }: { spells: Spell[]; allowance: NonNull
                   {r.kind === "on" ? (
                     <span className="inline-flex items-center gap-1.5 font-semibold text-ink"><span className="h-2.5 w-2.5 rounded-full" style={{ background: ON }} />{r.spell?.online ? "Online now" : "On"}</span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 text-ink-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: OFF }} />Off</span>
+                    <span className="inline-flex items-center gap-1.5 text-ink-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: r.kind === "off" ? OFF : "#a3a3a3" }} />{r.kind === "off" ? "Off" : "Finished"}</span>
                   )}
                 </td>
                 <td className="px-5 py-3 text-ink">{when(new Date(r.from).toISOString())}</td>
@@ -247,6 +268,7 @@ export default function VoucherUsagePage() {
   const [error, setError] = useState<string | null>(null);
   const [lookup, setLookup] = useState("");
   const [siteQuery, setSiteQuery] = useState("");
+  const [showBackground, setShowBackground] = useState(false);
   const [siteRange, setSiteRange] = useState<"today" | "7d" | "all">("all");
   const [loading, setLoading] = useState(false);
   // When the report was last loaded: "time left" and Today / 7 days count from it.
@@ -264,7 +286,7 @@ export default function VoucherUsagePage() {
       const body = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(body.message ?? `Could not load (${r.status})`);
       setData(body as Data);
-      setLoadedAt(Date.now());
+      setLoadedAt((body as Data).now ?? Date.now());
       setError(null);
     } catch (e) {
       setError((e as Error).message);
@@ -313,6 +335,8 @@ export default function VoucherUsagePage() {
     const q = siteQuery.trim().toLowerCase();
     return rangedSites.filter((s) => !q || s.site.toLowerCase().includes(q) || (KIND[s.kind] ?? "").toLowerCase().includes(q));
   }, [rangedSites, siteQuery]);
+  // What the phone and its apps fetch by themselves, apart from what the customer opened.
+  const visited = sites.filter((s) => !inBackground(s)), background = sites.filter(inBackground);
   const rangeTotal = rangedSites.reduce((n, s) => n + s.total, 0) || 1;
   const kinds = useMemo(() => {
     const m = new Map<string, number>();
@@ -444,18 +468,20 @@ export default function VoucherUsagePage() {
             {data.move?.until && <OtherPhoneAllowed code={data.code} until={data.move.until} byBusiness={data.move.allowed} onDone={() => void load()} />}
           </div>
 
+          {(data.voucher?.firstUsedAt || data.devices.length > 0) && <DevicesPanel devices={data.devices.map((d) => ({ ...d, online: d.online && isOnline }))} limit={data.limit ?? null} />}
+
           {data.balance && data.voucher?.firstUsedAt && <BalancePanel balance={data.balance} />}
           {!!data.history?.length && <HistoryPanel rows={data.history} />}
 
-          <UsageChart stretches={data.timeline ?? []} siteHours={data.siteHours ?? []} now={loadedAt} />
+          <UsageChart stretches={data.timeline ?? []} siteHours={(data.siteHours ?? []).filter((x) => x.kind !== "updates")} now={loadedAt} />
 
           {data.voucher?.firstUsedAt && <VoucherSignal code={data.code} />}
 
-          {data.allowance && <OnOffPanel spells={data.timeline ?? []} allowance={data.allowance} />}
+          {data.allowance && <OnOffPanel spells={data.timeline ?? []} allowance={data.allowance} now={loadedAt} finished={data.finished ?? []} />}
 
           <Panel
             title="Sites visited"
-            subtitle={`${rangedSites.filter((x) => x.kind !== "unnamed").length} sites · data used on each, biggest first${isOnline ? " · live" : ""}`}
+            subtitle={`${rangedSites.filter((x) => x.kind !== "unnamed" && !inBackground(x)).length} sites · data used on each, biggest first${isOnline ? " · live" : ""}`}
             action={
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex rounded-lg bg-soft p-0.5" role="radiogroup" aria-label="Sites range">
@@ -499,7 +525,7 @@ export default function VoucherUsagePage() {
               </div>
             ) : (
               <ul className="divide-y divide-line-soft" data-testid="usage-sites">
-                {sites.map((s) => (
+                {(showBackground ? [...visited, ...background] : visited).map((s) => (
                   <li key={s.site} className="flex items-center gap-4 px-5 py-3">
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold text-ink">{s.site}</p>
@@ -523,10 +549,10 @@ export default function VoucherUsagePage() {
                 ))}
               </ul>
             )}
-            <p className="border-t border-line-soft px-5 py-3 text-xs text-faint">
-              Site names come from the names the phone looked up through the router. Apps that use private DNS show as
-              &ldquo;Unnamed&rdquo;. Time on site counts the minutes in which that site sent or received data.
-            </p>
+            <div className="flex flex-wrap items-center gap-3 border-t border-line-soft px-5 py-3 text-sm text-ink-2">
+              {background.length > 0 && <button type="button" aria-expanded={showBackground} data-testid="sites-background" onClick={() => setShowBackground((x) => !x)} className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-soft">{showBackground ? "Hide" : "Show"} {background.length} used in the background ({bytes(background.reduce((n, s) => n + s.total, 0))})</button>}
+              <span className="inline-flex items-center gap-1.5 text-xs text-muted">How sites are found <InfoTip label="How sites are found">The router reports every address the phone sent data to, and the names the phone looked up. Phones and apps also call services by themselves, such as notifications, updates and adverts: those are kept apart as &ldquo;used in the background&rdquo;. When the name was hidden, or one address belongs to several sites, it shows as unnamed instead of guessing. Time counts the minutes in which a site sent or received data.</InfoTip></span>
+            </div>
           </Panel>
 
           <Panel title="Sessions" subtitle={`${data.totals.sessions} time${data.totals.sessions === 1 ? "" : "s"} signed in`} fold="sessions">
@@ -554,37 +580,6 @@ export default function VoucherUsagePage() {
                         <td className="px-5 py-3 text-ink-2">{bytes(s.down)} / {bytes(s.up)}</td>
                         <td className="px-5 py-3 font-mono text-xs text-ink-2">{s.mac ?? "—"}<br />{s.ip ?? ""}</td>
                         <td className="px-5 py-3 text-ink-2">{s.router}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Panel>
-
-          <Panel title="Devices" subtitle={`${data.devices.length} phone${data.devices.length === 1 ? "" : "s"} or computer${data.devices.length === 1 ? "" : "s"} used this voucher`} fold="devices">
-            {data.devices.length === 0 ? (
-              <p className="px-5 py-8 text-sm text-muted">No devices recorded yet.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[600px] text-left text-sm">
-                  <thead className="bg-soft-2 text-xs text-muted">
-                    <tr>
-                      <th className="px-5 py-3 font-semibold">Device (MAC)</th>
-                      <th className="px-5 py-3 font-semibold">Last address</th>
-                      <th className="px-5 py-3 font-semibold">Router</th>
-                      <th className="px-5 py-3 font-semibold">First seen</th>
-                      <th className="px-5 py-3 font-semibold">Last seen</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.devices.map((d) => (
-                      <tr key={`${d.mac}|${d.ip}`} className="border-t border-line-soft">
-                        <td className="px-5 py-3 font-mono text-xs text-ink">{d.mac || "unknown"}</td>
-                        <td className="px-5 py-3 font-mono text-xs text-ink-2">{d.ip ?? "—"}</td>
-                        <td className="px-5 py-3 text-ink-2">{d.router ?? "—"}</td>
-                        <td className="px-5 py-3 text-ink-2">{when(d.firstSeen)}</td>
-                        <td className="px-5 py-3 text-ink-2">{when(d.lastSeen)}</td>
                       </tr>
                     ))}
                   </tbody>

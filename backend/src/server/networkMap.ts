@@ -7,12 +7,13 @@ import { createHash } from "node:crypto";
 import { isLoginGateway } from "./cloudGateway";
 import { equipmentOf } from "./deviceMakers";
 import { featureOn } from "./features";
-import { type AddedDevice, buildNetworkMap, type DeviceKind, type DeviceReport, type Flow, type InOut, type LeaseRow, type LiveTable, type Neighbor, type NetworkMap, normMac, ownerSet, type Place, REPORT_FRESH_MS, SEEN_KEEP_MS } from "./networkMapTree";
+import { type AddedDevice, buildNetworkMap, type DeviceKind, type DeviceReport, type Flow, type InOut, type LeaseRow, type LiveTable, type MapPerson, type Neighbor, type NetworkMap, normMac, ownerSet, type Place, REPORT_FRESH_MS, SEEN_KEEP_MS } from "./networkMapTree";
 import { bindingsFor } from "./ipBindings";
 import { type IspLink, linePorts, type LineState } from "./multiWan";
 import { findVoucher } from "./packages";
 import { OPEN_WINDOW_MS } from "./radius";
-import { bandOf, noteOnAir, notePlaces, noteSignals } from "./wifiSignal";
+import { limitOf } from "./speedNow";
+import { bandOf, noteNames, noteOnAir, notePlaces, noteSignals } from "./wifiSignal";
 import { reaches } from "./wifiReach";
 import { isFree } from "./saleRecords";
 import { allSessions, beatOf, currentTenantId, forEachTenant, getState, setState } from "./store";
@@ -129,10 +130,34 @@ export function measureSpeed(live: LiveTable, before: LiveTable | undefined) {
 
 export function recordLive(token: string, body: string, now = Date.now()) {
   const live = parseLive(body, now);
+  nameFromLogins(live, now);
   measureSpeed(live, mem().live.get(slot(token)));
   mem().live.set(slot(token), live);
+  noteNames(live.hot.flatMap((h) => { const host = live.leases.get(h.mac)?.host; return h.user && host ? [{ mac: h.mac, user: h.user, host }] : []; }), now);
   if (live.wifi) keepSignals(token, "", live.wifi);
   keepPlaces(token);
+}
+
+/** A router that lists who is signed in without their names: the open cloud logins say which voucher each phone is on. */
+function nameFromLogins(live: LiveTable, now: number) {
+  if (!live.hot.length || live.hot.some((h) => h.user)) return;
+  const open = new Map<string, { user: string; at: string }>();
+  for (const s of allSessions()) {
+    const mac = s.stoppedAt || s.simulated || now - Date.parse(s.updatedAt) > OPEN_WINDOW_MS ? "" : normMac(s.callingStation);
+    if (mac && s.updatedAt > (open.get(mac)?.at ?? "")) open.set(mac, { user: s.username, at: s.updatedAt });
+  }
+  for (const h of live.hot) h.user = open.get(h.mac)?.user ?? "";
+}
+
+/** What one phone does right now, on whichever router of this business it is: its speed in bits a second. */
+export function flowNow(mac: string, now = Date.now()): (Flow & { at: number }) | null {
+  const mine = `${currentTenantId()}|`;
+  for (const [key, live] of mem().live) {
+    if (!key.startsWith(mine) || now - live.at > REPORT_FRESH_MS) continue;
+    const s = live.speed?.people.get(mac);
+    if (s) return { down: s.out, up: s.in, at: live.at };
+  }
+  return null;
 }
 
 /** Once a minute: which access point each customer is on, whatever its make. */
@@ -376,12 +401,13 @@ function namePay(map: NetworkMap) {
   if (!people.length) return;
   const wanted = new Set(people.map((p) => p.user.toLowerCase()));
   const pay = new Map<string, "paid" | "free">();
+  const limits = new Map<string, MapPerson["limit"]>();
   const vouchers = getState("vouchers")?.value;
   for (const v of (Array.isArray(vouchers) ? vouchers : []) as Record<string, unknown>[]) {
     const code = typeof v?.code === "string" ? v.code.toLowerCase() : "";
-    if (wanted.has(code)) pay.set(code, isFree(v) ? "free" : "paid");
+    if (wanted.has(code)) { pay.set(code, isFree(v) ? "free" : "paid"); limits.set(code, limitOf(v as { code: string; packageName?: string }) ?? undefined); }
   }
-  for (const p of people) p.pay = pay.get(p.user.toLowerCase());
+  for (const p of people) { p.pay = pay.get(p.user.toLowerCase()); p.limit = limits.get(p.user.toLowerCase()); }
 }
 
 /** Devices that are not signed in and are in IP Binding. */

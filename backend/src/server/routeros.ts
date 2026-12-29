@@ -374,7 +374,7 @@ export function siteReportLines(origin: string, token: string, flowHost: string 
   const event =
     `:global hpFlow "none"; ${flowState}; ` +
     `:local u ""; :do { :foreach i in=[/ip hotspot active find] do={ :if ([:len $u] < 6000) do={ :set u ($u . [/ip hotspot active get $i user] . "|" . [/ip hotspot active get $i address] . "|" . [/ip hotspot active get $i mac-address] . ";") } } } on-error={ }; ` +
-    `:local d ""; :do { :foreach i in=[/ip dns cache all find where (type="A" or type="CNAME")] do={ :if ([:len $d] < 16000) do={ :set d ($d . [/ip dns cache all get $i name] . "=" . [/ip dns cache all get $i data] . ";") } } } on-error={ }; ` +
+    `:local d ""; :do { :foreach i in=[/ip dns cache all find where (type="A" or type="CNAME")] do={ :if ([:len $d] < 30000) do={ :set d ($d . [/ip dns cache all get $i name] . "=" . [/ip dns cache all get $i data] . ";") } } } on-error={ }; ` +
     `:if ([:len $u] > 0) do={ :do { /tool fetch url="${origin}/api/provision/${token}/sites" http-method=post http-data=("u=" . $u . "&f=" . $hpFlow . "&d=" . $d) keep-result=no${tls} } on-error={ } }`;
   const q = rosQuoted(event);
   lines.push(

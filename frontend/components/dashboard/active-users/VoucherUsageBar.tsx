@@ -54,7 +54,8 @@ export function VoucherUsageBar({ code, dataUsedMb }: { code: string; dataUsedMb
         const body = res.ok ? ((await res.json()) as { value?: Record<string, Interval[]> }) : null;
         if (alive) {
           setIntervals(body?.value?.[code.toUpperCase()] ?? []);
-          setNow(Date.now());
+          // The server's clock: this computer may run minutes behind, which drew an online customer as off.
+          setNow(Date.parse(res.headers.get("date") ?? "") || Date.now());
         }
       } catch {
         if (alive) setNow(Date.now());
@@ -90,11 +91,13 @@ export function VoucherUsageBar({ code, dataUsedMb }: { code: string; dataUsedMb
     const segs: { kind: "on" | "off" | "ahead"; from: number; to: number }[] = [];
     let cursor = start;
     for (const o of online) {
-      if (o.from > cursor) segs.push({ kind: "off", from: cursor, to: o.from });
-      segs.push({ kind: "on", from: Math.max(o.from, cursor), to: o.to });
+      // Under a minute is the phone signing in or connecting again, not time away.
+      const away = o.from - cursor > 60_000;
+      if (away) segs.push({ kind: "off", from: cursor, to: o.from });
+      segs.push({ kind: "on", from: away ? o.from : cursor, to: Math.max(o.to, cursor) });
       cursor = Math.max(cursor, o.to);
     }
-    if (nowIn > cursor) segs.push({ kind: "off", from: cursor, to: nowIn });
+    if (nowIn - cursor > (online.length ? 60_000 : 0)) segs.push({ kind: "off", from: cursor, to: nowIn });
     if (end > nowIn) segs.push({ kind: "ahead", from: nowIn, to: end });
     const onMs = online.reduce((n, o) => n + (o.to - o.from), 0);
     const cap = packageBytes(pkg);

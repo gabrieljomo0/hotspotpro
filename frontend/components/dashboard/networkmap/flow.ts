@@ -48,6 +48,9 @@ export const crowdFlow = (map: NetworkMapData, pick: string): Flow | null => {
 
 /** "3.4 Mbps", "850 kbps" */
 export const speedText = (bps: number): string => (bps >= 1e9 ? `${(bps / 1e9).toFixed(1)} Gbps` : bps >= 1e6 ? `${(bps / 1e6).toFixed(bps < 1e8 ? 1 : 0)} Mbps` : `${Math.round(bps / 1000)} kbps`);
+export type SpeedLimit = { down: number; up: number; slowed: boolean };
+/** "42% of 5 Mbps": the measured download against what the package allows now. Null: no limit to compare with. */
+export const shareText = (f: Flow, limit: SpeedLimit | undefined | null): string | null => (limit && limit.down > 0 ? `${Math.round((f.down / (limit.down * 1e6)) * 100)}% of ${limit.down} Mbps` : null);
 export const flowText = (f: Flow): string => (runs(f) ? `${speedText(f.down)} down, ${speedText(f.up)} up` : "Nothing right now");
 /** Seconds one dot takes to the next: the more data, the faster. */
 export const pace = (f: Flow): number => (f.down + f.up >= 2e7 ? 0.45 : f.down + f.up >= 2e6 ? 0.8 : 1.4);

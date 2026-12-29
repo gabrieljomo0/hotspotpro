@@ -19,7 +19,7 @@ import { ACCESS, accessAbout, accessCounts, accessOf } from "./access";
 import { DevicePageButton } from "./DevicePageButton";
 import { factsOf } from "./facts";
 import { FactRows } from "./HoverCard";
-import { flowText } from "./flow";
+import { flowText, runs, shareText, speedText } from "./flow";
 import { type DeviceKind, KIND_LABEL, type MapDevice, type MapPerson, type NetworkMapData, everyone, lineTone, onPort, placeOf, realLines, spareLine } from "./layout";
 import { STATE_LABEL, stateLevel } from "./NetworkMapView";
 import { DISTANCE_TIP, SignalShares, strengthOfPerson } from "./signals";
@@ -183,7 +183,7 @@ function Clients({ people, chosen, onChoose, on, onFar }: { people: MapPerson[];
       <ul className="mt-2" data-testid="map-people-list">
         {shown.map((p) => {
           const s = strengthOfPerson(p), open = chosen === p.mac;
-          const facts = [p.device, on?.(p.mac), p.distance ? `~${p.distance.about} m` : "", p.resting ? "screen off" : ""].filter(Boolean);
+          const facts = [p.device, on?.(p.mac), p.distance ? `~${p.distance.about} m` : "", p.flow && runs(p.flow) ? [speedText(p.flow.down), shareText(p.flow, p.limit)?.replace(/ of .*/, "")].filter(Boolean).join(", ") : "", p.resting ? "screen off" : ""].filter(Boolean);
           return (
             <li key={p.mac} className="border-t border-line-soft">
               <button type="button" aria-expanded={open} onClick={() => onChoose(open ? null : p.mac)} data-testid="map-person" className="flex w-full items-center gap-2 rounded-lg py-2 text-left hover:bg-soft/60">
@@ -201,7 +201,7 @@ function Clients({ people, chosen, onChoose, on, onFar }: { people: MapPerson[];
                 <div className="mb-2 rounded-xl bg-soft/60 px-3 py-2.5 text-sm text-ink" data-testid="map-person-reach">
                   <p>{accessAbout(p)}</p>
                   {s && <p className="mt-1.5"><PersonReach p={p} all={all} /></p>}
-                  <FactRows className="mt-1.5 text-sm" rows={[...(p.flow ? [["Data now", flowText(p.flow)] as [string, string]] : []), ["IP address", p.ip || "Not reported"], ["MAC address", p.mac]]} />
+                  <FactRows className="mt-1.5 text-sm" rows={[...(p.flow ? [["Speed now", flowText(p.flow)] as [string, string]] : []), ...(p.limit ? [["Speed allowed", `${p.limit.down > 0 ? `${p.limit.down} Mbps` : "No limit"}${p.flow && runs(p.flow) && p.limit.down > 0 ? `, ${shareText(p.flow, p.limit)?.replace(/ of .*/, "")} used` : ""}${p.limit.slowed ? " (slowed down)" : ""}`] as [string, string]] : []), ...(p.user && p.device ? [["Device", p.device] as [string, string]] : []), ["IP address", p.ip || "Not reported"], ["MAC address", p.mac]]} />
                   {onFar && p.distance && <button type="button" onClick={onFar} data-testid="map-person-far" className="mt-2 h-8 rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-semibold text-ink-2 hover:bg-soft">Show how far</button>}
                 </div>
               )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { batchNameTaken, cleanBatchName, newBatchName } from "../vouchers/batchName";
 import { useRouterLocks } from "@/components/dashboard/shared/useAccess";
 import type { DashboardTheme } from "./useUiPreferences";
 import { agentPriceFor, moneyOf } from "@/lib/agentPricing";
@@ -463,6 +464,7 @@ type DashboardContextValue = {
   getAgentsOnRouters: (routerIps: string[]) => AgentProfile[];
   getAssignedVoucherBatchesForAgent: (agentId: string) => VoucherBatch[];
   setBatchPrintDesign: (batchId: string, printDesign: string) => void;
+  renameBatch: (batchId: string, name: string) => void;
   toggleWalletFundingRequirement: (agentId: string) => void;
   getMaxAffordableVouchers: (agentId: string, packageName: string) => number | null;
 
@@ -2169,11 +2171,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     const batchId = existingBatch?.id ?? `batch-${Date.now()}`;
     const reference = existingBatch
       ? existingBatch.reference
-      : input.reference.trim() ||
-        `BATCH-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.random()
-          .toString(36)
-          .slice(2, 6)
-          .toUpperCase()}`;
+      : newBatchName(voucherBatches, input.reference);
 
     function makeCode() {
       const chars =
@@ -2371,6 +2369,15 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
   function getAssignedVoucherBatchesForAgent(agentId: string): VoucherBatch[] {
     return voucherBatches.filter((batch) => batch.assignedAgentIds.includes(agentId));
+  }
+
+  function renameBatch(batchId: string, name: string) {
+    const was = voucherBatches.find((b) => b.id === batchId);
+    const next = cleanBatchName(name);
+    if (!was || !next || next === was.reference || batchNameTaken(voucherBatches, next, batchId)) return;
+    setVoucherBatches((current) => current.map((batch) => (batch.id === batchId ? { ...batch, reference: next } : batch)));
+    logActivity("Voucher", `Renamed voucher batch "${was.reference}" to "${next}".`);
+    showToast(`Batch renamed to ${next}.`);
   }
 
   function setBatchPrintDesign(batchId: string, printDesign: string) {
@@ -3384,6 +3391,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     getAgentsOnRouters,
     getAssignedVoucherBatchesForAgent,
     setBatchPrintDesign,
+    renameBatch,
     toggleWalletFundingRequirement,
     getMaxAffordableVouchers,
     branding,

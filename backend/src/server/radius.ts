@@ -211,6 +211,8 @@ export type Decision =
   | { ok: true; seconds: number; bytesLeft: number | null; rate: string; interim: number; devices: number; group: string }
   | { ok: false; reason: string };
 
+/** This close to its end when the router closes the session, a voucher counts as finished. */
+const END_SLACK_S = 5;
 export const OPEN_WINDOW_MS = 20 * 60 * 1000; // a session not heard from for 20 min no longer counts as "online"
 
 export function usedBytes(username: string) {
@@ -620,8 +622,10 @@ function recordAccounting(request: Packet, source: string): void {
       updateVoucher(username, { bytesUsed: used, ...(online ? { secondsUsed: spent } : {}), ...((cap !== null && used >= cap) || timeSpent ? { status: "Expired" as const } : {}) });
       // Used up (data or time): clear the phone's cookie and drop it off the Wi-Fi, so the portal
       // pops up by itself when it reconnects instead of the customer forgetting the network.
-      const timeUp = timeSpent || (!!voucher.expiresAtMs && voucher.expiresAtMs <= Date.now());
-      if ((cap !== null && used >= cap) || timeUp || voucher.status === "Expired") {
+      // The router counts in whole seconds and can close the session a moment before the end by our clock, or with a
+      // few leftovers of data. That is the end too; without this the phone stayed on the Wi-Fi with no login page.
+      const timeUp = timeSpent || (online && !!pkg && voucherSeconds(voucher, pkg) - spent <= END_SLACK_S) || (!!voucher.expiresAtMs && voucher.expiresAtMs - Date.now() <= END_SLACK_S * 1000);
+      if ((cap !== null && cap - used < Math.min(1_000_000, cap / 20)) || timeUp || voucher.status === "Expired") {
         const ip = siteRouterIp(source, nasIdentifier);
         const row = (getState("routers")?.value as { ip?: string; provisioningToken?: string }[] | undefined)?.find((r) => r?.ip === ip);
         if (row?.provisioningToken) queueJob(row.provisioningToken, usedUpReleaseScript(username, session.callingStation ?? ""), "server:used-up");

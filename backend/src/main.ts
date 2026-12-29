@@ -122,7 +122,7 @@ async function shutdown(code = 0) {
   (await import("@/server/changeWait")).wakeEverybody();
   server.close();
   server.closeIdleConnections();
-  try { await Promise.race([Promise.all([flush(true), import("@/server/wifiSignal").then(({ flushSignals }) => flushSignals())]), new Promise((resolve) => setTimeout(resolve, 20_000))]); } catch { /* nothing to save */ }
+  try { await Promise.race([Promise.all([flush(true), import("@/server/wifiSignal").then(({ flushSignals }) => flushSignals()), import("@/server/siteUsage").then(({ settleNames, flushSiteUsage }) => { settleNames(); return flushSiteUsage(); })]), new Promise((resolve) => setTimeout(resolve, 20_000))]); } catch { /* nothing to save */ }
   process.exit(code);
 }
 process.on("SIGINT", () => void shutdown());

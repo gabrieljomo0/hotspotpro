@@ -30,7 +30,9 @@ type Series = number[];
 /** Phone → router ip → its lost connections, flat, three numbers each: second of the day it went, seconds away, last signal before. */
 type Drops = Record<string, Record<string, number[]>>;
 /** Phone → "router ip|access point ('' = the router itself)|band" → readings. */
-type Person = { u: string; d: Record<string, Record<string, Series>>; b?: Drops; /** Which access point it was on, of any make: phone → "router ip|access point" → minutes, and the last one (minute of the day). */ p?: Record<string, Record<string, [number, number]>> };
+type Person = { u: string; d: Record<string, Record<string, Series>>; n?: Record<string, DeviceName>; b?: Drops; /** Which access point it was on, of any make: phone → "router ip|access point" → minutes, and the last one (minute of the day). */ p?: Record<string, Record<string, [number, number]>> };
+/** What a phone calls itself on the network (host), and what its browser says it is (model). */
+export type DeviceName = { host?: string; model?: string };
 type DayDoc = { v: Record<string, Person> };
 type Open = { tenantId: string; day: string; doc: DayDoc; loaded: boolean; dirty: boolean };
 /** Who was on the Wi-Fi of one router and its access points, to notice who falls off and comes back. */
@@ -160,6 +162,31 @@ export function notePlaces(routerIp: string, on: { mac: string; user: string; ap
   start();
 }
 
+/** What the phones on these vouchers call themselves. Never guessed: only what the phone itself said. */
+export function noteNames(on: ({ mac: string; user: string } & DeviceName)[], now = Date.now()) {
+  const tenantId = currentTenantId();
+  if (!tenantId || !on.length) return;
+  const o = openDay(tenantId, dayOf(now));
+  for (const { mac, user, host, model } of on) {
+    if (!user || !mac || (!host && !model)) continue;
+    const key = keyOf(user);
+    if (!o.doc.v[key] && Object.keys(o.doc.v).length >= MAX_PEOPLE) continue;
+    const of = ((o.doc.v[key] ??= { u: user, d: {} }).n ??= {});
+    const was = of[mac];
+    if ((!host || was?.host === host) && (!model || was?.model === model)) continue;
+    of[mac] = { ...was, ...(host ? { host } : {}), ...(model ? { model } : {}) };
+    o.dirty = true;
+  }
+  start();
+}
+
+/** Phone → what it called itself, latest first. */
+export async function namesOfVoucher(tenantId: string, user: string, since: number, now = Date.now()): Promise<Map<string, DeviceName>> {
+  const out = new Map<string, DeviceName>();
+  for (const { people } of await daysOf(tenantId, since, now, keyOf(user))) for (const [, p] of people) for (const [mac, n] of Object.entries(p.n ?? {})) out.set(mac, { ...out.get(mac), ...n });
+  return out;
+}
+
 /** The access points these vouchers' phones were on since a time (whole days). */
 export async function placesOfVouchers(tenantId: string, users: string[], since: number, now = Date.now()) {
   const wanted = new Set(users.map(keyOf));
@@ -189,6 +216,7 @@ function merge(into: DayDoc, from: DayDoc) {
     const cur = (into.v[key] ??= { u: p.u, d: {} });
     for (const [mac, srcs] of Object.entries(p.d)) for (const [src, s] of Object.entries(srcs)) for (let i = 0; i < s.length; i += 5) add((cur.d[mac] ??= {}), src, s.slice(i, i + 5));
     for (const [mac, at] of Object.entries(p.p ?? {})) for (const [src, [n, last]] of Object.entries(at)) { const c = (((cur.p ??= {})[mac] ??= {})[src] ??= [0, -1]); c[0] += n; c[1] = Math.max(c[1], last); }
+    for (const [mac, n] of Object.entries(p.n ?? {})) (cur.n ??= {})[mac] = { ...n, ...cur.n[mac] };
     for (const [mac, routers] of Object.entries(p.b ?? {})) for (const [ip, s] of Object.entries(routers)) { const at = ((cur.b ??= {})[mac] ??= {}); at[ip] = [...s, ...(at[ip] ?? [])]; }
   }
 }

@@ -24,6 +24,15 @@ export function describeDevice(userAgent: string): { deviceName: string; browser
   return { deviceName, browser: os ? `${name} on ${os}` : name };
 }
 
+/** The model a phone's browser gives ("Samsung SM-A135F", "iPhone"); "" when it gives none. Newer browsers hide it as "K". */
+export function phoneModel(userAgent: string): string {
+  const ua = userAgent || "";
+  const model = (/Android[^;)]*;\s*(?:[a-z]{2}[-_][a-zA-Z]{2};\s*)?([^;)]+?)(?:\s+Build\/[^;)]*)?\s*[;)]/.exec(ua)?.[1] ?? "").replace(/[^\p{L}\p{N} ._+()-]/gu, "").trim().slice(0, 40);
+  if (model && !/^(K|wv|Mobile|Tablet|rv.*)$/i.test(model)) return /^SM-/.test(model) ? `Samsung ${model}` : model;
+  const kind = describeDevice(ua).deviceName;
+  return kind === "Unknown device" ? "" : kind;
+}
+
 export const DEVICE_COOKIE = "hp_device";
 export const DEVICE_BLOCKED_MESSAGE = "This device has been blocked by admin. Please contact admin.";
 

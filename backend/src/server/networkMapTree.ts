@@ -59,7 +59,7 @@ export const SEEN_KEEP_MS = 7 * 86_400_000;
 export type Neighbor = { mac: string; address: string; identity: string; board: string; platform: string; iface: string; firstSeenAt?: string; lastSeenAt?: string; online?: boolean };
 export type AddedDevice = { id: string; name: string; macAddress: string; ipAddress: string; model: string; brand?: string };
 
-export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** Worked out from the signal, in metres. */ distance?: { about: number; from: number; to: number }; /** Signed in, its screen is off: it carries on by itself when it is used. */ resting?: boolean; /** How they got their voucher; missing = not one of ours. */ pay?: "paid" | "free"; /** In IP Binding: it skips the login page, or is blocked. */ bound?: { name: string; type: "bypassed" | "blocked" }; /** What they use right now. */ flow?: Flow };
+export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** Worked out from the signal, in metres. */ distance?: { about: number; from: number; to: number }; /** Signed in, its screen is off: it carries on by itself when it is used. */ resting?: boolean; /** How they got their voucher; missing = not one of ours. */ pay?: "paid" | "free"; /** In IP Binding: it skips the login page, or is blocked. */ bound?: { name: string; type: "bypassed" | "blocked" }; /** What they use right now. */ /** The speed its package allows now, in Mbps (0 = no limit). */ limit?: { down: number; up: number; slowed: boolean }; flow?: Flow };
 export type MapDevice = {
   mac: string;
   name: string;

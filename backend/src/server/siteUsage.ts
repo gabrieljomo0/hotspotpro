@@ -11,8 +11,10 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { DATA_DIR, addSpellBytes, withTenant } from "./store";
-import { siteName } from "./siteNames";
+import { DATA_DIR, addSpellBytes, getState, withTenant } from "./store";
+import { mainDomain, sharedName, siteName } from "./siteNames";
+import { loginDnsFromName } from "./routeros";
+import { SITE_ADDRESS, OLD_SITE_ADDRESS } from "./siteAddress";
 import { supabaseEnabled } from "./supabaseRemote";
 
 export const siteTrackingEnabled = () => process.env.HOTSPOTPRO_SITES !== "off";
@@ -27,6 +29,11 @@ const HOUR = 3600_000;
 const MINUTE = 60_000;
 const CLIENT_TTL = 4 * MINUTE; // a device not in the last reports is not matched any more
 const DNS_TTL = 3 * HOUR;
+const SAME_TIME = 5 * MINUTE; // names this close together share an address; an older one has moved away from it
+const NAME_WAIT = 2.5 * MINUTE; // two more reports
+const WAITING_MAX = 5000;
+/** Our own pages (the login page, this site): the customer is signing in, not visiting. */
+const OWN = "";
 const KEEP_DAYS = 90;
 export const UNNAMED = "Unnamed (no site name)";
 
@@ -37,8 +44,12 @@ type RouterView = {
   routerName: string;
   /** Device address → who is online there. */
   clients: Map<string, Client>;
-  /** Address → host name (from the router's DNS cache), and CNAME target → name asked for. */
-  dns: Map<string, { host: string; at: number }>;
+  /** Address → the sites looked up at it (from the router's DNS cache), with when each was last in it. */
+  dns: Map<string, Map<string, number>>;
+  /** Traffic with an address no name is known for yet: the name often comes with the next report. */
+  waiting: { user: string; remote: string; f: Flow; up: boolean; at: number }[];
+  /** Voucher → site → bytes that were surely with it: settles an address that carries several sites. */
+  sure: Map<string, Map<string, number>>;
   seenAt: number;
   /** "protocol|remote address|remote port|own port" → who opened it (see recordFlows). */
   opened: Map<string, { user: string; at: number }>;
@@ -121,10 +132,10 @@ const USER = /^[A-Za-z0-9_.@-]{1,64}$/;
 const HOST = /^[A-Za-z0-9_.-]{1,253}$/;
 
 /** The router's minute report. `source` is the public address it called from. */
-export function recordRouterReport(input: { tenantId: string; token: string; routerName: string; source: string; body: string; now?: number }) {
+export function recordRouterReport(input: { tenantId: string; token: string; routerName: string; source: string; body: string; now?: number; /** The router's own login page name. */ loginName?: string }) {
   const now = input.now ?? Date.now();
   const s = state();
-  const view: RouterView = s.routers.get(input.token) ?? { tenantId: input.tenantId, token: input.token, routerName: input.routerName, clients: new Map(), dns: new Map(), seenAt: now, opened: new Map(), directAt: 0 };
+  const view: RouterView = s.routers.get(input.token) ?? { tenantId: input.tenantId, token: input.token, routerName: input.routerName, clients: new Map(), dns: new Map(), waiting: [], sure: new Map(), seenAt: now, opened: new Map(), directAt: 0 };
   view.tenantId = input.tenantId;
   view.token = input.token;
   view.routerName = input.routerName;
@@ -163,17 +174,81 @@ export function recordRouterReport(input: { tenantId: string; token: string; rou
   for (const [name, ip] of aRecords) {
     let asked = name;
     for (let hops = 0; hops < 5 && cname.has(asked); hops += 1) asked = cname.get(asked)!;
-    view.dns.set(ip, { host: asked, at: now });
+    const site = ownHost(asked, input.loginName) ? OWN : siteName(asked);
+    view.dns.set(ip, (view.dns.get(ip) ?? new Map<string, number>()).set(site, now));
   }
   for (const [ip, c] of view.clients) if (now - c.at > CLIENT_TTL) view.clients.delete(ip);
-  for (const [ip, d] of view.dns) if (now - d.at > DNS_TTL) view.dns.delete(ip);
+  for (const [ip, names] of view.dns) {
+    for (const [site, at] of names) if (now - at > DNS_TTL) names.delete(site);
+    if (!names.size) view.dns.delete(ip);
+  }
+  if (view.sure.size > 5000) view.sure.clear();
   if (view.dns.size > 20000) view.dns.clear();
   for (const [k, o] of view.opened) if (now - o.at > OPENED_TTL) view.opened.delete(k);
   s.routers.set(input.token, view);
+  settle(view, now);
   noteRouterSource(input.token, input.source, now);
   logCounts();
   ensureFlushing();
   return { clients, names: aRecords.length };
+}
+
+const hostOf = (url: string) => { try { return new URL(url).hostname; } catch { return ""; } };
+const ownHost = (host: string, loginName?: string) => host === loginName?.toLowerCase() || [SITE_ADDRESS, OLD_SITE_ADDRESS, process.env.HOTSPOTPRO_PUBLIC_URL || ""].some((u) => hostOf(u) === host);
+/** The router itself, or another device in the shop: not the internet. */
+const PRIVATE = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|127\.|169\.254\.|2(?:2[4-9]|[3-5]\d)\.)/;
+
+/** The site behind an address for this voucher. undefined: no name known (yet). */
+function siteAt(view: RouterView, user: string, remote: string, bytes: number): string | undefined {
+  const names = view.dns.get(remote);
+  if (!names?.size) return undefined;
+  const newest = Math.max(...names.values());
+  const sites = [...names].filter(([, at]) => newest - at <= SAME_TIME).map(([site]) => site);
+  const mine = view.sure.get(user) ?? new Map<string, number>();
+  if (sites.length === 1) {
+    if (sites[0] !== OWN) view.sure.set(user, mine.set(sites[0], (mine.get(sites[0]) ?? 0) + bytes));
+    return sites[0];
+  }
+  // Several sites at one address: the one this voucher is known to use, else nobody can tell.
+  const used = sites.filter((x) => mine.has(x)).sort((a, b) => mine.get(b)! - mine.get(a)!)[0];
+  return used ?? sharedName(sites) ?? UNNAMED;
+}
+
+/** Traffic that waited for a name: counted under it now, or without one when it has waited long enough. */
+function settle(view: RouterView, now: number, all = false) {
+  view.waiting = view.waiting.filter((w) => {
+    const site = siteAt(view, w.user, w.remote, w.f.bytes) ?? (all || now - w.at > NAME_WAIT ? UNNAMED : undefined);
+    if (site === undefined) return true;
+    if (site !== OWN) add(view.tenantId, w.user, site, w.f, w.up);
+    return false;
+  });
+}
+/** Before the server stops: what still waits is counted, so nothing is lost. */
+export function settleNames() {
+  for (const view of state().routers.values()) settle(view, Date.now(), true);
+}
+/** What still waits for a name, as rows: it is already used data, so the pages count it. */
+function waitingRows(tenantId: string, username?: string): SiteRow[] {
+  const rows: SiteRow[] = [];
+  for (const view of state().routers.values()) if (view.tenantId === tenantId) for (const { user, f, up } of view.waiting) if (!username || user === username) {
+    const last = Math.max(f.first, f.last);
+    rows.push({ tenant_id: tenantId, username: user, site: UNNAMED, hour: new Date(Math.floor(last / HOUR) * HOUR).toISOString(), bytes_down: up ? 0 : f.bytes, bytes_up: up ? f.bytes : 0, minutes: 0, first_seen: new Date(f.first).toISOString(), last_seen: new Date(last).toISOString() });
+  }
+  return rows;
+}
+
+/**
+ * Saved rows as they are shown: times written one way (the database writes them differently, and one hour counted as
+ * two), today's names for sites saved under an older one, and our own login page left out.
+ */
+function shown(tenantId: string, rows: SiteRow[]): SiteRow[] {
+  const routers = withTenant(tenantId, () => getState("routers")?.value);
+  const own = new Set([mainDomain(hostOf(SITE_ADDRESS)), ...(Array.isArray(routers) ? (routers as { name?: string; dnsName?: string }[]) : []).map((r) => mainDomain(loginDnsFromName(String(r?.name ?? ""), r?.dnsName)))]);
+  const iso = (t: string) => new Date(t).toISOString();
+  return rows.filter((r) => !own.has(r.site)).map((r) => ({
+    ...r, site: /^[a-z0-9.-]+\.[a-z]+$/.test(r.site) ? siteName(r.site) : r.site, hour: iso(r.hour), first_seen: iso(r.first_seen), last_seen: iso(r.last_seen),
+    bytes_down: Number(r.bytes_down), bytes_up: Number(r.bytes_up), minutes: Number(r.minutes),
+  }));
 }
 
 export type Flow = { src: string; dst: string; bytes: number; first: number; last: number; sport?: number; dport?: number; proto?: number };
@@ -223,11 +298,13 @@ export function recordFlows(exporter: string, flows: Flow[], now = Date.now()) {
     const hit = whose(views, f, now);
     if (!hit) return false;
     const { view, user, remote, up } = hit;
+    if (PRIVATE.test(remote)) return true;
     if (up && f.sport && f.dport && view.opened.size < 50_000) view.opened.set(`${f.proto}|${f.dst}|${f.dport}|${f.sport}`, { user, at: now });
     if (!up && !hit.translated) view.directAt = now;
     if (hit.translated) s.counts.translated += 1;
-    const host = view.dns.get(remote)?.host;
-    add(view.tenantId, user, host ? siteName(host) : UNNAMED, f, up);
+    const site = siteAt(view, user, remote, f.bytes) ?? (view.waiting.length < WAITING_MAX ? undefined : UNNAMED);
+    if (site === undefined) view.waiting.push({ user, remote, f, up, at: now });
+    else if (site !== OWN) add(view.tenantId, user, site, f, up);
     const key = `${view.token}|${user}`;
     const u = perUser.get(key) ?? { view, user, bytes: 0, at: 0 };
     u.bytes += f.bytes;
@@ -304,6 +381,7 @@ function supabase(pathAndQuery: string, init?: RequestInit) {
 /** Write what was added since the last save. Rows are added to (not replaced), so restarts lose at most a minute. */
 export async function flushSiteUsage() {
   const s = state();
+  for (const view of s.routers.values()) settle(view, Date.now());
   const sites = [...s.pending.values()];
   const seen = [...s.seen.values()];
   s.pending.clear();
@@ -404,8 +482,9 @@ export async function siteUsageFor(tenantId: string, username: string): Promise<
   seen.push(...Object.values(db.seen).filter((r) => r.tenant_id === tenantId && r.username === username));
   const s = state();
   for (const row of s.pending.values()) if (row.tenant_id === tenantId && row.username === username) sites.push({ ...row });
+  sites.push(...waitingRows(tenantId, username));
   for (const row of s.seen.values()) if (row.tenant_id === tenantId && row.username === username) seen.push({ ...row });
-  return { sites: sites.map((r) => ({ ...r, bytes_down: Number(r.bytes_down), bytes_up: Number(r.bytes_up), minutes: Number(r.minutes) })), seen };
+  return { sites: shown(tenantId, sites), seen };
 }
 
 /** Everything saved (plus not yet saved) for a whole business since a time: for Traffic analytics. */
@@ -426,14 +505,16 @@ export async function siteUsageForTenant(tenantId: string, sinceIso: string): Pr
   seen.push(...Object.values(db.seen).filter((r) => r.tenant_id === tenantId && r.last_seen >= sinceIso));
   const s = state();
   for (const row of s.pending.values()) if (row.tenant_id === tenantId && row.hour >= sinceIso) sites.push({ ...row });
+  sites.push(...waitingRows(tenantId).filter((r) => r.hour >= sinceIso));
   for (const row of s.seen.values()) if (row.tenant_id === tenantId) seen.push({ ...row });
-  return { sites: sites.map((r) => ({ ...r, bytes_down: Number(r.bytes_down), bytes_up: Number(r.bytes_up), minutes: Number(r.minutes) })), seen };
+  return { sites: shown(tenantId, sites), seen };
 }
 
 /** Forget the sites visited in one business (it was cleared or deleted). */
 export async function forgetSiteUsage(tenantId: string) {
   const s = state();
   for (const map of [s.pending, s.seen]) for (const [key, row] of map) if (row.tenant_id === tenantId) map.delete(key);
+  for (const view of s.routers.values()) if (view.tenantId === tenantId) { view.waiting = []; view.sure.clear(); }
   if (useSupabase()) {
     const t = `tenant_id=eq.${encodeURIComponent(tenantId)}`;
     const answers = await Promise.all([supabase(`hotspotpro_site_usage?${t}`, { method: "DELETE" }), supabase(`hotspotpro_voucher_devices?${t}`, { method: "DELETE" })]);

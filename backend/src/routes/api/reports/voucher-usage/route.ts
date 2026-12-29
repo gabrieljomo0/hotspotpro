@@ -1,9 +1,12 @@
 import { staffMaySeeVoucher, staffOf } from "@/server/staff";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
-import { businessPhone, findPackageByName, findPastVoucher, findVoucher, packageBytes, packageSeconds, voucherBytes, voucherSeconds, voucherLimitBy, voucherUsesCalendar } from "@/server/packages";
+import { businessPhone, normalizeMac, findPackageByName, findPastVoucher, findVoucher, packageBytes, packageSeconds, voucherBytes, voucherSeconds, voucherLimitBy, voucherUsesCalendar } from "@/server/packages";
 import { routerForNas, routerRows } from "@/server/routerUsage";
+import { flowNow } from "@/server/networkMap";
 import { siteKind } from "@/server/siteNames";
+import { limitOf } from "@/server/speedNow";
+import { type DeviceName, KEEP_DAYS, namesOfVoucher, signalOfVoucher } from "@/server/wifiSignal";
 import { canMove, moveOpen } from "@/server/voucherMove";
 import { usedSeconds } from "@/server/radius";
 import { voucherBalance } from "@/server/voucherBalance";
@@ -78,6 +81,7 @@ export async function GET(request: Request) {
 
   // Devices: from sessions and from the router's reports.
   const devices = new Map<string, { mac: string; ip: string | null; router: string | null; firstSeen: string; lastSeen: string }>();
+  const at = Date.now();
   for (const s of sessions) {
     if (!s.mac) continue;
     const d = devices.get(s.mac.toUpperCase()) ?? { mac: s.mac.toUpperCase(), ip: s.ip, router: s.router, firstSeen: s.startedAt, lastSeen: s.lastUpdate };
@@ -92,6 +96,23 @@ export async function GET(request: Request) {
     if (r.last_seen > d.lastSeen) { d.lastSeen = r.last_seen; d.ip = r.ip; d.router = r.router; }
     devices.set(key, d);
   }
+
+  // Each phone: what it calls itself, and what was measured of it. What nobody measured stays null.
+  const from = voucher?.activatedAtMs ?? at - KEEP_DAYS * 86_400_000;
+  const [heard, names] = await Promise.all([signalOfVoucher(tenantId, username, from, at), namesOfVoucher(tenantId, username, from, at)]).catch(() => [[], new Map<string, DeviceName>()] as const);
+  const rates = new Map(sessionsFor(username).filter((s) => !s.simulated && !s.stoppedAt && at - Date.parse(s.updatedAt) < 90_000 && s.rateDown !== undefined).map((s) => [normalizeMac(s.callingStation), { down: Math.round((s.rateDown ?? 0) * 8), up: Math.round((s.rateUp ?? 0) * 8) }]));
+  const limit = voucher ? limitOf(voucher) : null;
+  const phones = [...devices.values()].sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)).map((d) => {
+    const own = sessions.filter((s) => s.mac && normalizeMac(s.mac) === normalizeMac(d.mac)), online = own.some((s) => s.online);
+    const signal = heard.find((h) => h.mac === normalizeMac(d.mac));
+    const flow = online ? flowNow(normalizeMac(d.mac), at) ?? rates.get(normalizeMac(d.mac)) ?? null : null;
+    return {
+      ...d, ...names.get(normalizeMac(d.mac)), online,
+      bytes: own.length ? own.reduce((n, s) => n + s.down + s.up, 0) : null,
+      speed: flow && { down: flow.down, up: flow.up },
+      signal: signal ? { now: online ? signal.now?.signal ?? null : null, avg: signal.avg, distance: (online && signal.now?.distance) || signal.distance, drops: signal.drops.length } : null,
+    };
+  });
 
   const sessionDown = sessions.reduce((n, s) => n + s.down, 0);
   const sessionUp = sessions.reduce((n, s) => n + s.up, 0);
@@ -189,13 +210,19 @@ export async function GET(request: Request) {
       up,
       seconds: sessions.reduce((n, s) => n + s.seconds, 0),
       sessions: sessions.length,
-      sites: sites.filter((s) => s.site !== UNNAMED).length,
+      sites: sites.filter((s) => s.site !== UNNAMED && s.kind !== "updates").length,
       online: sessions.some((s) => s.online) || timeline.some((t) => t.online),
     },
     sessions: sessions.slice(0, 200),
     timeline: timeline.slice(-300),
     allowance,
-    devices: [...devices.values()].sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)),
+    devices: phones,
+    // The speed its package allows right now (Mbps, 0 = no limit).
+    limit,
+    // This server's clock: a computer that runs minutes behind showed an online customer as off.
+    now,
+    // Finished, and not renewed yet: neither online nor off.
+    finished: (voucher?.changes ?? []).filter((c) => c.was && c.at > c.was).map((c) => ({ from: c.was, to: c.at })),
     sites,
     // Per site per hour (newest first, capped): the page shows the sites of any hour and Today / 7 days.
     // One row per site per hour: a saved part and a not-yet-saved part of the same hour are added together.
