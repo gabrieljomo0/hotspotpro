@@ -4,9 +4,10 @@
 
 import { ChevronRight } from "lucide-react";
 import { HealthTag } from "@/components/dashboard/routers/StatusLight";
-import { KIND_LABEL, type NetworkMapData, deviceText, type MapDevice, type MapPerson, personText } from "./layout";
+import { KIND_LABEL, type NetworkMapData, deviceText, type MapDevice, type MapPerson, onlineOf, personText } from "./layout";
 import { PeopleTable } from "./MapDetails";
 import { STATE_LABEL, stateLevel } from "./NetworkMapView";
+import { clients } from "./tiles";
 import { heard, SignalBar } from "./signals";
 
 export type ListedRouter = { ip: string; name: string; map: NetworkMapData };
@@ -42,7 +43,7 @@ export function DeviceList({ routers, query = "" }: { routers: ListedRouter[]; q
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 bg-soft/60 px-4 py-3 text-sm text-ink-2">
               <h2 className="text-base font-bold text-ink">{r.name.split(" (")[0]}</h2>
               <HealthTag level={r.map.routerOnline ? "good" : r.map.byLogins ? "off" : "problem"} label={r.map.routerOnline ? "Online" : r.map.byLogins ? "Quiet" : "Offline"} testId="list-router-state" />
-              <span className="ml-auto">{on} on{off ? ` · ${off} off` : ""} · {r.map.online + r.map.waiting} connected, {r.map.online} signed in</span>
+              <span className="ml-auto">{on} on{off ? ` · ${off} off` : ""} · {r.map.active} online, {r.map.online + r.map.waiting} connected</span>
             </div>
             {rows.length === 0 ? (
               <p className="px-4 py-5 text-sm text-faint">{r.map.byLogins ? "Nobody has signed in through this gateway lately." : !r.map.routerOnline ? "The router is offline, so nothing on it can be checked." : r.map.reportAt ? "No access points heard and nobody online." : "Waiting for the router's first report."}</p>
@@ -56,7 +57,7 @@ export function DeviceList({ routers, query = "" }: { routers: ListedRouter[]; q
                       <span className="block truncate text-xs text-muted">{x.device && x.device.state !== "on" ? x.device.note : x.sub}</span>
                     </span>
                     {(() => { const h = heard([...x.people, ...x.waiting]); return h.known > 0 && <span className="hidden w-32 shrink-0 text-right text-xs text-muted sm:block"><span className="tabular-nums">~{h.about} m</span>{h.strength.weak > 0 && <span className="is-off font-semibold"> · {h.strength.weak} weak</span>}<SignalBar h={h} className="mt-1" /></span>; })()}
-                    <span className="shrink-0 text-sm tabular-nums text-ink-2">{x.device && !x.people.length && !x.waiting.length && x.device.total + x.device.waitingTotal ? `${x.device.total + x.device.waitingTotal} behind it` : `${x.people.length + x.waiting.length} ${x.people.length + x.waiting.length === 1 ? "client" : "clients"}`}</span>
+                    <span className="shrink-0 text-sm tabular-nums text-ink-2">{x.device && !x.people.length && !x.waiting.length && x.device.total + x.device.waitingTotal ? `${clients(x.device.active, x.device.total + x.device.waitingTotal)} behind it` : clients(onlineOf(x.people), x.people.length + x.waiting.length)}</span>
                     <span className="flex w-24 shrink-0 justify-end">{x.device && <HealthTag level={stateLevel(x.device.state)} label={STATE_LABEL[x.device.state]} testId="list-state" />}</span>
                   </summary>
                   <div className="px-4 pb-4 sm:pl-11">

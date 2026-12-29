@@ -20,8 +20,9 @@ import { DevicePageButton } from "./DevicePageButton";
 import { factsOf } from "./facts";
 import { FactRows } from "./HoverCard";
 import { flowText, runs, shareText, speedText } from "./flow";
-import { type DeviceKind, KIND_LABEL, type MapDevice, type MapPerson, type NetworkMapData, everyone, lineTone, onPort, placeOf, realLines, spareLine } from "./layout";
+import { type DeviceKind, KIND_LABEL, type MapDevice, type MapPerson, type NetworkMapData, everyone, lineTone, onlineOf, onPort, placeOf, realLines, spareLine } from "./layout";
 import { STATE_LABEL, stateLevel } from "./NetworkMapView";
+import { clients } from "./tiles";
 import { DISTANCE_TIP, SignalShares, strengthOfPerson } from "./signals";
 import { dbmText, rangeText, STRENGTH, type Strength } from "@/components/dashboard/signal/signalText";
 
@@ -72,7 +73,7 @@ export function PeopleTable({ people, waiting }: { people: MapPerson[]; waiting:
           {all.map((p) => (
             <Fragment key={p.mac}>
             <tr onClick={() => signal && setOpen(p.mac)} data-testid="map-person" className={`border-t border-line-soft ${signal ? "cursor-pointer hover:bg-soft/60" : ""}`}>
-              <td className="whitespace-nowrap py-1.5 pr-4 font-semibold text-ink">{signal && <button type="button" aria-expanded={open === p.mac} aria-label="How far and how strong" className="mr-1.5 align-middle text-muted"><ChevronDown size={14} className={open === p.mac ? "rotate-180" : ""} /></button>}{p.user ? <>{p.user}{p.resting && <span className="font-normal text-faint"> screen off</span>}</> : (p.bound ? <>{p.bound.name} <span className="font-normal text-faint">{p.bound.type === "blocked" ? "blocked" : "no login needed"}</span></> : <span className="font-normal text-faint">Not signed in</span>)}</td>
+              <td className="whitespace-nowrap py-1.5 pr-4 font-semibold text-ink">{signal && <button type="button" aria-expanded={open === p.mac} aria-label="How far and how strong" className="mr-1.5 align-middle text-muted"><ChevronDown size={14} className={open === p.mac ? "rotate-180" : ""} /></button>}{p.user ? <>{p.user}{p.online ? <span className="is-on font-normal"> online</span> : <span className="font-normal text-faint"> {p.resting ? "screen off" : "not online"}</span>}</> : (p.bound ? <>{p.bound.name} <span className="font-normal text-faint">{p.bound.type === "blocked" ? "blocked" : "no login needed"}</span></> : <span className="font-normal text-faint">Not signed in</span>)}</td>
               <td className="py-1.5 pr-4"><AccessTag p={p} /></td>
               <td className="py-1.5 pr-4 text-ink-2">{p.device || "—"}</td>
               {signal && <><Away p={p} /><Strong p={p} /></>}
@@ -248,7 +249,7 @@ export function MapDetails({ ip, name, map, picked, onClose, save, busy, sought 
   const cut = map.routerOnline && lines.length > 0 && lines.every((l) => lineTone(l) === "off");
 
   const tabs = [
-    ...(incoming ? [] : [{ id: "clients" as const, label: `Clients (${all.length})` }]),
+    ...(incoming ? [] : [{ id: "clients" as const, label: `Clients (${clients(device && !behind ? device.active : onlineOf(all), all.length)})` }]),
     ...(measured && !incoming ? [{ id: "far" as const, label: "How far" }] : []),
     ...(device && map.edit ? [{ id: "settings" as const, label: "Settings" }] : []),
   ];

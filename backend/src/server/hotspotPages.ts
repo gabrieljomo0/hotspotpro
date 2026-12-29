@@ -8,7 +8,7 @@ import { findRouterByToken, portalOrigin, publicOrigin, routerForToken } from ".
 import { getState, currentPoweredByOverride, currentTenantIsPro } from "./store";
 import { optionalRos } from "./routeros";
 import { SITE_ADDRESS } from "./siteAddress";
-import { toInternational } from "./sms";
+import { lockedContact, portalContact } from "./supportContact";
 
 const TOKEN = /^[A-Za-z0-9_-]{8,128}$/;
 
@@ -127,11 +127,8 @@ export function portalDesign(token: string | null, routerIp: string | null) {
     browseUrl: browseUrlOf(config.redirectUrlAfterLogin),
     announcement: words(config.announcementText, 160),
     footerText: words(config.footerText, 200),
-    supportPhone: words(config.supportPhone, 20),
-    whatsapp: words(config.whatsappNumber, 20),
-    /** The same number with its country code, for the WhatsApp link (a local 0… number uses the business's country). */
-    whatsappIntl: /\d/.test(words(config.whatsappNumber, 20)) ? toInternational(words(config.whatsappNumber, 20)) : "",
-    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(words(config.supportEmail, 80)) ? words(config.supportEmail, 80) : "",
+    // supportPhone, whatsapp, whatsappIntl and email: this page's own, else the business's; empty when switched off.
+    ...portalContact(config),
     address: words(config.businessAddress, 120),
     website: words(config.websiteUrl, 120),
     facebook: words(config.facebookUrl, 120),
@@ -408,7 +405,7 @@ const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
 
 /** What customers see on the Wi-Fi while the business's subscription has run out. */
 export function lockedPage(token: string): string {
-  const d = portalDesign(token, null);
+  const d = { ...portalDesign(token, null), ...lockedContact(portalConfigFor(token, null)) };
   const name = escapeHtml(d.businessName || "WiFi");
   const phone = d.supportPhone.replace(/[^0-9+]/g, "");
   const wa = d.whatsappIntl;

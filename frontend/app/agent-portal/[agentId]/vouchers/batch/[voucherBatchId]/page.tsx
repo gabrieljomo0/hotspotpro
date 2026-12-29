@@ -74,6 +74,7 @@ export default function AgentVoucherBatchPage({
             {naming && <RenameBatch batch={batch} onClose={() => setNaming(false)} />}
             {printing && (
               <VoucherPrintPreview
+                wholeBatches
                 title={`Print ${batch.reference}`}
                 items={batchVouchers.map((v) => ({ code: v.code, password: v.password, packageName: batch.packageName, price: localizeAmountString(batch.price) }))}
                 initialDesign={batch.printDesign}

@@ -347,6 +347,8 @@ export type BrandingSettings = {
   logoFileName: string | null;
   /** Print the business name on vouchers. Off: vouchers carry no business name. Unset counts as on. */
   showNameOnVouchers?: boolean;
+  /** Show the support number, WhatsApp and email on the routers' login pages. Unset counts as on. */
+  showContactOnPortal?: boolean;
 };
 
 export type HistoryRetention = "Never" | "30 Days" | "90 Days" | "1 Year";

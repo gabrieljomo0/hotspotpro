@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, BarChart3, Clock, Copy, Database, Info, KeyRound, Layers, Pause, Repeat, RotateCcw, Trash2, Unplug, type LucideIcon } from "lucide-react";
+import { Ban, BarChart3, Clock, Copy, Database, Info, KeyRound, Layers, Pause, Printer, Repeat, RotateCcw, Trash2, Unplug, type LucideIcon } from "lucide-react";
 
 import { MenuGroup, MenuItem, type Tone } from "../shared/ActionMenu";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
@@ -10,7 +10,7 @@ import { voucherParts } from "../vouchers/voucherLeft";
 import { useUserRoutes, type UserAction } from "./userRoutes";
 
 /** The voucher usage page: data, time online, devices and sites visited. */
-export const voucherUsageHref = (code: string) => `/dashboards/vouchers/usage/${encodeURIComponent(code)}`;
+export const voucherUsageHref = (code: string, print = false) => `/dashboards/vouchers/usage/${encodeURIComponent(code)}${print ? "?print=1" : ""}`;
 
 /** A batch with one of its vouchers picked out. */
 export const voucherBatchHref = (batchId: string, code: string) => `/dashboards/vouchers/batch/${encodeURIComponent(batchId)}?voucher=${encodeURIComponent(code)}`;
@@ -72,6 +72,7 @@ export function ActiveUserActionsMenu({
         return (
           <MenuGroup key={group}>
             {group === 0 && usageCode && <MenuItem icon={BarChart3} href={voucherUsageHref(usageCode)} onClick={onClose}>Details, data &amp; sites</MenuItem>}
+            {group === 0 && usageCode && <MenuItem icon={Printer} testId="menu-usage-print" href={voucherUsageHref(usageCode, true)} onClick={onClose}>Print usage summary</MenuItem>}
             {group === 1 && onRenew && <MenuItem icon={RotateCcw} tone="green" testId="menu-renew" onClick={() => { onClose(); onRenew(); }}>Renew</MenuItem>}
             {own.map((item) => {
               const part = item.action === "extend-access" ? "time" as const : item.action === "topup-data" ? "data" as const : null;

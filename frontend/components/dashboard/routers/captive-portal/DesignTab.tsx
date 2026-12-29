@@ -13,6 +13,7 @@ import { Field, inputClass } from "@/components/dashboard/settings/SettingsFormC
 import { DEFAULT_LOGIN_BUTTON, DEFAULT_TAGLINE, DEFAULT_WELCOME_MESSAGE, DEFAULT_WELCOME_TITLE } from "@/lib/portalBranding";
 import { portalTheme } from "@/lib/portalThemes";
 import { useAccess } from "@/components/dashboard/shared/useAccess";
+import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { FONTS, LANGUAGES } from "./constants";
 
 type SetFn = <K extends keyof CaptivePortalConfig>(key: K, value: CaptivePortalConfig[K]) => void;
@@ -136,6 +137,7 @@ export function DesignTab({
   set: SetFn;
   onImageUpload: (event: ChangeEvent<HTMLInputElement>, field: "logoImageDataUrl" | "backgroundImageDataUrl") => void;
 }) {
+  const { branding } = useDashboard();
   const theme = portalTheme(form.template);
   // Hiding "Powered by Great PJ Enterprise" is a Pro plan option (the server enforces it on the live portal too).
   const access = useAccess();
@@ -258,7 +260,7 @@ export function DesignTab({
 
         <Section title="Contact and social" hint="Shown at the bottom of the page so customers can reach you. Leave empty to hide.">
           <div className="grid gap-5 2xl:grid-cols-2">
-            <Field label="Support phone" hint="The Support button calls this number.">{text("supportPhone", "e.g., 024 123 4567", 20)}</Field>
+            <Field label="Support phone" hint={branding.supportNumber.trim() ? `Empty: ${branding.supportNumber.trim()} from Settings is used.` : "Customers can call this number. Empty: the one under Settings is used."}>{text("supportPhone", "e.g., 024 123 4567", 20)}</Field>
             <Field label="WhatsApp number">{text("whatsappNumber", "e.g., 024 123 4567", 20)}</Field>
             <Field label="Email">{text("supportEmail", "e.g., help@mywifi.com", 80)}</Field>
             <Field label="Website">{text("websiteUrl", "e.g., mywifi.com", 120)}</Field>
@@ -272,8 +274,8 @@ export function DesignTab({
           <div className="mt-5 grid gap-3 2xl:grid-cols-2">
             <Toggle
               testId="design-show-support"
-              title="Support button"
-              hint="The button in the header (needs a support phone)."
+              title="Show your contacts"
+              hint="The Support button, phone, WhatsApp and email. Off: customers do not see them. If your subscription runs out they are always shown, so customers can reach you."
               checked={form.showSupportButton}
               onChange={() => set("showSupportButton", !form.showSupportButton)}
             />

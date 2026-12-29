@@ -7,12 +7,12 @@ import { DevicePicture } from "@/components/dashboard/routers/RouterPicture";
 import { apHealth, apModel } from "@/components/dashboard/routers/deviceHealth";
 import { useState } from "react";
 import Link from "next/link";
-import { Building2, Pencil, Plus, Router as RouterIcon, Search, Trash2, Wifi } from "lucide-react";
+import { Building2, Pencil, Plus, Router as RouterIcon, Search, Trash2, Users, Wifi } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { EditAccessPointModal } from "@/components/dashboard/accesspoints/EditAccessPointModal";
-import { FoundDevices, useFoundDevices } from "@/components/dashboard/networkmap/FoundDevices";
+import { FoundDevices, useMapDevices } from "@/components/dashboard/networkmap/FoundDevices";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { apLive, ago } from "@/components/dashboard/accesspoints/apLive";
 
@@ -22,7 +22,7 @@ export default function AccessPointsPage() {
   const { accessPoints: allAccessPoints, routers, cloudGateways, businessLocations, deleteAccessPoint } = useDashboard();
   // Devices on a Virtual Gateway are shown on that gateway's page, not here.
   const accessPoints = allAccessPoints.filter((ap) => !cloudGateways.some((g) => g.ip === ap.routerIp));
-  const found = useFoundDevices();
+  const { found, added } = useMapDevices();
   const [query, setQuery] = useState("");
   const [show, setShow] = useState<Show>("all");
   const [editingApId, setEditingApId] = useState<string | null>(null);
@@ -152,6 +152,12 @@ export default function AccessPointsPage() {
                 </dl>
 
                 <div className="mt-3 flex flex-wrap gap-1.5">
+                  {isOnline && added.get(ap.id) && (
+                    <span data-testid="ap-active" title="Customers online on it now, as on Active Users" className="inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-1 text-[11px] font-semibold text-ink">
+                      <Users size={11} />
+                      {added.get(ap.id)!.active} online
+                    </span>
+                  )}
                   <span className="inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-1 text-[11px] font-semibold text-ink-2">
                     <Building2 size={11} />
                     {site ? site.name : "No site"}

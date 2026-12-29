@@ -3,67 +3,33 @@
 // Vouchers → one voucher's usage: data used, time online, sessions, devices, and the sites visited
 // with the data and time spent on each (from the router's traffic flows and DNS lookups).
 
-import { HistoryPanel, type HistoryRow } from "@/components/dashboard/vouchers/usage/HistoryPanel";
+import { HistoryPanel } from "@/components/dashboard/vouchers/usage/HistoryPanel";
 import { dataText as bytes } from "@/lib/dataSize";
 import { dayText } from "@/lib/dates";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ArrowDown, ArrowUp, Ban, ChevronDown, Copy, Eye, EyeOff, Info, KeyRound, PauseCircle, PlugZap, Plus, RefreshCw, Repeat, Search, Ticket, Timer,
+  ArrowDown, ArrowUp, Ban, ChevronDown, Copy, Eye, EyeOff, Info, KeyRound, PauseCircle, PlugZap, Plus, Printer, RefreshCw, Repeat, Search, Ticket, Timer,
 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { useVoucherParts } from "@/components/dashboard/active-users/ActiveUserActionsMenu";
 import { AllowOtherPhone, OtherPhoneAllowed } from "@/components/dashboard/active-users/AllowOtherPhone";
 import { useRememberedChoice } from "@/components/dashboard/shared/useRememberedChoice";
-import { BalancePanel, type Balance } from "@/components/dashboard/vouchers/usage/BalancePanel";
+import { BalancePanel } from "@/components/dashboard/vouchers/usage/BalancePanel";
 import { UsageChart } from "@/components/dashboard/vouchers/usage/UsageChart";
 import { duration } from "@/components/dashboard/vouchers/usage/time";
-import { JoinedPanel, type Joined } from "@/components/dashboard/vouchers/usage/JoinedPanel";
-import { DevicesPanel, type Device, type Opened } from "@/components/dashboard/vouchers/usage/DevicesPanel";
+import { inBackground, SITE_KIND as KIND, type Site, type Spell, type UsageData as Data } from "@/components/dashboard/vouchers/usage/usageData";
+import { VoucherUsagePrint } from "@/components/dashboard/vouchers/usage/VoucherUsagePrint";
+import { JoinedPanel } from "@/components/dashboard/vouchers/usage/JoinedPanel";
+import { DevicesPanel } from "@/components/dashboard/vouchers/usage/DevicesPanel";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
-import type { SpeedLimit } from "@/components/dashboard/networkmap/flow";
 import { VoucherSignal } from "@/components/dashboard/signal/VoucherSignal";
 import { getUserId, userActionHref } from "@/components/dashboard/active-users/userLinks";
 
 import { TowerLoading } from "@/components/TowerLoader";
-
-type Site = { site: string; kind: string; down: number; up: number; total: number; minutes: number; firstSeen: string; lastSeen: string; busiestHour: string | null };
-type Session = { id: string; startedAt: string; endedAt: string | null; lastUpdate: string; online: boolean; seconds: number; down: number; up: number; mac: string | null; ip: string | null; router: string };
-type Data = {
-  code: string;
-  found: boolean;
-  voucher: {
-    packageName: string; price: string | null; status: string; generatedAt: string; firstUsedAt: string | null; expiresAt: string | null;
-    boundMac: string | null; phone: string | null; password?: string | null; limitBy?: "days" | "data" | "both"; firstRouter?: string | null; removedAt?: string | null;
-  } | null;
-  totals: { down: number; up: number; seconds: number; sessions: number; sites: number; online: boolean };
-  sessions: Session[];
-  devices: Device[];
-  limit?: SpeedLimit | null;
-  /** The server's clock, in ms. */
-  now?: number;
-  finished?: { from: number; to: number }[];
-  sites: Site[];
-  tracking: { router: string; lastReport: string; online: number; names: number; sending?: boolean | null; lastTraffic?: string | null }[];
-  timeline?: Spell[];
-  siteHours?: SiteHour[];
-  balance?: Balance | null;
-  history?: HistoryRow[];
-  joined?: Joined | null;
-  opened?: Opened[];
-  move?: { can: boolean; until: string | null; allowed: boolean } | null;
-  allowance?: { dataBytes: number | null; seconds: number | null; startsAt: string | null; endsAt: string | null };
-};
-type SiteHour = { site: string; kind: string; hour: string; bytes: number; minutes: number };
-type Spell = { on: string; off: string | null; lastSeen: string; online: boolean; router: string; bytes: number | null; bytesLeft: number | null };
-
-const KIND: Record<string, string> = {
-  video: "Video", social: "Social media", messaging: "Messaging & calls", music: "Music", games: "Games",
-  betting: "Betting", updates: "Phone & app services", other: "Website", unnamed: "No site name",
-};
 
 const when = (iso: string | null | undefined) =>
   !iso ? "—" : Number.isNaN(Date.parse(iso)) ? iso : new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -108,9 +74,6 @@ function ShowHide({ open, onClick, testId, what = "" }: { what?: string; open: b
     </button>
   );
 }
-
-/** Not a visit: services the phone calls by itself, and addresses only touched in passing. */
-const inBackground = (s: { kind: string; total: number }) => s.kind === "updates" || (s.kind !== "unnamed" && s.total < 50_000);
 
 /** Why the list of sites is empty, from what the routers themselves say. */
 function whyNoSites(data: Data): string {
@@ -277,6 +240,7 @@ export default function VoucherUsagePage() {
   // When the report was last loaded: "time left" and Today / 7 days count from it.
   const [loadedAt, setLoadedAt] = useState(0);
   const [showPw, setShowPw] = useState(false);
+  const [printing, setPrinting] = useState(useSearchParams().get("print") === "1");
   const { users, showToast, onlineCodes, outOfRange } = useDashboard();
   const parts = useVoucherParts(code);
   // Its live session on a router (if any): the actions (extend, top up, pause …) work on that.
@@ -355,6 +319,7 @@ export default function VoucherUsagePage() {
 
   return (
     <section className="w-full">
+      {printing && <VoucherUsagePrint code={code} onClose={() => setPrinting(false)} />}
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
@@ -374,6 +339,7 @@ export default function VoucherUsagePage() {
             <input value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="Another voucher code" className="h-10 w-52 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus" />
           </div>
           <button type="submit" className="h-10 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary">Open</button>
+          {data?.found && <button type="button" data-testid="usage-print" onClick={() => setPrinting(true)} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 text-sm font-semibold text-ink-2 hover:bg-soft"><Printer size={15} /> Print summary</button>}
           <button type="button" onClick={() => void load()} aria-label="Refresh" className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface">
             <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
           </button>

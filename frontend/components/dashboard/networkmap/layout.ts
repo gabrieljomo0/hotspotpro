@@ -4,14 +4,14 @@
 export type DeviceKind = "ap" | "link" | "switch" | "router" | "other";
 /** Data on the move, in bits a second. down = towards the clients. */
 export type Flow = { down: number; up: number };
-export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** Worked out from the signal, in metres. */ distance?: { about: number; from: number; to: number }; /** Signed in, screen off. */ resting?: boolean; /** How they got their voucher. */ pay?: "paid" | "free"; /** In IP Binding. */ bound?: { name: string; type: "bypassed" | "blocked" }; /** What they use right now. */ flow?: Flow; /** The speed their package allows now, in Mbps (0 = no limit). */ limit?: { down: number; up: number; slowed: boolean } };
+export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** Worked out from the signal, in metres. */ distance?: { about: number; from: number; to: number }; /** Online now, as on Active Users. */ online?: boolean; /** Signed in, screen off. */ resting?: boolean; /** How they got their voucher. */ pay?: "paid" | "free"; /** In IP Binding. */ bound?: { name: string; type: "bypassed" | "blocked" }; /** What they use right now. */ flow?: Flow; /** The speed their package allows now, in Mbps (0 = no limit). */ limit?: { down: number; up: number; slowed: boolean } };
 export type MapDevice = {
   mac: string; name: string; model: string; brand: string; ip: string; kind: DeviceKind; kindSet: boolean; port: string; parent: string | null;
   link: "known" | "set" | "guess"; state: "on" | "off" | "cut" | "unknown"; note: string; lastSeenAt: string | null; reports: boolean; canReport: boolean;
-  addedId: string | null; /** Recognised by its maker only. */ found: boolean; /** Skips the login page. */ allowed: boolean; people: MapPerson[]; waiting: MapPerson[]; total: number; /** Connected but not signed in, on it and behind it. */ waitingTotal: number; alert: boolean;
+  addedId: string | null; /** Recognised by its maker only. */ found: boolean; /** Skips the login page. */ allowed: boolean; people: MapPerson[]; waiting: MapPerson[]; total: number; /** Connected but not signed in, on it and behind it. */ waitingTotal: number; /** Customers online now, on it and behind it. */ active: number; alert: boolean;
 };
 export type MapShared = { id: string; port: string; parent: string | null; among: string[]; people: MapPerson[]; waiting: MapPerson[] };
-export type MapPort = { name: string; role: "internet" | "admin" | "network"; wifi: boolean; up: boolean | null; rate: string; people: MapPerson[]; waiting: MapPerson[]; total: number; waitingTotal: number; hiddenSwitch: boolean; /** The router's own address on this port. */ ip?: string; /** Data through it right now. Missing = not measured. */ flow?: Flow };
+export type MapPort = { name: string; role: "internet" | "admin" | "network"; wifi: boolean; up: boolean | null; rate: string; people: MapPerson[]; waiting: MapPerson[]; total: number; waitingTotal: number; active: number; hiddenSwitch: boolean; /** The router's own address on this port. */ ip?: string; /** Data through it right now. Missing = not measured. */ flow?: Flow };
 /** One internet line. unused = nothing plugged in and it never worked. */
 export type MapLine = { port: string; label: string; state: "up" | "cable" | "address" | "dead" | "unused" | null; since: string | null; use: "share" | "main" | "standby" | null; /** false = only written in the settings, nothing was ever connected. */ here?: boolean; ip?: string; gateway?: string };
 export const LINE_LABEL = { up: "Working", cable: "No cable", address: "No address from provider", dead: "No internet", unused: "Nothing plugged in" } as const;
@@ -21,7 +21,7 @@ export const lineText = (l: MapLine) => (l.state ? `${LINE_LABEL[l.state]}${l.us
 export type NetworkMapData = {
   /** How the internet lines are used together, as named on the Multi-WAN tab. */
   /** Make and model of the router. */ model?: string; mode?: string; lines?: MapLine[]; /** The router's address towards the customers. */ lanIp?: string;
-  ports: MapPort[]; devices: MapDevice[]; shared: MapShared[]; unplaced: MapPerson[]; online: number; waiting: number;
+  ports: MapPort[]; devices: MapDevice[]; shared: MapShared[]; unplaced: MapPerson[]; /** Signed in, screen off or not. */ online: number; waiting: number; /** Online now: this router's number on Active Users. */ active: number;
   events: { at: string; name: string; kind: DeviceKind; port: string; off: boolean }[];
   /** Its devices' own settings pages can be opened from here. */ pages?: boolean;
   reportAt: string | null; routerOnline: boolean; /** A gateway that does not report by itself: known only from its sign-ins. */ byLogins: boolean; canAllow: boolean; edit: boolean; collecting: boolean; deviceScript: string | null;
@@ -43,6 +43,8 @@ export const KIND_LABEL: Record<DeviceKind, string> = { ap: "Access point", link
 
 /** On the map itself, above the name. */
 export const KIND_TAG: Record<DeviceKind, string> = { ap: "Access point", link: "P2P link", switch: "Switch", router: "Router", other: "Other device" };
+/** How many of these customers are online now: one for each voucher. */
+export const onlineOf = (all: MapPerson[]) => new Set(all.filter((p) => p.online).map((p) => p.user.toUpperCase())).size;
 /** Everyone the map knows, once. */
 export const everyone = (map: NetworkMapData): MapPerson[] => [...map.ports, ...map.devices, ...map.shared].flatMap((x) => [...x.people, ...x.waiting]).concat(map.unplaced);
 /** What someone is on: how the map names it, and in words. */

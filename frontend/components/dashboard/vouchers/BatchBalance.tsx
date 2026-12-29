@@ -16,7 +16,9 @@ type Sums = {
   vouchers: number; unused: number; inUse: number; finished: number; skipped: number;
   time: Amount; data: Amount; openData: { used: number; vouchers: number }; openTime: { online: number; vouchers: number };
 };
-type Row = Sums & { id: string; reference: string; packageName: string; createdAtMs: number | null };
+export type BatchBalanceRow = Sums & { id: string; reference: string; packageName: string; createdAtMs: number | null };
+
+type Row = BatchBalanceRow;
 
 /** From two hours on in whole hours: "7,200 h". */
 export const hoursText = (seconds: number) => (seconds < 7200 ? duration(seconds) : `${Math.round(seconds / 3600).toLocaleString("en-US")} h`);

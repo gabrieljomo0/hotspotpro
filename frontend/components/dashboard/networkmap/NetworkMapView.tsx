@@ -10,7 +10,7 @@ import { StatusLight } from "@/components/dashboard/routers/StatusLight";
 import { factsOf } from "./facts";
 import { HoverCard, TONE_COLOR as COLOR } from "./HoverCard";
 import { crowdFlow, flowOf } from "./flow";
-import { CLOUD_W, deviceText, drawMap, isLost, KIND_TAG, LINE_H, LINE_W, lineText, lineTone, type NetworkMapData, personText, ROUTER_W, toneOf } from "./layout";
+import { CLOUD_W, deviceText, drawMap, isLost, KIND_TAG, LINE_H, LINE_W, lineText, lineTone, type NetworkMapData, onlineOf, personText, ROUTER_W, toneOf } from "./layout";
 import { MapCanvas } from "./MapCanvas";
 import { useMapForm } from "./MapForm";
 import { PictureView } from "./PictureView";
@@ -104,7 +104,7 @@ function PortsView({ map, routerName, picked, onPick, query, tallest, card: abou
     for (let id: string | undefined = chosen; id && id !== "router"; id = draw.parentOf.get(id)) {
       const b = draw.boxes.find((x) => x.id === id);
       const port = id.startsWith("port:") ? id.slice(5) : "";
-      trail.unshift(b?.type === "device" ? b.device.name : b?.type === "plug" ? "Device" : b ? clients(b.crowd.people.length + b.crowd.waiting.length) : port ? draw.lines.find(({ line }) => line.port === port)?.line.label ?? port : id === "loose" ? "port not reported" : "");
+      trail.unshift(b?.type === "device" ? b.device.name : b?.type === "plug" ? "Device" : b ? clients(onlineOf(b.crowd.people), b.crowd.people.length + b.crowd.waiting.length) : port ? draw.lines.find(({ line }) => line.port === port)?.line.label ?? port : id === "loose" ? "port not reported" : "");
     }
     const incoming = feeds.includes(chosen) || draw.lines.some(({ line }) => `port:${line.port}` === chosen);
     if (incoming) trail.push(routerName);
@@ -161,7 +161,7 @@ function PortsView({ map, routerName, picked, onPick, query, tallest, card: abou
               {map.model && <span className="block truncate text-xs text-muted" data-testid="map-model">{map.model}</span>}
               <span className="flex items-center gap-1.5 text-xs text-ink-2">
                 <StatusLight level={map.routerOnline ? "good" : map.byLogins ? "off" : "problem"} size={7} />
-                {map.routerOnline ? clients(map.online + map.waiting) : map.byLogins ? "Quiet" : "Offline"}
+                {map.routerOnline ? clients(map.active, map.online + map.waiting) : map.byLogins ? "Quiet" : "Offline"}
               </span>
             </span>
           </button>
@@ -176,7 +176,7 @@ function PortsView({ map, routerName, picked, onPick, query, tallest, card: abou
             <button key={port.name} type="button" data-testid="map-port" data-port={port.name} data-up={String(up)} aria-pressed={picked === id} onClick={() => onPick(id)} {...hover(id)} data-empty={empty} className={`absolute flex items-center gap-2 rounded-lg border px-2.5 text-left text-xs transition ${empty ? "bg-transparent" : "bg-surface"} ${empty && picked !== id ? "border-dashed border-line-strong hover:border-ink-2" : ring(picked === id, id)} ${dim(id)}`} style={{ ...at(routerX + 8, y - h / 2, ROUTER_W - 16, h), ...paint(lost ? "off" : up ? "on" : "idle") }}>
               <Jack size={16} style={{ color: up ? COLOR.on : lost ? COLOR.off : COLOR.idle }} className="shrink-0" />
               <span className={`min-w-0 flex-1 truncate text-[13px] font-bold ${empty ? "text-muted" : "text-ink"}`}>{port.name}</span>
-              <span className={`shrink-0 tabular-nums ${lost ? "is-off font-semibold" : empty ? "text-muted" : "text-ink-2"}`}>{lost ? "No signal" : empty ? (up === null && !(port.wifi && map.routerOnline) ? "Not checked" : port.wifi ? "Nobody on it" : "Not connected") : port.role === "internet" ? "Internet" : n > 0 ? clients(n) : port.role === "admin" ? "Admin" : up ? "Connected" : ""}</span>
+              <span className={`shrink-0 tabular-nums ${lost ? "is-off font-semibold" : empty ? "text-muted" : "text-ink-2"}`}>{lost ? "No signal" : empty ? (up === null && !(port.wifi && map.routerOnline) ? "Not checked" : port.wifi ? "Nobody on it" : "Not connected") : port.role === "internet" ? "Internet" : n > 0 ? clients(port.active, n) : port.role === "admin" ? "Admin" : up ? "Connected" : ""}</span>
             </button>
           );
         })}
@@ -205,7 +205,7 @@ function PortsView({ map, routerName, picked, onPick, query, tallest, card: abou
                 <span className="min-w-0 flex-1 leading-tight">
                   <Tag>Clients</Tag>
                   <span className="block truncate text-sm font-bold text-ink">{crowdName(map, b.pick, crowd)}</span>
-                  <span className="block truncate text-xs text-ink-2"><Crowded all={all} n={all.length} /></span>
+                  <span className="block truncate text-xs text-ink-2"><Crowded all={all} active={onlineOf(all)} n={all.length} /></span>
                   {heard(all).known > 0 && <SignalBar h={heard(all)} className="mt-1" />}
                 </span>
               </button>
@@ -222,7 +222,7 @@ function PortsView({ map, routerName, picked, onPick, query, tallest, card: abou
                 <Tag>{KIND_TAG[d.kind]}</Tag>
                 <span className="block truncate text-sm font-bold text-ink">{d.name}{map.devices.some((o) => o !== d && o.name === d.name) ? <span className="font-normal text-muted"> {d.mac.slice(-5)}</span> : null}</span>
                 <span className="block truncate text-xs text-ink-2">
-                  {d.state !== "on" ? <span className={d.state === "unknown" ? "" : "is-off font-semibold"}>{STATE_LABEL[d.state]}</span> : sharing.has(d.mac) && !own.length ? "Clients shared" : <Crowded all={own} n={n} behind={!own.length && n > 0} />}
+                  {d.state !== "on" ? <span className={d.state === "unknown" ? "" : "is-off font-semibold"}>{STATE_LABEL[d.state]}</span> : sharing.has(d.mac) && !own.length ? "Clients shared" : <Crowded all={own} active={d.active} n={n} behind={!own.length && n > 0} />}
                 </span>
                 {d.state === "on" && h.known > 0 && <SignalBar h={h} className="mt-1" />}
               </span>

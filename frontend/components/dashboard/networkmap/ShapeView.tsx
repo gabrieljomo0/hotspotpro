@@ -11,7 +11,7 @@ import { STRENGTH } from "@/components/dashboard/signal/signalText";
 import { factsOf } from "./facts";
 import { crowdFlow, flowOf } from "./flow";
 import { HoverCard, TONE_COLOR as COLOR } from "./HoverCard";
-import { boardOf, deviceText, isLost, KIND_TAG, lineText, type MapPerson, type NetworkMapData, personText } from "./layout";
+import { boardOf, deviceText, isLost, KIND_TAG, lineText, type MapPerson, type NetworkMapData, onlineOf, personText } from "./layout";
 import { MapCanvas } from "./MapCanvas";
 import { CARD_W, cardHeight, dotAt, drawCircle, drawTree, ISP_H, ISP_W, JACK_H, JACK_W, LEAF_H, LEAF_W, MAX_DOTS, NET_H, NET_W, NODE, NODE_W, type Spot, usedPort } from "./shapes";
 import { heard, SignalBar, strengthOfPerson } from "./signals";
@@ -22,14 +22,14 @@ import { Wires } from "./Wires";
 const short = (port: string) => port.replace(/^ether/i, "").replace(/^sfp-sfpplus/i, "sfp+");
 
 /** What a box says: its kind, its name, a line below, and the people on it. */
-function told(map: NetworkMapData, s: Spot): { tag: string; name: string; people: MapPerson[]; n: number; behind: boolean; off: string } {
+function told(map: NetworkMapData, s: Spot): { tag: string; name: string; people: MapPerson[]; active: number; n: number; behind: boolean; off: string } {
   if (s.type === "device") {
     const d = s.device, own = [...d.people, ...d.waiting], n = d.total + d.waitingTotal;
-    return { tag: KIND_TAG[d.kind], name: d.name, people: own, n, behind: !own.length && n > 0, off: d.state === "on" ? "" : STATE_LABEL[d.state] };
+    return { tag: KIND_TAG[d.kind], name: d.name, people: own, active: d.active, n, behind: !own.length && n > 0, off: d.state === "on" ? "" : STATE_LABEL[d.state] };
   }
-  if (s.type === "people") { const all = [...s.crowd.people, ...s.crowd.waiting]; return { tag: "Clients", name: crowdName(map, s.pick, s.crowd), people: all, n: all.length, behind: false, off: "" }; }
-  if (s.type === "line") return { tag: "Internet", name: s.line.label, people: [], n: 0, behind: false, off: "" };
-  return { tag: s.type === "plug" ? "Not known" : "", name: s.type === "plug" ? "A device is plugged in" : "Internet", people: [], n: 0, behind: false, off: "" };
+  if (s.type === "people") { const all = [...s.crowd.people, ...s.crowd.waiting]; return { tag: "Clients", name: crowdName(map, s.pick, s.crowd), people: all, active: onlineOf(all), n: all.length, behind: false, off: "" }; }
+  if (s.type === "line") return { tag: "Internet", name: s.line.label, people: [], active: 0, n: 0, behind: false, off: "" };
+  return { tag: s.type === "plug" ? "Not known" : "", name: s.type === "plug" ? "A device is plugged in" : "Internet", people: [], active: 0, n: 0, behind: false, off: "" };
 }
 
 export function ShapeView({ form, map, routerName, picked, onPick, query, tallest, card: details, onClose, still }: { form: "tree" | "circle"; map: NetworkMapData; routerName: string; picked: string | null; onPick: (id: string) => void; query: string; tallest: number; card?: ReactNode; onClose?: () => void; still?: boolean }) {
@@ -90,7 +90,7 @@ export function ShapeView({ form, map, routerName, picked, onPick, query, talles
     return <Icon size={size} style={{ color: s.type === "people" ? undefined : COLOR[s.tone] }} className="text-ink" />;
   };
   const sub = (s: Spot, t: ReturnType<typeof told>) =>
-    s.type === "line" ? lineText(s.line) : s.type === "plug" ? "No clients on it yet" : t.off ? <span className={t.off === STATE_LABEL.unknown ? "" : "is-off font-semibold"}>{t.off}</span> : s.type === "device" && !t.people.length && map.shared.some((g) => g.among.includes(s.device.mac)) ? "Clients shared" : <Crowded all={t.people} n={t.n} behind={t.behind} />;
+    s.type === "line" ? lineText(s.line) : s.type === "plug" ? "No clients on it yet" : t.off ? <span className={t.off === STATE_LABEL.unknown ? "" : "is-off font-semibold"}>{t.off}</span> : s.type === "device" && !t.people.length && map.shared.some((g) => g.among.includes(s.device.mac)) ? "Clients shared" : <Crowded all={t.people} active={t.active} n={t.n} behind={t.behind} />;
 
   return (
     <>
@@ -134,7 +134,7 @@ export function ShapeView({ form, map, routerName, picked, onPick, query, talles
               <span className="pointer-events-none relative mx-auto block w-fit max-w-full rounded-lg bg-surface/90 px-1.5 text-center text-xs leading-tight" style={{ marginTop: dots.length > 18 ? 30 : dots.length ? 20 : 4 }}>
                 <span className="block whitespace-nowrap text-[11px] font-semibold uppercase leading-4 tracking-wide text-muted" data-testid="map-tag">{t.tag}</span>
                 <span className="block truncate text-[13px] font-bold leading-[18px] text-ink">{t.name}</span>
-                <span className="block truncate text-ink-2">{t.off || s.type === "line" || s.type === "plug" || t.behind ? sub(s, t) : <>{clients(t.n)}{heard(t.people).strength.weak > 0 && <span className="is-off font-semibold"> · {heard(t.people).strength.weak} weak</span>}</>}</span>
+                <span className="block truncate text-ink-2">{t.off || s.type === "line" || s.type === "plug" || t.behind ? sub(s, t) : <>{clients(t.active, t.n)}{heard(t.people).strength.weak > 0 && <span className="is-off font-semibold"> · {heard(t.people).strength.weak} weak</span>}</>}</span>
               </span>
             </div>
           );
@@ -147,7 +147,7 @@ export function ShapeView({ form, map, routerName, picked, onPick, query, talles
             <span className="min-w-0 leading-tight">
               <span className="block truncate text-base font-bold text-ink">{routerName}</span>
               {map.model && <span className="block truncate text-xs font-semibold text-muted" data-testid="map-model">{map.model}</span>}
-              <span className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-2"><StatusLight level={map.routerOnline ? "good" : map.byLogins ? "off" : "problem"} size={7} />{map.routerOnline ? clients(map.online + map.waiting) : map.byLogins ? "Quiet" : "Offline"}</span>
+              <span className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-2"><StatusLight level={map.routerOnline ? "good" : map.byLogins ? "off" : "problem"} size={7} />{map.routerOnline ? clients(map.active, map.online + map.waiting) : map.byLogins ? "Quiet" : "Offline"}</span>
             </span>
           </button>
           {map.ports.length > 0 && (

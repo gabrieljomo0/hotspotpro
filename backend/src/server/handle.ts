@@ -38,7 +38,7 @@ export function tenantByHandle(handle: string): TenantRecord | null {
  * Businesses that signed up before Dec 2026 were saved with the site owner's own support number
  * (it used to be the built-in default). It is not theirs, so their page does not show it.
  */
-function siteOwnersNumber(tenantId: string): string | null {
+export function siteOwnersNumber(tenantId: string): string | null {
   const owner = listAccounts().find((a) => a.role === "superadmin")?.tenantId;
   if (!owner || owner === tenantId) return null;
   const b = withTenant(owner, () => (getState("branding")?.value ?? {}) as { supportNumber?: string });

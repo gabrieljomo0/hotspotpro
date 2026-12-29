@@ -143,11 +143,12 @@ export function NetworkMapPanel({ ip, name, feed, query: given, addHref = `/dash
 
           <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-2" data-testid="map-summary">
             {feed && <h2 className="text-base font-bold text-ink">{name.split(" (")[0]}{!map.routerOnline && <span className={`ml-2 text-sm font-semibold ${map.byLogins ? "text-muted" : "is-off"}`}>{map.byLogins ? "Quiet" : "Offline"}</span>}</h2>}
-            <span><b className="tabular-nums text-ink">{map.online + map.waiting}</b> connected</span>
             <span className="inline-flex items-center gap-1.5">
-              <b className="tabular-nums text-ink">{map.online}</b> signed in
-              {!map.byLogins && <InfoTip label="Connected and signed in">Connected: on the network right now. Signed in: has a voucher that still works. A phone whose screen is off counts too: it carries on by itself when it is used.</InfoTip>}
+              <b className="tabular-nums text-ink" data-testid="map-active">{map.active}</b> online
+              <InfoTip label="Online, signed in and connected">Online: using the internet with a voucher now, the same number as on Active Users. Signed in: has a voucher that still works, also when the phone&apos;s screen is off. Connected: every phone on the network, signed in or not.</InfoTip>
             </span>
+            {map.online > map.active && <span><b className="tabular-nums text-ink">{map.online}</b> signed in</span>}
+            <span><b className="tabular-nums text-ink">{map.online + map.waiting}</b> connected</span>
             <span><b className="tabular-nums text-ink">{on}</b> {on === 1 ? "device" : "devices"} on</span>
             {off.length > 0 && <span className="font-semibold" style={{ color: "#dc2626" }}>{off.length} off: {off.map((d) => `${d.name}${d.port ? ` (${d.port})` : ""}`).join(", ")}</span>}
             {cut > 0 && <span>{cut} cut off</span>}

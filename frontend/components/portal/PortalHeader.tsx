@@ -128,8 +128,11 @@ function Social({ label, href }: { label: string; href: string }) {
 /** Contact details, social links and the owner's footer note, under the card. */
 export function PortalFooter() {
   const brand = useContext(PortalBrandingContext);
-  const phone = telHref(brand.supportPhone ?? "");
-  const whatsapp = whatsappHref(brand.whatsapp ?? "", brand.whatsappIntl);
+  // Switched off by the owner: no number, WhatsApp or email.
+  const shown = brand.showSupport !== false;
+  const phone = shown ? telHref(brand.supportPhone ?? "") : "";
+  const whatsapp = shown ? whatsappHref(brand.whatsapp ?? "", brand.whatsappIntl) : "";
+  const email = shown ? brand.email : "";
   const website = webHref(brand.website ?? "");
   const socials = (
     [
@@ -138,7 +141,7 @@ export function PortalFooter() {
       ["TikTok", socialHref("tiktok", brand.tiktok ?? "")],
     ] as const
   ).filter(([, href]) => href);
-  const hasContact = phone || whatsapp || brand.email || website || brand.address;
+  const hasContact = phone || whatsapp || email || website || brand.address;
 
   return (
     <footer
@@ -157,9 +160,9 @@ export function PortalFooter() {
               <MessageCircle size={13} /> WhatsApp
             </a>
           )}
-          {brand.email && (
-            <a href={`mailto:${brand.email}`} className="inline-flex items-center gap-1 font-semibold text-link">
-              <Mail size={13} /> {brand.email}
+          {email && (
+            <a href={`mailto:${email}`} className="inline-flex items-center gap-1 font-semibold text-link">
+              <Mail size={13} /> {email}
             </a>
           )}
           {website && (

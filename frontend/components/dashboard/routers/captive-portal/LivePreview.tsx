@@ -919,7 +919,13 @@ export function LivePreview({
   );
 }
 
-function PreviewFooter({ config }: { config: CaptivePortalConfig }) {
+function PreviewFooter({ config: own }: { config: CaptivePortalConfig }) {
+  const { branding } = useDashboard();
+  // As the real page does it: this page's own contacts, else the business's, or none when switched off.
+  const has = !!(own.supportPhone.trim() || own.whatsappNumber.trim() || own.supportEmail.trim());
+  const from = own.showSupportButton === false ? { supportPhone: "", whatsappNumber: "", supportEmail: "" }
+    : has || branding.showContactOnPortal === false ? own : { supportPhone: branding.supportNumber, whatsappNumber: branding.whatsappNumber, supportEmail: branding.supportEmail };
+  const config = { ...own, supportPhone: from.supportPhone, whatsappNumber: from.whatsappNumber, supportEmail: from.supportEmail };
   const links = [
     telHref(config.supportPhone) && { label: config.supportPhone, href: telHref(config.supportPhone) },
     whatsappHref(config.whatsappNumber) && { label: "WhatsApp", href: whatsappHref(config.whatsappNumber) },

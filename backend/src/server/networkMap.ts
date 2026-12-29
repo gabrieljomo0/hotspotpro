@@ -342,6 +342,7 @@ export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
       quiet,
       reach: (ap) => reach(router.ip ?? "", ap),
       ...(logins || !live ? {} : { resting: restingOn(live, now) }),
+      onlineNow: onlineOn(router),
       routerOnline,
       live,
       reports,
@@ -372,6 +373,24 @@ export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
   }
   const lanIp = nets?.get("hotspotpro-bridge")?.ip ?? [...(nets ?? [])].find(([name]) => /bridge/i.test(name))?.[1].ip ?? "";
   return { ...map, ...wan, model: modelOf(router, !!logins), lanIp, events: saved().log[router.ip ?? ""] ?? [], reportAt: logins ? logins.last : live ? new Date(live.at).toISOString() : null, routerOnline, byLogins: !!logins, canAllow: !logins && quiet };
+}
+
+/** Who is online on this router, by the rule of Active Users: signed in, its phone has not left the Wi-Fi, not paused or blocked. */
+function onlineOn(router: RouterRow): Map<string, { user: string; mac: string; ip: string }> {
+  const out = new Map<string, { user: string; mac: string; ip: string }>();
+  if (router.disconnected) return out;
+  const names = (v: unknown) => (Array.isArray(v) ? v.filter((u): u is string => typeof u === "string" && !!u) : []);
+  const vouchers = getState("vouchers")?.value;
+  const held = new Set((Array.isArray(vouchers) ? (vouchers as { code?: string; hold?: string }[]) : []).filter((v) => v?.hold && v.code).map((v) => v.code!.toUpperCase()));
+  const add = (user: string, mac = "", ip = "") => { if (!held.has(user.toUpperCase())) out.set(user.toUpperCase(), { user, mac, ip }); };
+  const away = new Set(names(router.awayUsers).map((u) => u.toUpperCase()));
+  for (const u of names(router.liveUsers)) if (!away.has(u.toUpperCase())) add(u);
+  const rows = getState("activeUsers")?.value;
+  for (const r of (Array.isArray(rows) ? rows : []) as { voucherUsername?: string; macAddress?: string; ipAddress?: string; routerIp?: string; status?: string }[]) {
+    if (!r || typeof r.voucherUsername !== "string" || !r.voucherUsername || r.routerIp !== router.ip) continue;
+    if (r.status !== "Offline" || out.has(r.voucherUsername.toUpperCase())) add(r.voucherUsername, normMac(r.macAddress), String(r.ipAddress ?? "").replace(/[^0-9.]/g, ""));
+  }
+  return out;
 }
 
 /**

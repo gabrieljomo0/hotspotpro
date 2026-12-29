@@ -45,7 +45,7 @@ export function SiteMaps({ groups, query, reload, open }: { groups: SiteGroup[];
       {shown.map((g, nth) => {
         const isOpen = !!q || !closed.includes(g.id);
         const online = g.routers.filter((r) => r.map.routerOnline).length;
-        const clients = g.routers.reduce((n, r) => n + r.map.online + r.map.waiting, 0);
+        const clients = g.routers.reduce((n, r) => n + r.map.active, 0);
         const off = g.routers.reduce((n, r) => n + r.map.devices.filter((d) => d.state === "off").length, 0);
         const weak = heard(g.routers.flatMap((r) => everyone(r.map))).strength.weak;
         return (
@@ -54,7 +54,7 @@ export function SiteMaps({ groups, query, reload, open }: { groups: SiteGroup[];
               <button type="button" aria-expanded={isOpen} onClick={() => setClosed((c) => (c.includes(g.id) ? c.filter((x) => x !== g.id) : [...c, g.id]))} className="mb-3 flex w-full flex-wrap items-center gap-x-5 gap-y-1 rounded-2xl border border-line bg-soft/60 px-4 py-3 text-left text-sm text-ink-2 hover:bg-soft" data-testid="map-site-head">
                 <span className="flex items-center gap-2 text-lg font-bold text-ink"><ChevronDown size={18} className={`transition ${isOpen ? "" : "-rotate-90"}`} />{g.name}</span>
                 <span><b className="tabular-nums text-ink">{online}</b> of {g.routers.length} {g.routers.length === 1 ? "router" : "routers"} online</span>
-                <span><b className="tabular-nums text-ink">{clients}</b> {clients === 1 ? "client" : "clients"}</span>
+                <span><b className="tabular-nums text-ink">{clients}</b> online</span>
                 {off > 0 && <span className="is-off font-semibold">{off} {off === 1 ? "device" : "devices"} off</span>}
                 {weak > 0 && <span className="is-off font-semibold">{weak} with a weak signal</span>}
               </button>
@@ -63,7 +63,7 @@ export function SiteMaps({ groups, query, reload, open }: { groups: SiteGroup[];
               <div className="mb-4 flex flex-wrap gap-2" data-testid="map-jump">
                 {g.routers.map((r) => (
                   <button key={r.ip} type="button" onClick={() => goTo(r.ip)} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-ink hover:border-line-strong">
-                    <StatusLight level={r.map.routerOnline ? "good" : r.map.byLogins ? "off" : "problem"} size={7} />{r.name.split(" (")[0]}<span className="font-normal tabular-nums text-muted">{r.map.online + r.map.waiting}</span>
+                    <StatusLight level={r.map.routerOnline ? "good" : r.map.byLogins ? "off" : "problem"} size={7} />{r.name.split(" (")[0]}<span className="font-normal tabular-nums text-muted">{r.map.active} online</span>
                   </button>
                 ))}
               </div>

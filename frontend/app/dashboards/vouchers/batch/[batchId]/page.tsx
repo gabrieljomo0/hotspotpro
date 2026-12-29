@@ -66,6 +66,7 @@ export default function VoucherBatchPage({ params }: { params: Promise<{ batchId
     <section className="mx-auto w-full max-w-6xl">
       {printing && (
         <VoucherPrintPreview
+          wholeBatches
           title={`Print ${batch.reference}`}
           items={mine.map((v) => ({ code: v.code, password: v.password, packageName: batch.packageName, price: localizeAmountString(batch.price) }))}
           initialDesign={batch.printDesign}

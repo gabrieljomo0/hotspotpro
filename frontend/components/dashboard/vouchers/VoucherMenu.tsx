@@ -68,6 +68,7 @@ export function VoucherMenu({ voucher, inBatch = false, anchorRect, onClose, onD
       <div data-testid={unused ? "unused-menu" : "used-menu"}>
         <MenuGroup>
           {!unused && <MenuItem icon={BarChart3} href={voucherUsageHref(voucher.code)} onClick={onClose}>Details, data &amp; sites</MenuItem>}
+          {!unused && <MenuItem icon={Printer} testId="menu-usage-print" href={voucherUsageHref(voucher.code, true)} onClick={onClose}>Print usage summary</MenuItem>}
           <MenuItem icon={Copy} onClick={does(onCopy)}>Copy login</MenuItem>
           {voucher.batchId && !inBatch && <MenuItem icon={Layers} href={voucherBatchHref(voucher.batchId, voucher.code)} onClick={onClose}>Open its batch</MenuItem>}
         </MenuGroup>

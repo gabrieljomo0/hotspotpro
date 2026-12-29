@@ -9,7 +9,7 @@ import { Cloud, Globe, Plug, Users } from "lucide-react";
 import { DeviceImage, RouterPicture } from "@/components/dashboard/routers/RouterPicture";
 import { StatusLight } from "@/components/dashboard/routers/StatusLight";
 import { TONE_COLOR as COLOR } from "./HoverCard";
-import { boardOf, type Crowd, deviceText, isLost, KIND_TAG, lineText, lineTone, type MapDevice, type MapPort, type NetworkMapData, personText, realLines, type Tone } from "./layout";
+import { boardOf, type Crowd, deviceText, isLost, KIND_TAG, lineText, lineTone, type MapDevice, type MapPort, type NetworkMapData, onlineOf, personText, realLines, type Tone } from "./layout";
 import { usedPort } from "./shapes";
 import { heard } from "./signals";
 import { clients, crowdName, STATE_LABEL, stateLevel } from "./tiles";
@@ -55,7 +55,7 @@ export function PictureView({ map, routerName, picked, onPick, query, card }: { 
         <span className="mt-1.5 line-clamp-2 w-full break-words text-sm font-bold text-ink">{d.name}</span>
         <span className="mt-0.5 line-clamp-2 w-full break-words text-xs text-muted">{maker}</span>
         <span className="mt-0.5 w-full text-xs text-ink-2">
-          {d.state !== "on" ? <span className={d.state === "unknown" ? "" : "is-off font-semibold"}>{STATE_LABEL[d.state]}</span> : n > 0 ? <>{clients(n)}{!own.length && " behind it"}</> : d.kind === "ap" && !sharing.has(d.mac) ? clients(0) : null}
+          {d.state !== "on" ? <span className={d.state === "unknown" ? "" : "is-off font-semibold"}>{STATE_LABEL[d.state]}</span> : n > 0 ? <>{clients(d.active, n)}{!own.length && " behind it"}</> : d.kind === "ap" && !sharing.has(d.mac) ? clients(0, 0) : null}
         </span>
         {d.state === "on" && weak > 0 && <span className="is-off text-xs font-semibold">{weak} weak signal</span>}
         {front && <span className="mt-0.5 line-clamp-2 w-full break-words text-xs text-muted">{d.link === "guess" ? "likely through" : "through"} {front.name}</span>}
@@ -70,7 +70,7 @@ export function PictureView({ map, routerName, picked, onPick, query, card }: { 
       <Fragment key={pick}>
       <button type="button" data-testid="map-people" data-shared={!!crowd.among} aria-pressed={picked === pick} onClick={() => onPick(pick)} className={`${tile} ${ring(pick)} ${dim(has(crowd))}`}>
         <span className="grid h-[72px] w-[72px] place-items-center rounded-full border border-line bg-soft text-ink"><Users size={28} strokeWidth={1.8} /></span>
-        <span className="mt-1.5 text-sm font-bold text-ink">{clients(n)}</span>
+        <span className="mt-1.5 text-sm font-bold text-ink">{clients(onlineOf(crowd.people), n)}</span>
         <span className="mt-0.5 text-xs text-muted">{crowd.among ? `shared by ${crowd.among.length} access points` : crowdName(map, pick, crowd)}</span>
       </button>
       {!pick.startsWith("port:") && details(pick)}
@@ -108,7 +108,7 @@ export function PictureView({ map, routerName, picked, onPick, query, card }: { 
         <span className="min-w-0 leading-tight">
           <span className="block break-words text-base font-bold text-ink">{routerName}</span>
           {map.model && <span className="block text-xs text-muted" data-testid="map-model">{map.model}</span>}
-          <span className="mt-1 flex items-center gap-1.5 text-xs text-ink-2"><StatusLight level={map.routerOnline ? "good" : map.byLogins ? "off" : "problem"} size={8} />{map.routerOnline ? clients(map.online + map.waiting) : map.byLogins ? "Quiet" : "Offline"}</span>
+          <span className="mt-1 flex items-center gap-1.5 text-xs text-ink-2"><StatusLight level={map.routerOnline ? "good" : map.byLogins ? "off" : "problem"} size={8} />{map.routerOnline ? clients(map.active, map.online + map.waiting) : map.byLogins ? "Quiet" : "Offline"}</span>
         </span>
       </button>
       {head && picked && details(picked)}

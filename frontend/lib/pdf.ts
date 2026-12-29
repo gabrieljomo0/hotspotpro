@@ -88,6 +88,23 @@ function build(pages: Mark[][], w: number, h: number): Blob {
     objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${extra} >> /Contents ${objs.length} 0 R >>`);
     kids.push(`${objs.length} 0 R`);
   }
+  return written(objs, kids);
+}
+
+/** Pages that are pictures: each JPEG (as one character a byte) fills its own page of w by h points. */
+export function picturesPdf(pages: { data: string; width: number; height: number; w: number; h: number }[]): Blob {
+  const objs = ["<< /Type /Catalog /Pages 2 0 R >>", ""], kids: string[] = [];
+  for (const p of pages) {
+    const w = p.w.toFixed(2), h = p.h.toFixed(2), body = `q ${w} 0 0 ${h} 0 0 cm /P Do Q`;
+    objs.push(`<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.data.length} >>\nstream\n${p.data}\nendstream`);
+    objs.push(`<< /Length ${body.length} >>\nstream\n${body}\nendstream`);
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /P ${objs.length - 1} 0 R >> >> /Contents ${objs.length} 0 R >>`);
+    kids.push(`${objs.length} 0 R`);
+  }
+  return written(objs, kids);
+}
+
+function written(objs: string[], kids: string[]): Blob {
   objs[1] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${kids.length} >>`;
   let file = "%PDF-1.4\n";
   const at = objs.map((o, i) => { const pos = file.length; file += `${i + 1} 0 obj\n${o}\nendobj\n`; return pos; });

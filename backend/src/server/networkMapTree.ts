@@ -59,7 +59,7 @@ export const SEEN_KEEP_MS = 7 * 86_400_000;
 export type Neighbor = { mac: string; address: string; identity: string; board: string; platform: string; iface: string; firstSeenAt?: string; lastSeenAt?: string; online?: boolean };
 export type AddedDevice = { id: string; name: string; macAddress: string; ipAddress: string; model: string; brand?: string };
 
-export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** Worked out from the signal, in metres. */ distance?: { about: number; from: number; to: number }; /** Signed in, its screen is off: it carries on by itself when it is used. */ resting?: boolean; /** How they got their voucher; missing = not one of ours. */ pay?: "paid" | "free"; /** In IP Binding: it skips the login page, or is blocked. */ bound?: { name: string; type: "bypassed" | "blocked" }; /** What they use right now. */ /** The speed its package allows now, in Mbps (0 = no limit). */ limit?: { down: number; up: number; slowed: boolean }; flow?: Flow };
+export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** Worked out from the signal, in metres. */ distance?: { about: number; from: number; to: number }; /** Online now, as on Active Users. Missing = not online (screen off, gone, or not signed in). */ online?: boolean; /** Signed in, its screen is off: it carries on by itself when it is used. */ resting?: boolean; /** How they got their voucher; missing = not one of ours. */ pay?: "paid" | "free"; /** In IP Binding: it skips the login page, or is blocked. */ bound?: { name: string; type: "bypassed" | "blocked" }; /** What they use right now. */ /** The speed its package allows now, in Mbps (0 = no limit). */ limit?: { down: number; up: number; slowed: boolean }; flow?: Flow };
 export type MapDevice = {
   mac: string;
   name: string;
@@ -91,18 +91,23 @@ export type MapDevice = {
   total: number;
   /** Connected without being signed in, on it and behind it. */
   waitingTotal: number;
+  /** Customers online now, on it and behind it, the way Active Users counts them: one for each voucher. */
+  active: number;
   alert: boolean;
 };
 export type MapShared = { id: string; port: string; parent: string | null; among: string[]; people: MapPerson[]; waiting: MapPerson[] };
-export type MapPort = { name: string; role: "internet" | "admin" | "network"; wifi: boolean; up: boolean | null; rate: string; people: MapPerson[]; waiting: MapPerson[]; total: number; waitingTotal: number; hiddenSwitch: boolean; /** The router's own address on this port, when it has one. */ ip?: string; /** Data through it right now. Missing = not measured. */ flow?: Flow };
+export type MapPort = { name: string; role: "internet" | "admin" | "network"; wifi: boolean; up: boolean | null; rate: string; people: MapPerson[]; waiting: MapPerson[]; total: number; waitingTotal: number; active: number; hiddenSwitch: boolean; /** The router's own address on this port, when it has one. */ ip?: string; /** Data through it right now. Missing = not measured. */ flow?: Flow };
 export type NetworkMap = {
   ports: MapPort[];
   devices: MapDevice[];
   shared: MapShared[];
   /** Signed in, but the router did not say on which port. */
   unplaced: MapPerson[];
+  /** Signed in, screen off or not. */
   online: number;
   waiting: number;
+  /** Online now: the same number as this router has on Active Users. */
+  active: number;
 };
 
 export type MapInput = {
@@ -112,6 +117,8 @@ export type MapInput = {
   quiet?: boolean;
   /** Phones the router signed out while their screen is off, with the voucher that is still theirs. */
   resting?: Map<string, string>;
+  /** Who Active Users says is online on this router: voucher (upper case) -> its phone. */
+  onlineNow?: Map<string, { user: string; mac: string; ip: string }>;
   routerOnline: boolean;
   live: LiveTable | null;
   reports: DeviceReport[];
@@ -191,7 +198,7 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     if (existing) return existing;
     const d: Dev = {
       mac, name: "", model: "", brand: "", ip: "", kind: "ap", kindSet: false, port: "", parent: null, link: "known", state: "unknown", note: "", lastSeenAt: null,
-      reports: false, canReport: false, addedId: null, found: false, allowed: false, people: [], waiting: [], total: 0, waitingTotal: 0, alert: false, macs: new Set([mac]), place: {}, via: "",
+      reports: false, canReport: false, addedId: null, found: false, allowed: false, people: [], waiting: [], total: 0, waitingTotal: 0, active: 0, alert: false, macs: new Set([mac]), place: {}, via: "",
     };
     devs.push(d);
     byMac.set(mac, d);
@@ -382,7 +389,7 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     const p = portUp.get(name);
     ports.push({
       name, role: wan.has(name) ? "internet" : name === input.adminPort ? "admin" : "network", wifi: isWifiPort(name),
-      up: p ? p.up : [...(live?.wifi?.values() ?? [])].some((w) => w.iface === name) ? true : null, rate: p?.rate ?? "", people: [], waiting: [], total: 0, waitingTotal: 0, hiddenSwitch: false,
+      up: p ? p.up : [...(live?.wifi?.values() ?? [])].some((w) => w.iface === name) ? true : null, rate: p?.rate ?? "", people: [], waiting: [], total: 0, waitingTotal: 0, active: 0, hiddenSwitch: false,
     });
   }
   const portRow = new Map(ports.map((p) => [p.name, p]));
@@ -407,11 +414,19 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
   };
   // On the Wi-Fi without a hotspot session: just joined, or signed out while its screen is off.
   const joined: HotRow[] = [...(own?.keys() ?? [])].filter((mac) => !live!.hot.some((h) => h.mac === mac)).map((mac) => ({ mac, ip: live!.leases.get(mac)?.ip ?? "", user: "", bypassed: false }));
-  for (const h of [...(live?.hot ?? []).filter((x) => here(x.mac)), ...joined]) {
-    if (deviceMacs.has(h.mac) || self.has(h.mac) || h.bypassed) continue;
-    const lease = live!.leases.get(h.mac);
-    const user = h.user || (input.resting?.get(h.mac) ?? "");
-    const person: MapPerson = { mac: h.mac, ip: h.ip, user, device: lease?.host ?? "", ...(user && !h.user ? { resting: true } : {}) };
+  // The port report comes every half minute; who is online comes every two seconds, so that one decides.
+  const onlineNow = input.routerOnline ? input.onlineNow ?? new Map<string, { user: string; mac: string; ip: string }>() : new Map<string, { user: string; mac: string; ip: string }>();
+  const isOnline = (user: string) => !!user && onlineNow.has(user.toUpperCase());
+  const byPhone = new Map([...onlineNow.values()].filter((o) => o.mac).map((o) => [o.mac, o]));
+  const userOf = (h: HotRow) => h.user || byPhone.get(h.mac)?.user || (input.resting?.get(h.mac) ?? "");
+  const connected = [...(live?.hot ?? []).filter((x) => here(x.mac) || isOnline(userOf(x))), ...joined];
+  const counted = new Set(connected.filter((h) => !deviceMacs.has(h.mac) && !self.has(h.mac) && !h.bypassed).map((h) => userOf(h).toUpperCase()));
+  const missed: HotRow[] = [...onlineNow].filter(([code]) => !counted.has(code)).map(([, o]) => ({ mac: o.mac || o.user, ip: o.ip, user: o.user, bypassed: false }));
+  for (const h of [...connected, ...missed]) {
+    if (!missed.includes(h) && (deviceMacs.has(h.mac) || self.has(h.mac) || h.bypassed)) continue;
+    const lease = live?.leases.get(h.mac);
+    const user = userOf(h);
+    const person: MapPerson = { mac: h.mac, ip: h.ip, user, device: lease?.host ?? "", ...(isOnline(user) ? { online: true } : user && !h.user ? { resting: true } : {}) };
     const put = (t: { people: MapPerson[]; waiting: MapPerson[] }) => (user ? t.people : t.waiting).push(person);
     if (user) online += 1; else waiting += 1;
     const heard = (signal: string | undefined, band: Band | undefined, ap = "") => { person.signal = signal; if (Number(signal)) person.distance = distanceOf(Number(signal), band ?? "", input.reach?.(ap)); };
@@ -422,7 +437,7 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     if (near && spot?.wifi) { heard(spot.signal, spot.band, near.report?.identity || near.report?.macs[0]); put(near); continue; }
     const byLease = named(lease);
     if (byLease) { put(byLease); continue; }
-    const port = near ? near.port : (live!.hosts.get(h.mac) ?? "");
+    const port = near ? near.port : (live?.hosts.get(h.mac) ?? "");
     if (!near && (!port || wan.has(port))) { if (user) unplaced.push(person); continue; }
     if (!near && input.loginPort) { put(portRow.get(port) ?? ports[0]); continue; }
     // Everything on that cable that could be serving them and does not report for itself.
@@ -443,18 +458,23 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     if (last) put(last);
     else {
       let row = portRow.get(port);
-      if (!row) { row = { name: port, role: "network", wifi: isWifiPort(port), up: true, rate: "", people: [], waiting: [], total: 0, waitingTotal: 0, hiddenSwitch: false }; ports.push(row); portRow.set(port, row); }
+      if (!row) { row = { name: port, role: "network", wifi: isWifiPort(port), up: true, rate: "", people: [], waiting: [], total: 0, waitingTotal: 0, active: 0, hiddenSwitch: false }; ports.push(row); portRow.set(port, row); }
       put(row);
     }
   }
   const groupOnDevice = (mac: string) => [...shared.values()].filter((g) => g.parent === mac).reduce((n, g) => n + g.people.length, 0);
   const total = (d: Dev): number => d.people.length + groupOnDevice(d.mac) + (kids.get(d.mac) ?? []).reduce((n, k) => n + total(k), 0);
   const unsigned = (d: Dev): number => d.waiting.length + [...shared.values()].filter((g) => g.parent === d.mac).reduce((n, g) => n + g.waiting.length, 0) + (kids.get(d.mac) ?? []).reduce((n, k) => n + unsigned(k), 0);
-  for (const d of shown) { d.total = total(d); d.waitingTotal = unsigned(d); }
+  /** Vouchers online on these: one with two phones is one customer. */
+  const codes = (...lists: MapPerson[][]) => new Set(lists.flat().filter((p) => p.online).map((p) => p.user.toUpperCase()));
+  const groupsOn = (mac: string) => [...shared.values()].filter((g) => g.parent === mac).map((g) => g.people);
+  const everyoneOn = (d: Dev): MapPerson[][] => [d.people, ...groupsOn(d.mac), ...(kids.get(d.mac) ?? []).flatMap(everyoneOn)];
+  for (const d of shown) { d.total = total(d); d.waitingTotal = unsigned(d); d.active = codes(...everyoneOn(d)).size; }
   for (const p of ports) {
     const top = (kids.get(null) ?? []).filter((d) => d.port === p.name);
     p.hiddenSwitch = top.length > 1 && !p.wifi && !input.loginPort;
     p.total = p.people.length + top.reduce((n, d) => n + d.total, 0) + [...shared.values()].filter((g) => !g.parent && g.port === p.name).reduce((n, g) => n + g.people.length, 0);
+    p.active = codes(p.people, ...top.flatMap(everyoneOn), ...[...shared.values()].filter((g) => !g.parent && g.port === p.name).map((g) => g.people)).size;
     p.waitingTotal = p.waiting.length + top.reduce((n, d) => n + d.waitingTotal, 0) + [...shared.values()].filter((g) => !g.parent && g.port === p.name).reduce((n, g) => n + g.waiting.length, 0);
   }
   const natural = (s: string) => s.replace(/\d+/g, (x) => x.padStart(4, "0"));
@@ -470,5 +490,6 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     unplaced,
     online,
     waiting,
+    active: codes(unplaced, ...ports.map((p) => p.people), ...shown.map((d) => d.people), ...[...shared.values()].map((g) => g.people)).size,
   };
 }

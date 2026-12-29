@@ -1,8 +1,9 @@
 // What is known about one thing on the map, as short lines: shown when the mouse is on it, and under the map when it is tapped.
 
-import { isLost, KIND_LABEL, lineText, lineTone, type MapPerson, type NetworkMapData, onPort, realLines, spareLine, type Tone, toneOf } from "./layout";
+import { isLost, KIND_LABEL, lineText, lineTone, type MapPerson, type NetworkMapData, onlineOf, onPort, realLines, spareLine, type Tone, toneOf } from "./layout";
 import { flowOf, flowText } from "./flow";
 import { accessText } from "./access";
+import { clients } from "./tiles";
 import { farText, heard, mostly } from "./signals";
 
 export type Facts = { title: string; tone: Tone; status: string; rows: [string, string][] };
@@ -13,9 +14,9 @@ const NO_IP = "Not reported yet";
 /** "3.4 Mbps down, 0.4 Mbps up"; no row where it is not measured. */
 const data = (map: NetworkMapData, id: string): [string, string][] => { const f = flowOf(map, id); return f ? [["Data now", flowText(f)]] : []; };
 
-const crowd = (all: MapPerson[], total = all.length): [string, string][] => {
+const crowd = (all: MapPerson[], total = all.length, active = onlineOf(all)): [string, string][] => {
   const h = heard(all);
-  return [["Clients", String(total)], ...(all.length ? [["Internet", accessText(all)] as [string, string]] : []), ...(h.known ? [["Signal", mostly(h)] as [string, string]] : []), ...(h.about !== null ? [["Distance", farText(h)] as [string, string]] : [])];
+  return [["Clients", clients(active, total)], ...(all.length ? [["Internet", accessText(all)] as [string, string]] : []), ...(h.known ? [["Signal", mostly(h)] as [string, string]] : []), ...(h.about !== null ? [["Distance", farText(h)] as [string, string]] : [])];
 };
 
 /** `id` as the map names it: port:ether1, d:MAC, s:shared, x:ether3, loose, router. */
@@ -23,7 +24,7 @@ export function factsOf(map: NetworkMapData, id: string, routerName: string): Fa
   if (id === "router") {
     return {
       title: routerName, tone: map.routerOnline ? "on" : map.byLogins ? "idle" : "off", status: map.routerOnline ? "Online" : map.byLogins ? "Quiet" : "Offline",
-      rows: [...(map.model ? [["Model", map.model] as [string, string]] : []), ...(map.lanIp ? [["IP address", map.lanIp] as [string, string]] : []), ["Ports in use", `${map.ports.filter((p) => p.up).length} of ${map.ports.length}`], ["Clients", String(map.online + map.waiting)], ...data(map, id)],
+      rows: [...(map.model ? [["Model", map.model] as [string, string]] : []), ...(map.lanIp ? [["IP address", map.lanIp] as [string, string]] : []), ["Ports in use", `${map.ports.filter((p) => p.up).length} of ${map.ports.length}`], ["Clients", clients(map.active, map.online + map.waiting)], ...data(map, id)],
     };
   }
   const device = map.devices.find((d) => id === `d:${d.mac}`);
@@ -35,7 +36,7 @@ export function factsOf(map: NetworkMapData, id: string, routerName: string): Fa
         ["What it is", [KIND_LABEL[device.kind], device.model || device.brand].filter(Boolean).join(", ")],
         ["IP address", device.ip || NO_IP],
         ["Connected to", `${device.port || "Port not known"}${front ? `, through ${front.name}` : ""}`],
-        ...(device.state === "off" || device.state === "cut" ? [["Problem", device.note] as [string, string]] : crowd([...device.people, ...device.waiting], device.total + device.waitingTotal)),
+        ...(device.state === "off" || device.state === "cut" ? [["Problem", device.note] as [string, string]] : crowd([...device.people, ...device.waiting], device.total + device.waitingTotal, device.active)),
         ...data(map, id),
       ],
     };

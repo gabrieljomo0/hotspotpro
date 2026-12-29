@@ -1,6 +1,7 @@
 import { platformGroups } from "@/server/community";
 import { region } from "@/server/region";
 import { NextResponse } from "next/server";
+import { lockedContact } from "@/server/supportContact";
 import { portalConfigFor, portalDesign, voucherOnlyLogin } from "@/server/hotspotPages";
 import { deviceRule, type Pkg, list, oneDay, priceOf, slowSpeed, soldOnLoginPage } from "@/server/packages";
 import { payCountry, paymentMode } from "@/server/payments";
@@ -100,7 +101,7 @@ export async function GET(request: Request) {
     // Fallback when the phone opened /portal without MikroTik login= query params.
     hotspotLogin,
     // The captive portal template and branding chosen for this router's site.
-    design: withPictureLinks(portalDesign(token, routerIp), token && currentTenantId() === tenantOfToken(token) ? token : null),
+    design: withPictureLinks(portalDeactivated(routerIp) ? { ...portalDesign(token, routerIp), ...lockedContact(portalConfigFor(token, routerIp)) } : portalDesign(token, routerIp), token && currentTenantId() === tenantOfToken(token) ? token : null),
     // Returning phones can earn a free voucher: the page asks /api/portal/reward about this phone.
     rewards: !!routerIp && rewardsOn() && loyaltyFor(routerIp).enabled,
     // The page asks /api/portal/running-out whether this phone's voucher is about to finish; auto renew can be ticked when buying.

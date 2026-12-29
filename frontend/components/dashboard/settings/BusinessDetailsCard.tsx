@@ -20,6 +20,7 @@ export function BusinessDetailsCard() {
     supportEmail: branding.supportEmail,
   });
   const [form, setForm] = useState(pick);
+  const showContact = branding.showContactOnPortal !== false;
   const showOnVouchers = branding.showNameOnVouchers !== false;
   const saved = pick();
   const dirty = (Object.keys(form) as (keyof typeof form)[]).some((k) => (form[k] ?? "").trim() !== (saved[k] ?? "").trim());
@@ -50,7 +51,7 @@ export function BusinessDetailsCard() {
   const uses = [
     ...(showOnVouchers ? [{ icon: Printer, text: "Printed vouchers" }] : []),
     { icon: Send, text: "Start of texts, if no sender name is set" },
-    { icon: Router, text: "Router login pages without their own" },
+    ...(showContact ? [{ icon: Router, text: "Login pages without their own" }] : []),
     { icon: Users, text: "Agents' voucher alerts and emails" },
   ];
 
@@ -96,6 +97,25 @@ export function BusinessDetailsCard() {
           <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${showOnVouchers ? "left-[22px]" : "left-0.5"}`} />
         </button>
         <span className="text-sm font-semibold text-ink-2">Show the business name on printed vouchers</span>
+      </label>
+      <label className="mt-3 flex w-fit cursor-pointer items-center gap-3" data-testid="business-contact-on-portal">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={showContact}
+          aria-label="Show the support number on the login page"
+          onClick={() => {
+            updateBranding({ showContactOnPortal: !showContact });
+            showToast(showContact ? "Your contacts are off the login page." : "Your contacts will show on the login page.");
+          }}
+          className={`relative h-6 w-11 shrink-0 rounded-full transition ${showContact ? "bg-primary" : "bg-line"}`}
+        >
+          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${showContact ? "left-[22px]" : "left-0.5"}`} />
+        </button>
+        <span className="flex items-center gap-1.5 text-sm font-semibold text-ink-2">
+          Show the support phone, WhatsApp and email on the login page
+          <InfoTip label="About your contacts on the login page">If your subscription runs out and the Wi-Fi locks, customers are always told who to call: your support number, or the number on your account when there is none.</InfoTip>
+        </span>
       </label>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <span className="text-xs font-bold uppercase tracking-wider text-faint">Used on</span>

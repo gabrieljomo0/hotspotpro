@@ -15,9 +15,15 @@ import { STATE_LABEL, stateLevel } from "./NetworkMapView";
 
 type Found = { ip: string; router: string; device: MapDevice };
 
+/** Everything on the maps of the routers: what nobody added, and how many are online on each access point you did add. */
 export function useFoundDevices(ip?: string, quietOnly = false): Found[] {
+  return useMapDevices(ip, quietOnly).found;
+}
+
+export function useMapDevices(ip?: string, quietOnly = false): { found: Found[]; added: Map<string, MapDevice> } {
   const me = useMe();
-  const on = canUse(me, "network-map") && canUse(me, "found-aps");
+  const on = canUse(me, "network-map"), finds = canUse(me, "found-aps");
+  const [added, setAdded] = useState<Map<string, MapDevice>>(new Map());
   const [found, setFound] = useState<Found[]>([]);
   useEffect(() => {
     if (!on) return;
@@ -28,7 +34,9 @@ export function useFoundDevices(ip?: string, quietOnly = false): Found[] {
         if (!response.ok) return;
         const json = (await response.json()) as { routers?: { ip: string; name: string; map: { devices: MapDevice[] } }[]; devices?: MapDevice[] };
         const routers = ip ? [{ ip, name: "", map: { devices: json.devices ?? [] } }] : (json.routers ?? []);
-        if (live) setFound(routers.flatMap((r) => r.map.devices.filter((d) => !d.addedId && (!quietOnly || d.found)).map((device) => ({ ip: r.ip, router: r.name.split(" (")[0], device }))));
+        if (!live) return;
+        setAdded(new Map(routers.flatMap((r) => r.map.devices).filter((d) => d.addedId).map((d) => [d.addedId!, d])));
+        setFound(!finds ? [] : routers.flatMap((r) => r.map.devices.filter((d) => !d.addedId && (!quietOnly || d.found)).map((device) => ({ ip: r.ip, router: r.name.split(" (")[0], device }))));
       } catch {
         /* the next round tries again */
       }
@@ -36,8 +44,8 @@ export function useFoundDevices(ip?: string, quietOnly = false): Found[] {
     const first = window.setTimeout(() => void load(), 0);
     const id = window.setInterval(() => { if (!document.hidden) void load(); }, 15000);
     return () => { live = false; window.clearTimeout(first); window.clearInterval(id); };
-  }, [on, ip, quietOnly]);
-  return found;
+  }, [on, finds, ip, quietOnly]);
+  return { found, added };
 }
 
 export function FoundDevices({ found, title = "Found by itself" }: { found: Found[]; title?: string }) {
@@ -60,7 +68,10 @@ export function FoundDevices({ found, title = "Found by itself" }: { found: Foun
               <span className="block truncate text-xs text-muted">{[KIND_LABEL[d.kind], router, d.port].filter(Boolean).join(" · ")}</span>
               <span className="block truncate font-mono text-xs text-faint">{[d.ip, d.mac].filter(Boolean).join(" · ")}</span>
             </span>
-            <HealthTag level={stateLevel(d.state)} label={STATE_LABEL[d.state]} reasons={d.note ? [d.note] : undefined} testId="found-state" />
+            <span className="flex shrink-0 flex-col items-end gap-1">
+              <HealthTag level={stateLevel(d.state)} label={STATE_LABEL[d.state]} reasons={d.note ? [d.note] : undefined} testId="found-state" />
+              {d.kind === "ap" && (d.state === "on" || d.active > 0) && <span data-testid="ap-active" title="Customers online on it now, as on Active Users" className="text-xs font-semibold tabular-nums text-ink">{d.active} online</span>}
+            </span>
           </Link>
         ))}
       </div>

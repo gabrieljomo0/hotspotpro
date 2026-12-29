@@ -4,7 +4,7 @@
 
 import { madeByAgent } from "../agents/agentOwns";
 import { useCallback, useState } from "react";
-import { Ban, CalendarX, ChevronDown, Clock, Database, Download, Pencil, Plus, Printer, Trash2, Undo2, Unlock, UserCheck } from "lucide-react";
+import { Ban, CalendarX, ChevronDown, Clock, Database, Download, FileText, Pencil, Plus, Printer, Trash2, Undo2, Unlock, UserCheck } from "lucide-react";
 import { useDashboard, type BatchDeleteMode } from "../context/DashboardContext";
 import { MenuGroup, MenuItem } from "../shared/ActionMenu";
 import { askConfirm, makeConfirmCode } from "../shared/askConfirm";
@@ -14,11 +14,11 @@ import type { Voucher, VoucherBatch } from "../shared/types";
 import { Dialog, FIELD, MAIN, PLAIN } from "./UnusedVoucherDialogs";
 import { RenameBatch } from "./RenameBatch";
 import { AddDialog } from "./VoucherAllowance";
-import { saveVoucherFile } from "./voucherFile";
+import { BatchDetailsPrint } from "./BatchDetailsPrint";
 import { voucherParts } from "./voucherLeft";
 import { VoucherPrintPreview } from "./VoucherPrintPreview";
 
-type Open = "rename" | "extend" | "topup" | "agents" | "delete" | "print" | null;
+type Open = "rename" | "extend" | "topup" | "agents" | "delete" | "print" | "download" | "details" | null;
 
 export function BatchActions({ batches, vouchers: pool, onCreateMore, onDone }: {
   batches: VoucherBatch[];
@@ -75,7 +75,8 @@ export function BatchActions({ batches, vouchers: pool, onCreateMore, onDone }: 
           <div data-testid="batch-menu">
             <MenuGroup>
               {onCreateMore ? !isAgents && <MenuItem icon={Plus} testId="batch-more" onClick={does(onCreateMore)}>Create more vouchers</MenuItem> : vouchers.length > 0 && <MenuItem icon={Printer} testId="batch-menu-print" onClick={does(() => setOpen("print"))}>Print or PDF</MenuItem>}
-              {vouchers.length > 0 && <MenuItem icon={Download} testId="download-pdf" onClick={does(() => saveVoucherFile(several ? "vouchers" : batches[0].reference || "vouchers", vouchers, batches, packages))}>Download codes (PDF)</MenuItem>}
+              {vouchers.length > 0 && <MenuItem icon={Download} testId="download-pdf" onClick={does(() => setOpen("download"))}>Download vouchers (PDF)</MenuItem>}
+              {vouchers.length > 0 && <MenuItem icon={FileText} testId="batch-print-details" onClick={does(() => setOpen("details"))}>Print batch details</MenuItem>}
               {owner && !several && <MenuItem icon={Pencil} testId="batch-rename" onClick={does(() => setOpen("rename"))}>Edit batch name</MenuItem>}
               {owner && canGive && unused.length > 0 && <MenuItem icon={UserCheck} testId="batch-agents" onClick={does(() => setOpen("agents"))}>{isGiven ? "Give to another agent" : "Give to an agent"}</MenuItem>}
               {owner && isGiven && canGive && unused.length > 0 && <MenuItem icon={Undo2} testId="batch-take-back" onClick={ask(`Take back ${many(unused.length)}? The agent can no longer sell them. What was sold stays with the agent.`, "Take back", () => voucherAction(codes(unused), "agent", { agentId: "business" }).then((ok) => { if (ok) onDone(false); }), "calm")}>Take back from the agent</MenuItem>}
@@ -104,8 +105,11 @@ export function BatchActions({ batches, vouchers: pool, onCreateMore, onDone }: 
       {open === "rename" && <RenameBatch batch={batches[0]} onClose={close} />}
       {open === "agents" && <GiveBatchToAgent batches={batches} unused={unused} sold={vouchers.length - unused.length} onClose={close} onDone={() => onDone(false)} />}
       {open === "delete" && <DeleteBatch batches={batches} count={every.filter(inThem).length} onClose={close} onDone={() => onDone(true)} />}
-      {open === "print" && (
+      {open === "details" && <BatchDetailsPrint batches={batches} vouchers={vouchers} onClose={close} />}
+      {(open === "print" || open === "download") && (
         <VoucherPrintPreview
+          wholeBatches
+          downloadNow={open === "download"}
           title={several ? `Print ${batches.length} batches` : `Print ${batches[0].reference}`}
           items={batches.flatMap((b) => vouchers.filter((v) => v.batchId === b.id).map((v) => ({ code: v.code, password: v.password, packageName: v.packageName, price: localizeAmountString(b.price) })))}
           initialDesign={batches[0].printDesign}

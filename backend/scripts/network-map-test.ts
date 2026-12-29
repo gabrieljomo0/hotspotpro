@@ -104,6 +104,23 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   const none = nm.parseLive([`q|hs1|ether2`, `o|${P(1)}|10.0.0.2|hs1`, `a|${P(1)}|V1|10.0.0.2`, "junk", `h|<b>|x`, `l|${P(1)}|10.0.0.2|||<img src=x>`].join("\n"), now);
   check("a hotspot without a bridge, and junk lines", none.hosts.get(P(1)) === "ether2" && none.hosts.size === 1 && !none.leases.get(P(1))!.host.includes("<"), [...none.hosts]);
 
+  // Online: the same people as on Active Users, whatever the port report says.
+  const nowOn = (...list: [string, string][]) => new Map(list.map(([user, mac]) => [user.toUpperCase(), { user, mac, ip: "10.0.0.9" }]));
+  const four = live("ether1 ether2", [[AP(1), "ether2"]], many(1, 4, "ether2", "V"));
+  const apOf = (x: ReturnType<typeof build>) => dev(x, AP(1));
+  const shop = [heard(AP(1), "Shop", "cAP", "ether2")];
+  m = build({ live: four, neighbors: shop, onlineNow: nowOn(["V1", P(1)], ["v2", P(2)]) });
+  check("online on an access point: only who is on Active Users", apOf(m).active === 2 && apOf(m).total === 4 && m.active === 2 && m.ports.find((p) => p.name === "ether2")!.active === 2, m);
+  m = build({ live: four, neighbors: shop, onlineNow: nowOn(["V1", P(1)], ["NEW", P(9)]) });
+  check("online but not in the port report yet: counted once, as online", m.active === 2 && m.unplaced.length === 1 && m.unplaced[0].user === "NEW" && counted(m), m);
+  m = build({ live: null, neighbors: shop, onlineNow: nowOn(["V1", P(1)]) });
+  check("no port report at all: still counted", m.active === 1 && m.unplaced[0]?.online === true, m);
+  m = build({ live: four, neighbors: shop, routerOnline: false, onlineNow: nowOn(["V1", P(1)]) });
+  check("router offline: nobody is online", m.active === 0 && !m.unplaced.length, m);
+  const two = live("ether1 ether2", [[AP(1), "ether2"]], [[P(1), "ether2", "V1"], [P(2), "ether2", "V1"]]);
+  m = build({ live: two, neighbors: shop, onlineNow: nowOn(["V1", P(1)]) });
+  check("one voucher on two phones is one customer online", apOf(m).active === 1 && apOf(m).total === 2 && m.active === 1, m);
+
   // Random networks: never a crash, never a person lost or counted twice.
   let seed = 11; const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
   let bad: unknown = null;

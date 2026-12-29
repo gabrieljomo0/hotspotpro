@@ -43,6 +43,14 @@ export function durationLabel(value: number, unit: PackageDurationUnit): string 
   return `${part(days, "Day")} ${part(time, timeUnit === "Hours" ? "Hour" : "Minute")}`;
 }
 
+/** Time and data of a package, each by itself, for printed sheets: "1 Day" and "1 GB". */
+export function packageGives(pkg: Parameters<typeof packageLimitText>[0]): { time: string; data: string } {
+  return {
+    time: pkg.limitBy === "data" ? "No time limit" : durationLabel(pkg.durationValue, pkg.durationUnit),
+    data: pkg.fupValue ? `${pkg.fupValue} ${pkg.fupUnit}${pkg.limitBy === "both" && pkg.slowAfterMbps ? ", then slower" : ""}` : "Unlimited",
+  };
+}
+
 /** What a package gives, in a few words: "1 Day", "5 GB", "1 Day or 5 GB". Data-only packages show the data, not a time. */
 export function packageLimitText(pkg: {
   durationValue: number;
