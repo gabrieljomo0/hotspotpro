@@ -337,6 +337,7 @@ export default function VoucherUsagePage() {
   }, [rangedSites, siteQuery]);
   // What the phone and its apps fetch by themselves, apart from what the customer opened.
   const visited = sites.filter((s) => !inBackground(s)), background = sites.filter(inBackground);
+  const siteCount = rangedSites.filter((x) => x.kind !== "unnamed" && !inBackground(x)).length;
   const rangeTotal = rangedSites.reduce((n, s) => n + s.total, 0) || 1;
   const kinds = useMemo(() => {
     const m = new Map<string, number>();
@@ -481,7 +482,7 @@ export default function VoucherUsagePage() {
 
           <Panel
             title="Sites visited"
-            subtitle={`${rangedSites.filter((x) => x.kind !== "unnamed" && !inBackground(x)).length} sites · data used on each, biggest first${isOnline ? " · live" : ""}`}
+            subtitle={`${siteCount} site${siteCount === 1 ? "" : "s"} · data used on each, biggest first${isOnline ? " · live" : ""}`}
             action={
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex rounded-lg bg-soft p-0.5" role="radiogroup" aria-label="Sites range">

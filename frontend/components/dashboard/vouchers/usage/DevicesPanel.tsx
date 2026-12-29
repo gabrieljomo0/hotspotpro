@@ -38,7 +38,7 @@ export function DevicesPanel({ devices, limit }: { devices: Device[]; limit: Spe
             return (
               <li key={`${d.mac}|${d.ip}`} className="px-5 py-4" data-testid="voucher-device">
                 <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                  <span className="font-bold text-ink" data-testid="device-name">{name || "Name not given by the phone"}</span>
+                  <span className="font-bold text-ink" data-testid="device-name">{name || "Name not known"}</span>
                   {d.host && d.model && d.host !== d.model && <span className="text-sm text-ink-2">{d.model}</span>}
                   <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${d.online ? "is-on-chip" : "is-off-chip"}`}>{d.online ? "Online" : "Offline"}</span>
                 </p>
