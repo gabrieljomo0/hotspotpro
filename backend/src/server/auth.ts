@@ -333,6 +333,11 @@ export function sessionFromRequest(request: Request): Session | null {
     const tenant = getTenant(raw.tid);
     if (tenant && tenant.status !== "active") return null;
   }
+  // A system user who chose a new password is signed out everywhere else.
+  if (raw?.st && raw.tid) {
+    const out = Date.parse(listOf<{ id: string; signedOutAt?: string }>(raw.tid, "systemUsers").find((u) => u?.id === raw.sub)?.signedOutAt ?? "");
+    if (out > (raw.exp - SESSION_SECONDS) * 1000) return null;
+  }
   if (raw && raw.role !== "agent" && !raw.st) {
     const out = Date.parse(listAccounts().find((a) => a.id === raw.sub)?.signedOutAt ?? "");
     if (out > (raw.exp - SESSION_SECONDS) * 1000) return null;

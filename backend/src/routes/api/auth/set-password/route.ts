@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { tellPasswordChanged } from "@/server/ownerTexts";
 import { clientIp } from "@/server/limit";
+import { memberByToken, saveMemberPassword } from "@/server/memberReset";
 import { createSessionToken, hashPassword, recordFailedAttempt, sessionCookie, tooManyAttempts } from "@/server/auth";
 import { addAudit, findAccountByEmail, getTenant, listAccounts, saveAccount } from "@/server/store";
 
@@ -15,6 +16,9 @@ function byToken(token: string) {
 
 export async function GET(request: Request) {
   const token = new URL(request.url).searchParams.get("t") ?? "";
+  // An agent or system user who forgot their password.
+  const member = memberByToken(token);
+  if (member) return NextResponse.json({ name: member.row.name ?? "", businessName: member.tenant.name ?? "", phone: "", email: member.row.email ?? "", allows: "password", member: true });
   const account = byToken(token);
   if (!account) return NextResponse.json({ message: "This link has expired or was already used. Go to sign in and choose \"Forgot password\" to get a new one." }, { status: 404 });
   const tenant = getTenant(account.tenantId);
@@ -26,6 +30,13 @@ export async function POST(request: Request) {
   const key = `set-password|${clientIp(request)}`;
   if (tooManyAttempts(key)) return NextResponse.json({ message: "Too many attempts. Wait a few minutes and try again." }, { status: 429 });
   const body = (await request.json().catch(() => ({}))) as { token?: string; password?: string; email?: string };
+  if (memberByToken(String(body.token ?? ""))) {
+    const chosen = String(body.password ?? "");
+    if (chosen.length < 8) return NextResponse.json({ message: "The password must be at least 8 characters." }, { status: 400 });
+    if (chosen.length > 200) return NextResponse.json({ message: "That password is too long." }, { status: 400 });
+    // They sign in with it next, so the checks at sign-in (blocked phone, access switched off) still count.
+    if (await saveMemberPassword(String(body.token), chosen)) return NextResponse.json({ success: true, redirect: "/login?changed=1" });
+  }
   const account = byToken(String(body.token ?? ""));
   if (!account) {
     recordFailedAttempt(key);

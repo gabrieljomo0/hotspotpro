@@ -15,6 +15,8 @@ import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 import { isCurrencyCode, setCurrencySettings } from "@/components/dashboard/shared/currency";
 import { REGIONS } from "@/lib/regions";
 import { InstallAppButton } from "@/components/InstallAppButton";
+import { RememberPassword } from "@/components/shared/RememberPassword";
+import { rememberSignIn, rememberedLogin, savedPassword } from "@/lib/savedLogin";
 
 type LinkInfo = { name: string; email: string } | null;
 
@@ -105,6 +107,29 @@ function LoginForm() {
     businessName: "",
     nameOnVouchers: true,
   });
+
+  // "Remember password": the email or phone comes back by itself, and the password from the phone's own password
+  // manager. They still press Sign in, so signing out really signs out.
+  const [remember, setRemember] = useState(true);
+  // Just chose a new password: the one the phone has saved is the old one.
+  const justChanged = searchParams.get("changed") === "1";
+  const linkedEmail = linkedAgent?.email ?? "";
+  useEffect(() => {
+    if (registerMode || (agentLinkMode && !linkedEmail)) return;
+    let gone = false;
+    const { on, login } = rememberedLogin();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- what this phone remembers is only known in the browser
+    setRemember(on);
+    if (!agentLinkMode && login) setForm((f) => (f.email ? f : { ...f, email: login }));
+    if (!on || !login || justChanged) return;
+    void savedPassword().then((saved) => {
+      if (gone || !saved || (agentLinkMode && saved.login.toLowerCase() !== linkedEmail.toLowerCase())) return;
+      setForm((f) => (f.password || (f.email && f.email !== login) ? f : { ...f, email: agentLinkMode ? f.email : saved.login, password: saved.password }));
+    });
+    return () => {
+      gone = true;
+    };
+  }, [registerMode, agentLinkMode, linkedEmail, justChanged]);
 
   // Asks the server whether the owner account still has to be created (first visit
   // to a new site) and whether it needs the server's setup code.
@@ -235,6 +260,7 @@ function LoginForm() {
       }
 
       if (!(await sessionWorks())) return;
+      await rememberSignIn(remember, agentLinkMode ? linkedEmail : form.email.trim(), form.password);
       purgeLocalCache(); // never show or upload another account's cached data
 
       // The server has signed this visitor in. The page is reloaded (instead
@@ -321,6 +347,10 @@ function LoginForm() {
           >
             This link isn&apos;t valid on this device. Ask your admin for a new one.
           </div>
+        )}
+
+        {justChanged && !error && !registerMode && (
+          <p data-testid="password-changed" className="mb-5 rounded-lg bg-tint p-3 text-sm text-ink">Your new password is saved. Sign in with it.</p>
         )}
 
         {reasonMessage && !error && (
@@ -472,9 +502,10 @@ function LoginForm() {
             </div>
           </label>
 
-          {!registerMode && !agentLinkMode && (
-            <p className="-mt-2 text-sm">
-              <Link href="/forgot-password" data-testid="forgot-link" className="font-semibold text-ink hover:underline">
+          {!registerMode && (
+            <p className="-mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+              <RememberPassword checked={remember} onChange={setRemember} />
+              <Link href={agentLinkId ? `/forgot-password?agent=${encodeURIComponent(agentLinkId)}` : "/forgot-password"} data-testid="forgot-link" className="font-semibold text-ink hover:underline">
                 Forgot password?
               </Link>
             </p>

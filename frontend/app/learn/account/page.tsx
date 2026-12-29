@@ -5,6 +5,8 @@
 
 import Link from "next/link";
 import { PasswordInput } from "@/components/shared/PasswordInput";
+import { RememberPassword } from "@/components/shared/RememberPassword";
+import { rememberSignIn, rememberedLogin } from "@/lib/savedLogin";
 import { useEffect, useState } from "react";
 import { ArrowLeft, GraduationCap } from "lucide-react";
 
@@ -22,6 +24,7 @@ export default function LearnAccountPage() {
   const [login, setLogin] = useState("");
   const [language, setLanguage] = useState("English");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -30,6 +33,9 @@ export default function LearnAccountPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the address bar
     if (params.get("mode") === "signup") setMode("signup");
     setNext(safeNext(params.get("next")));
+    const saved = rememberedLogin("learn");
+    setRemember(saved.on);
+    if (params.get("mode") !== "signup") setLogin(saved.login);
   }, []);
 
   async function submit(event: React.FormEvent) {
@@ -47,6 +53,7 @@ export default function LearnAccountPage() {
         setError(data.message || "Something went wrong. Try again.");
         return;
       }
+      await rememberSignIn(remember, login.trim(), password, "learn");
       window.location.assign(next);
     } catch {
       setError("Could not reach the server. Check your connection and try again.");
@@ -112,6 +119,7 @@ export default function LearnAccountPage() {
               />
               <span className="mt-1 block text-xs text-muted">{mode === "signup" ? "At least 8 characters." : "Forgot it? Contact support: they can give you a new one."}</span>
             </label>
+            <RememberPassword checked={remember} onChange={setRemember} />
             {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
             <button
               type="submit"

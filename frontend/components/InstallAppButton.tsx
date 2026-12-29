@@ -1,14 +1,19 @@
 "use client";
 
 import { Download, Share, Wifi, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-const DISMISS_KEY = "hotspotpro:pwa-button-dismissed";
+// Without the "hotspotpro:" prefix: signing in clears those, and the bar would be back each time.
+const DISMISS_KEY = "hotspotpro-install-closed";
+/** Closed: it comes back after a week. */
+const HIDE_MS = 7 * 86_400_000;
+/** Sent by "Install app" in the account menus. */
+export const OPEN_INSTALL = "hsp-install-open";
 
 function isStandalone() {
   if (typeof window === "undefined") return false;
@@ -18,13 +23,17 @@ function isStandalone() {
   );
 }
 
-function isIosSafari() {
+/** Any browser on an iPhone or iPad: none of them lets a website install itself. */
+function isIos() {
   if (typeof navigator === "undefined") return false;
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
+/** Which steps an iPhone needs: Safari, another browser, or an app's built-in browser that cannot add icons. */
+function iosBrowser(): "safari" | "other" | "in-app" {
   const ua = navigator.userAgent;
-  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const webkit = /WebKit/.test(ua);
-  const notChrome = !/CriOS|FxiOS|EdgiOS/.test(ua);
-  return ios && webkit && notChrome;
+  if (/FBAN|FBAV|Instagram|Line\/|Snapchat|TikTok|musical_ly/i.test(ua)) return "in-app";
+  return /CriOS|FxiOS|EdgiOS/.test(ua) ? "other" : "safari";
 }
 
 /** Android apps' built-in browsers (WhatsApp, Facebook, Instagram…) cannot install; Chrome can. */
@@ -39,6 +48,8 @@ function chromeIntentUrl() {
   const { host, pathname, search } = window.location;
   return `intent://${host}${pathname}${search}#Intent;scheme=https;package=com.android.chrome;end`;
 }
+
+export const isInstalledApp = () => isStandalone() || Boolean((window as InstallWindow).__hspInstalled);
 
 type InstallWindow = Window & { __hspInstall?: BeforeInstallPromptEvent | null; __hspInstalled?: boolean };
 
@@ -55,7 +66,7 @@ function useInstallPrompt() {
       setReady(true);
       return;
     }
-    setIosTip(isIosSafari());
+    setIosTip(isIos());
     // The offer is caught early by a script in app/layout.tsx and kept on window, so every Install
     // button (and pages opened later) can use it.
     setDeferred(w.__hspInstall ?? null);
@@ -110,7 +121,7 @@ function useInstallPrompt() {
 
 /**
  * Install app control — fixed at the bottom of the site only.
- * Users can install or close (X). Closing hides it until they clear site data.
+ * Users can install or close (X). Closed, it comes back after a week; "Install app" in the account menu is always there.
  */
 export function InstallAppButton({
   className = "",
@@ -132,18 +143,16 @@ export function InstallAppButton({
 
   useEffect(() => {
     try {
-      setDismissed(localStorage.getItem(dismissKey) === "1");
+      setDismissed(Date.now() - Number(localStorage.getItem(dismissKey) ?? 0) < HIDE_MS);
     } catch {
       setDismissed(false);
     }
   }, [dismissKey]);
 
-  if (!ready || installed || dismissed) return null;
-
   function dismiss() {
     setDismissed(true);
     try {
-      localStorage.setItem(dismissKey, "1");
+      localStorage.setItem(dismissKey, String(Date.now()));
     } catch {
       /* ignore */
     }
@@ -169,6 +178,20 @@ export function InstallAppButton({
     // Installed, or they pressed Cancel on the phone's own box: nothing more to show.
     if (result === "none") setShowHelp(true);
   }
+
+  // "Install app" in the account menu does the same as the button here, also when this bar was closed.
+  const latest = useRef(onInstall);
+  useEffect(() => {
+    latest.current = onInstall;
+  });
+  useEffect(() => {
+    const open = () => void latest.current();
+    window.addEventListener(OPEN_INSTALL, open);
+    return () => window.removeEventListener(OPEN_INSTALL, open);
+  }, []);
+
+  if (!ready || installed) return null;
+  if (dismissed) return showHelp ? <InstallHelpSheet ios={iosTip} onClose={() => setShowHelp(false)} /> : null;
 
   // Card: "Install the HotspotPro app" with a line that suits a phone or a computer.
   if (variant === "card") {
@@ -243,6 +266,7 @@ export function InstallAppButton({
 }
 
 function InstallHelpSheet({ ios = false, onClose }: { ios?: boolean; onClose: () => void }) {
+  const where = ios ? iosBrowser() : "safari";
   return (
     <div className="fixed inset-0 z-[250] flex items-end justify-center bg-black/40 p-4 sm:items-center">
       <button type="button" aria-label="Close" className="absolute inset-0 cursor-default" onClick={onClose} />
@@ -255,7 +279,7 @@ function InstallHelpSheet({ ios = false, onClose }: { ios?: boolean; onClose: ()
         </div>
         {ios && (
           <p className="mb-3 rounded-lg bg-soft px-3 py-2 text-xs text-ink-2">
-            iPhone and iPad do not let any website install with one tap. It takes two taps in Safari:
+            iPhone and iPad do not let any website install with one tap. {where === "in-app" ? "This app cannot add the icon, but Safari can:" : "It takes a few taps:"}
           </p>
         )}
         {!ios && (
@@ -267,10 +291,11 @@ function InstallHelpSheet({ ios = false, onClose }: { ios?: boolean; onClose: ()
         {ios ? (
           <ol className="list-decimal space-y-2 pl-5 text-sm text-ink-2">
             <li>
-              Tap the <strong className="text-ink">Share</strong> button in Safari.
+              {where === "in-app" && <>Open this page in <strong className="text-ink">Safari</strong> (menu <strong className="text-ink">⋯</strong>, then Open in browser). </>}
+              Tap <strong className="text-ink">Share</strong> <Share size={14} className="inline align-[-2px]" /> {where === "other" ? "at the top, beside the address." : "at the bottom of the screen."}
             </li>
             <li>
-              Choose <strong className="text-ink">Add to Home Screen</strong>.
+              Scroll down and choose <strong className="text-ink">Add to Home Screen</strong>.
             </li>
             <li>Tap Add — HotspotPro appears with your other apps.</li>
           </ol>

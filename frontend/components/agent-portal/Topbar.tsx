@@ -20,6 +20,7 @@ import { settingsOf } from "@/components/dashboard/agents/agentSettings";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
 import { signOutAndLeave } from "@/lib/signOut";
+import { InstallMenuItem } from "@/components/InstallMenuItem";
 
 export function Topbar({
   onOpenSidebar,
@@ -262,6 +263,7 @@ export function Topbar({
                       Fund wallet
                     </button>
                   )}
+                  <InstallMenuItem size={15} onPick={() => setProfileOpen(false)} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft" />
                 </div>
 
                 <div className="border-t border-line-soft py-1.5">

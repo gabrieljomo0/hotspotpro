@@ -1,9 +1,9 @@
 "use client";
 
-// "Forgot password": the owner types the email or phone they sign in with and gets a one-hour link
-// (by email, or by SMS for phone-only accounts) to choose a new password.
+// "Forgot password": owners, agents and system users type the email or phone they sign in with and get a one-hour
+// link (by email or SMS) to choose a new password. From an agent's own sign-in link their email is filled in.
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { KeyRound, Loader2 } from "lucide-react";
 
@@ -12,6 +12,21 @@ export default function ForgotPasswordPage() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState("");
   const [error, setError] = useState("");
+  const [agent, setAgent] = useState<{ id: string; email: string } | null>(null);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("agent");
+    if (!id) return;
+    fetch(`/api/auth/agent-link/${encodeURIComponent(id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data?.found) return;
+        setAgent({ id, email: data.email ?? "" });
+        setLogin(data.email ?? "");
+      })
+      .catch(() => undefined);
+  }, []);
+  const back = agent ? `/login?agent=${encodeURIComponent(agent.id)}` : "/login";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -21,7 +36,7 @@ export default function ForgotPasswordPage() {
       const r = await fetch("/api/auth/forgot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ login: login.trim() }),
+        body: JSON.stringify({ login: login.trim(), agentId: agent && login.trim() === agent.email ? agent.id : undefined }),
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) setError(data.message ?? "Could not send the link. Try again.");
@@ -43,8 +58,8 @@ export default function ForgotPasswordPage() {
         {done ? (
           <>
             <p data-testid="forgot-done" className="mt-3 text-sm text-ink-2">{done}</p>
-            <p className="mt-2 text-xs text-faint">Nothing arrived after a few minutes? Check your spam folder, or contact support.</p>
-            <Link href="/login" className="mt-6 inline-block text-sm font-semibold hover:underline">Back to sign in</Link>
+            <p className="mt-2 text-xs text-faint">Nothing arrived after a few minutes? Check your spam folder. Agents and staff can ask their admin; business owners can contact support.</p>
+            <Link href={back} className="mt-6 inline-block text-sm font-semibold hover:underline">Back to sign in</Link>
           </>
         ) : (
           <>
@@ -69,7 +84,7 @@ export default function ForgotPasswordPage() {
               </button>
             </form>
             <p className="mt-5 text-center text-sm text-muted">
-              Remembered it? <Link href="/login" className="font-semibold text-ink hover:underline">Sign in</Link>
+              Remembered it? <Link href={back} className="font-semibold text-ink hover:underline">Sign in</Link>
             </p>
           </>
         )}

@@ -26,6 +26,7 @@ import { shownNameOf, useMe } from "@/components/dashboard/shared/useMe";
 import { DashboardScopeFilter } from "../overview/DashboardScopeFilter";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import { signOutAndLeave } from "@/lib/signOut";
+import { InstallMenuItem } from "@/components/InstallMenuItem";
 
 export function DashboardTopbar({
   onOpenMobile,
@@ -250,6 +251,8 @@ export function DashboardTopbar({
                     Activity Log
                   </Link>
                 )}
+
+                <InstallMenuItem onPick={() => setProfileOpen(false)} className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft" />
 
                 <div className="my-1 border-t border-line-soft" />
 

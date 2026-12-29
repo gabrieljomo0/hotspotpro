@@ -36,7 +36,7 @@ export const DOCUMENTATION: DocCategory[] = [
         title: "Logging in",
         summary: "You and your system users sign in at /login. Agents sign in on the agent sign-in page, or with the login link you copy from their page.",
         points: [
-          "Forgot password on the sign-in page sends a link to set a new one.",
+          "Forgot password on the sign-in page sends a link to set a new one, for owners, agents and system users. If the link cannot be sent to an agent, your bell tells you to give them a new password. Install app is in the menu under your name.",
           "Customers' WiFi login page is /portal.",
         ],
       },

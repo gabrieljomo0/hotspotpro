@@ -11,7 +11,7 @@ import { KeyRound } from "lucide-react";
 
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 
-type Info = { name: string; businessName: string; phone: string; email?: string; allows?: "password" | "email" | "both" };
+type Info = { name: string; businessName: string; phone: string; email?: string; allows?: "password" | "email" | "both"; member?: boolean };
 
 function SetPassword() {
   const params = useSearchParams();
@@ -91,7 +91,7 @@ function SetPassword() {
             <p className="text-xl font-black">{info.allows === "both" ? "Update your email and password" : info.allows === "email" ? "Update your sign-in email" : reset ? "Choose a new password" : `Welcome, ${info.name.split(" ")[0] || "there"}`}</p>
             <p className="mt-1 text-sm text-muted">
               {reset ? (
-                <>New password for <strong className="text-ink">{info.businessName}</strong>. You are signed in as soon as you save it.</>
+                <>New password for <strong className="text-ink">{info.businessName}</strong>. {info.member ? "Then sign in with it." : "You are signed in as soon as you save it."}</>
               ) : (
                 <>
                   Your WiFi business <strong className="text-ink">{info.businessName}</strong> is ready. Choose a password to sign in.
@@ -100,6 +100,8 @@ function SetPassword() {
               )}
             </p>
             <form onSubmit={submit} className="mt-6 space-y-4" data-testid="set-password-form">
+              {/* So the phone saves the new password under the right name. */}
+              {info.allows !== "email" && info.allows !== "both" && <input type="text" autoComplete="username" value={info.email || info.phone} readOnly hidden />}
               {info.allows && info.allows !== "password" && (
                 <label className="block">
                   <span className="mb-1 block text-sm text-ink-2">Email you sign in with</span>
@@ -118,7 +120,7 @@ function SetPassword() {
               <p className="-mt-2 text-xs text-faint">At least 8 characters. Only you will know it; nobody else can see it.</p>
               {error && <p className="text-sm font-semibold text-[#b91c1c]">{error}</p>}
               <button type="submit" disabled={busy} className="h-11 w-full rounded-xl bg-primary text-sm font-bold text-on-primary disabled:opacity-60">
-                {busy ? "Saving…" : info.allows && info.allows !== "password" ? "Save and sign in" : "Save password and sign in"}
+                {busy ? "Saving…" : info.allows && info.allows !== "password" ? "Save and sign in" : info.member ? "Save password" : "Save password and sign in"}
               </button>
             </form>
           </>
