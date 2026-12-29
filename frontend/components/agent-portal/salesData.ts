@@ -7,6 +7,7 @@
 
 import { batchOf, isPaidSale, saleAmount } from "@/components/dashboard/shared/sale";
 import { agentStock } from "../dashboard/agents/agentLedger";
+import { madeByAgent } from "../dashboard/agents/agentOwns";
 import type { AgentProfile, Package, Voucher, VoucherBatch } from "../dashboard/shared/types";
 
 export function parsePrice(price: string): number {
@@ -19,7 +20,7 @@ export type AgentSale = { voucher: Voucher; seller: string; amount: number; sour
 
 /** Where an agent got a voucher: made it (free), bought it (made it paying from their wallet), or sent by the admin. */
 export function sourceOf(voucher: Voucher, agentId: string, batchById: Map<string, VoucherBatch>): VoucherSource {
-  if (voucher.agentId !== agentId) return "sent";
+  if (!madeByAgent(voucher, agentId)) return "sent";
   const batch = batchOf(voucher, batchById);
   return (batch?.walletCharged ?? 0) > 0 ? "bought" : "made";
 }
@@ -34,7 +35,7 @@ export function getAgentSales(
   const canViewTeam = agent.permissions["sales.viewTeam"] === "Allowed";
   const priceByPackage = Object.fromEntries(packages.map((p) => [p.name, parsePrice(p.price)]));
   const teamIds = canViewTeam
-    ? agents.filter((a) => a.routerIp !== null && a.routerIp === agent.routerIp).map((a) => a.id)
+    ? agents.filter((a) => !a.isDefault && a.routerIp !== null && a.routerIp === agent.routerIp).map((a) => a.id)
     : [];
   if (!teamIds.includes(agent.id)) teamIds.push(agent.id);
 
@@ -180,7 +181,7 @@ export function voucherSourceAccounts(
   stock.given.forEach((v) => add(rows.sent, v));
   // What the agent paid from their wallet for the vouchers they bought.
   rows.bought.paid = batches
-    .filter((b) => b.agentId === agentId && (b.walletCharged ?? 0) > 0)
+    .filter((b) => madeByAgent(b, agentId) && (b.walletCharged ?? 0) > 0)
     .reduce((sum, b) => sum + (b.walletCharged ?? 0), 0);
 
   return (["made", "bought", "sent"] as const).map((k) => ({

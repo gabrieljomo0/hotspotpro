@@ -4,6 +4,7 @@
 import { dataText, GB } from "@/lib/dataSize";
 import type { ActiveUser, RouterInfo } from "../dashboard/data/dashboard-data";
 import type { AgentProfile, Voucher, VoucherBatch } from "../dashboard/shared/types";
+import { madeByAgent } from "../dashboard/agents/agentOwns";
 import { routerForUser } from "../dashboard/active-users/sessionInsights";
 
 export function getScopedUsers(
@@ -59,9 +60,9 @@ export function topUsersByData(scopedUsers: ActiveUser[], limit = 5) {
 /** The agent's own vouchers: ones they made, ones in their batches, and ones the admin sent them. */
 export function getAgentVouchers(vouchers: Voucher[], batches: VoucherBatch[], agent: Pick<AgentProfile, "id">): Voucher[] {
   const myBatchIds = new Set(
-    batches.filter((b) => b.agentId === agent.id || (b.assignedAgentIds ?? []).includes(agent.id)).map((b) => b.id),
+    batches.filter((b) => madeByAgent(b, agent.id) || (b.assignedAgentIds ?? []).includes(agent.id)).map((b) => b.id),
   );
-  return vouchers.filter((v) => v.agentId === agent.id || (!!v.batchId && myBatchIds.has(v.batchId)));
+  return vouchers.filter((v) => madeByAgent(v, agent.id) || (!!v.batchId && myBatchIds.has(v.batchId)));
 }
 
 /** The agent's own customers: everyone who signed in with one of the agent's vouchers. Not the

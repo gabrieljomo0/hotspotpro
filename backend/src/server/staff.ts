@@ -68,7 +68,8 @@ export function staffOf(session: Session | null | undefined): StaffRow | null {
 
 // ---- where they may work ----------------------------------------------------
 
-export type Scope = { all: true } | { all: false; sites: Set<string>; routers: Set<string> };
+/** `agent`: an agent, who sees of the vouchers only what is theirs; `team`: also what other agents on their routers made. */
+export type Scope = { all: true } | { all: false; sites: Set<string>; routers: Set<string>; agent?: { id: string; team: Set<string> } };
 
 const routersList = () => {
   const v = getState("routers")?.value;
@@ -93,7 +94,17 @@ const touches = (ips: unknown, scope: Extract<Scope, { all: false }>) =>
   Array.isArray(ips) && (ips.length === 0 || ips.some((ip) => scope.routers.has(String(ip))));
 
 /** Lists that belong to sites/routers, and how to tell whether a row is one of theirs. */
-type Ctx = { batches: Set<string>; packages: Set<string>; agents?: Set<string>; me?: string };
+type Ctx = { batches: Set<string>; packages: Set<string>; agents?: Set<string>; me?: string; /** An agent's own voucher codes. */ codes?: Set<string> };
+
+/**
+ * Whose vouchers they are. Made by an agent, or pushed to one: that agent's, also on the way to the revenue. Everything
+ * else is the business's own, also when it is for a router an agent works on.
+ */
+function agentOwns(row: Row, agent: { id: string; team: Set<string> }): boolean {
+  const pushed = (row.assignedAgentIds ?? (row.soldBatch as Row | undefined)?.assignedAgentIds) as unknown;
+  const mine = (id: unknown) => id === agent.id || agent.team.has(String(id ?? ""));
+  return mine(row.agentId) || (Array.isArray(pushed) && pushed.some(mine));
+}
 
 function visibleRow(key: string, row: Row, scope: Extract<Scope, { all: false }>, ctx: Ctx): boolean {
   switch (key) {
@@ -133,17 +144,23 @@ function visibleRow(key: string, row: Row, scope: Extract<Scope, { all: false }>
     case "accessPoints":
       return (!!row.routerIp && scope.routers.has(String(row.routerIp))) || (!!row.siteId && scope.sites.has(String(row.siteId)));
     case "activeUsers":
+      // An agent: the customers on their own vouchers, not everyone on the router.
+      if (scope.agent) return !!ctx.codes?.has(String(row.voucherUsername ?? "").trim().toLowerCase());
       return !!row.routerIp && scope.routers.has(String(row.routerIp));
     case "packages":
       return row.applyToAllSites === true || (!!row.applySiteId && scope.sites.has(String(row.applySiteId))) || touches(row.routerIps, scope);
     case "voucherBatches":
+      if (scope.agent) return agentOwns(row, scope.agent);
+      return touches(row.routerIps, scope);
     case "voucherPresets":
       return touches(row.routerIps, scope);
     case "salesHistory":
+      if (scope.agent) return agentOwns(row, scope.agent) || ctx.batches.has(String(row.batchId ?? ""));
       // Its batch may be gone: the record kept the batch's routers.
       if (row.soldBatch) return touches((row.soldBatch as Row).routerIps, scope);
       return row.batchId ? ctx.batches.has(String(row.batchId)) : ctx.packages.has(String(row.packageName ?? ""));
     case "vouchers":
+      if (scope.agent) return agentOwns(row, scope.agent) || ctx.batches.has(String(row.batchId ?? ""));
       return row.batchId ? ctx.batches.has(String(row.batchId)) : ctx.packages.has(String(row.packageName ?? ""));
     default:
       return true;
@@ -176,18 +193,22 @@ function context(scope: Extract<Scope, { all: false }>, me?: string): Ctx {
     const v = getState(k)?.value;
     return Array.isArray(v) ? (v as Row[]) : [];
   };
+  const batchesSeen = new Set(list("voucherBatches").filter((b) => visibleRow("voucherBatches", b, scope, { batches: new Set(), packages: new Set() })).map((b) => String(b.id)));
   const none: Ctx = { batches: new Set<string>(), packages: new Set<string>() };
   return {
-    batches: new Set(list("voucherBatches").filter((b) => visibleRow("voucherBatches", b, scope, none)).map((b) => String(b.id))),
+    batches: batchesSeen,
     packages: new Set(list("packages").filter((p) => visibleRow("packages", p, scope, none)).map((p) => String(p.name ?? ""))),
     agents: new Set(list("agents").filter((a) => visibleRow("agents", a, scope, none)).map((a) => String(a.id))),
     me,
+    ...(scope.agent ? { codes: new Set(list("vouchers").filter((v) => v?.code && (agentOwns(v, scope.agent!) || batchesSeen.has(String(v.batchId ?? "")))).map((v) => String(v.code).trim().toLowerCase())) } : {}),
   };
 }
 
 /**
  * An agent works on their own router only (one router per agent), plus any extra routers the owner
  * gave them (routerIps on the agent). They see the site of those routers, but not its other routers.
+ * Of the vouchers, their customers and sales they see their own: made by them or pushed to them. With "See team
+ * sales" also those of the other agents on the same routers. Never the business's own.
  * The owner's built-in agent (isDefault) is the owner, so it is not limited.
  */
 export function agentScope(session: Session | null | undefined): Scope | null {
@@ -200,14 +221,21 @@ export function agentScope(session: Session | null | undefined): Scope | null {
   if (Array.isArray(agent.routerIps)) for (const ip of agent.routerIps) if (ip) routers.add(String(ip));
   const sites = new Set<string>();
   for (const r of routersList()) if (routers.has(String(r?.ip ?? "")) && r?.siteId) sites.add(String(r.siteId));
-  return { all: false, sites, routers };
+  // The owner's own profile is no team member: its vouchers are the business's.
+  const team = new Set((agent.permissions as Record<string, unknown> | undefined)?.["sales.viewTeam"] === "Allowed"
+    ? (list as Row[]).filter((a) => a?.id && a.id !== agent.id && a.isDefault !== true && [a.routerIp, ...(Array.isArray(a.routerIps) ? a.routerIps : [])].some((ip) => ip && routers.has(String(ip)))).map((a) => String(a.id))
+    : []);
+  return { all: false, sites, routers, agent: { id: String(agent.id), team } };
 }
 
 /** A saved list as someone with this scope may see it. */
 export function filterByScope(scope: Scope, key: string, value: unknown): unknown {
   if (scope.all || !SCOPED_KEYS.has(key) || !Array.isArray(value)) return value;
   const ctx = context(scope);
-  return (value as Row[]).filter((r) => r && visibleRow(key, r, scope, ctx));
+  const rows = (value as Row[]).filter((r) => r && visibleRow(key, r, scope, ctx));
+  // Who is online on the router: an agent gets their own customers only.
+  if (key === "routers" && scope.agent) return rows.map((r) => (Array.isArray(r.liveUsers) ? { ...r, liveUsers: r.liveUsers.filter((u) => ctx.codes!.has(String(u).trim().toLowerCase())) } : r));
+  return rows;
 }
 
 /** A saved list as this system user may see it. */
@@ -355,6 +383,8 @@ export function mergeByScope(scope: Scope, key: string, incoming: unknown, store
     .map((r): Row | null => {
       const before = oldById.get(idOf(key, r));
       let row = r;
+      // A batch an agent makes is their own, and it is the owner who pushes batches.
+      if (scope.agent && key === "voucherBatches") row = r = before ? { ...r, agentId: before.agentId, assignedAgentIds: before.assignedAgentIds } : { ...r, agentId: scope.agent.id, assignedAgentIds: [] };
       if (before && Array.isArray(before.routerIps) && Array.isArray(r.routerIps)) {
         const outside = (before.routerIps as unknown[]).filter((ip) => !scope.routers.has(String(ip)));
         const inside = (r.routerIps as unknown[]).filter((ip) => scope.routers.has(String(ip)));

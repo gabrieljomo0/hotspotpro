@@ -73,7 +73,7 @@ export function SoldVouchers({ sales, label }: { sales: AgentSale[]; label: stri
     return (
       <tr key={v.code} data-testid="sold-voucher" className="border-t border-line-soft hover:bg-soft/40 max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-3 max-md:px-4 max-md:py-3.5">
         <td className={`${cell} md:pl-5`}>
-          <Link href={voucherUsageHref(v.addedTo ?? v.code)} title="See its details: times, data used, devices and sites" className="font-mono text-base font-bold text-ink hover:underline">{v.addedTo ?? v.code}</Link>
+          <Link href={voucherUsageHref(v.renewalOf ?? v.code)} title="See its details: times, data used, devices and sites" className="font-mono text-base font-bold text-ink hover:underline">{v.renewalOf ?? v.code}</Link>
           <span className={small}>{[v.packageName, batch].filter(Boolean).join(" · ")}</span>
         </td>
         <td className={`${cell} max-md:text-right md:hidden`}><b className="block text-base text-ink">{money(amount)}</b>{free}</td>
@@ -99,7 +99,7 @@ export function SoldVouchers({ sales, label }: { sales: AgentSale[]; label: stri
         </td>
         <td className={cell}>
           {name("Status")}
-          <span className="flex items-center gap-1.5 text-sm font-semibold text-ink"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: state.color }} />{v.addedTo ? "Top-up" : state.label}</span>
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-ink"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: state.color }} />{v.renewalOf ? "Renewed" : v.addedTo ? `Added to ${v.addedTo}` : state.label}</span>
           {where && <span className={`${small} md:pl-4`}>{where}</span>}
         </td>
         <td className={`${cell} text-right font-bold text-ink max-md:hidden md:pr-5`}><span className="block">{money(amount)}</span>{free}</td>

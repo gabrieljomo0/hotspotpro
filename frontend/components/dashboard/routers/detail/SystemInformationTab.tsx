@@ -1,4 +1,5 @@
 "use client";
+import { safeLoginName } from "@/lib/loginName";
 
 // Everything shown on a router's "System Information" tab: quick stats,
 // status, connection health, WinBox access + uptime chart, a CPU/memory
@@ -27,14 +28,7 @@ const WARN_AT = 75;
 const OVERLOAD_AT = 90;
 
 function loginLabelFrom(dnsName?: string) {
-  return (
-    (dnsName || "")
-      .toLowerCase()
-      .replace(/[^a-z0-9.-]/g, "")
-      .replace(/^\.+|\.+$/g, "")
-      .replace(/\.{2,}/g, ".")
-      .slice(0, 48) || "wifi"
-  );
+  return safeLoginName(dnsName || "") || "wifi";
 }
 
 function uptimeSeries(hours: string[] | undefined, days: number) {

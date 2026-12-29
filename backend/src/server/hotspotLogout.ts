@@ -53,6 +53,8 @@ export function usedUpReleaseScript(user: string, mac: string): string {
     ...(m
       ? [
           `:do { /ip hotspot cookie remove [find where mac-address=${m}] } on-error={ }`,
+          // The router forgets the phone too, so its next question to the internet is answered with the login page.
+          `:do { /ip hotspot host remove [find where mac-address=${m}] } on-error={ }`,
           `:foreach hpM in={"/interface wifi";"/interface wifiwave2";"/interface wireless"} do={ :do { :local f [:parse ($hpM . " registration-table remove [find where mac-address=${m}]")]; $f } on-error={ } }`,
         ]
       : []),

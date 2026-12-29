@@ -5,6 +5,7 @@ import { AGENT_NEEDS, agentMayDo } from "@/server/agentCustomer";
 import { loyaltyFor, loyaltyKey, loyaltyProgress, spendReward } from "@/server/loyalty";
 import { addVoucher, findPackageByName, findVoucher, list, packageBytes, packageSeconds, uniqueCode, updateVoucher, voucherBytes, voucherStopBytes, voucherLimitBy, voucherSeconds, voucherUsesCalendar, type Pkg, type Vch } from "@/server/packages";
 import { letIn } from "@/server/letIn";
+import { addRenewalSale } from "@/server/renewalSale";
 import { usedBytes, usedSeconds } from "@/server/radius";
 import { staffMaySeeVoucher, staffOf, staffPerms } from "@/server/staff";
 import { setState } from "@/server/store";
@@ -14,7 +15,7 @@ import { allowMove, stopMove, oneHolder, voucherMoveOn } from "@/server/voucherM
 // What the owner (or an agent / system user who may) does for one customer. The voucher itself is changed
 // here, so the login page, cloud login and the router all follow it.
 //   POST { code, action: "extend", minutes } | { code, action: "topup", gb }
-//        { code, action: "renew" }  (one that ran out: its package's whole time and data again, from now)
+//        { code, action: "renew", count }  (one that ran out: its package's whole time and data again, from now; count: it was paid, so it is a sale)
 //        { code, action: "pause" | "resume" | "block" | "unblock" | "end" | "redeem" }
 //        { code, action: "move" }  (another phone may take this one-phone voucher, within a day; stop: true takes that back)
 //        { code, action: "package", packageName }  (time and data follow the new package; the past sale stays)
@@ -62,7 +63,7 @@ export async function POST(request: Request) {
   const session = sessionFromRequest(request);
   if (!session) return no("Not signed in.", 401);
   if (session.ro) return no("You are only viewing this business.", 403);
-  const body = (await request.json().catch(() => ({}))) as { code?: unknown; action?: unknown; minutes?: unknown; gb?: unknown; packageName?: unknown; stop?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { code?: unknown; action?: unknown; minutes?: unknown; gb?: unknown; packageName?: unknown; stop?: unknown; count?: unknown };
   const action = String(body.action ?? "");
   if (!Object.hasOwn(AGENT_NEEDS, action)) return no("Unknown action.", 400);
   const v = findVoucher(String(body.code ?? ""));
@@ -100,11 +101,13 @@ export async function POST(request: Request) {
     const cap = limitBy === "days" ? null : voucherBytes(v, pkg);
     const over = v.status === "Expired" || (calendar && !!v.expiresAtMs && v.expiresAtMs <= now) || (voucherStopBytes(v, pkg) !== null && used >= voucherStopBytes(v, pkg)!) || (!calendar && limitBy !== "data" && spent >= voucherSeconds(v, pkg));
     if (!over) return no("This voucher still has time and data. Add time or data instead.", 400);
+    // What an agent renews always counts; the business itself chooses.
+    const sale = addRenewalSale(v, pkg, body.count === true || session.role === "agent", now);
     const allSeconds = Math.max(v.extraSeconds ?? 0, spent) + packageSeconds(pkg);
     updateVoucher(v.code, {
       status: "Used" as const,
       changes: withChange(v, {
-        at: now, kind: "renew", bytesUsed: used, by,
+        at: now, kind: "renew", code: sale, bytesUsed: used, by,
         ...(calendar ? { seconds: packageSeconds(pkg), was: v.expiresAtMs ?? now, ends: now + packageSeconds(pkg) * 1000 } : limitBy === "data" ? {} : { seconds: allSeconds - spent, spent }),
         ...(cap === null ? {} : { bytes: (packageBytes(pkg) ?? 0) + Math.max(v.extraBytes ?? 0, used) - used }),
       }),

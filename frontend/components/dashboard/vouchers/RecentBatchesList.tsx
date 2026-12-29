@@ -9,24 +9,35 @@ import { money } from "../shared/currency";
 import type { VoucherBatch } from "../shared/types";
 import { BatchActions } from "./BatchActions";
 import { computeBatchSales } from "./batchSales";
+import { isUsedUp } from "./usedUp";
+
+type Show = "all" | "active" | "finished";
+const SHOW: [Show, string][] = [["all", "All"], ["active", "Active"], ["finished", "Finished"]];
 
 const batchPrice = (price: string) => {
   const n = Number(String(price ?? "").replace(/[^0-9.]/g, ""));
   return Number.isFinite(n) ? n : 0;
 };
 
-export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
+export function RecentBatchesList({ batches: all }: { batches: VoucherBatch[] }) {
+  const [show, setShow] = useState<Show>("all");
   const [expanded, setExpanded] = useState(false);
   const { vouchers } = useDashboard();
   // Batches ticked for the Actions menu. Ids of batches no longer listed are ignored.
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
 
-  if (batches.length === 0) {
+  if (all.length === 0) {
     return null;
   }
 
+  // Finished: every voucher of the batch was used up or has expired.
+  const working = new Set(vouchers.filter((v) => v.batchId && !isUsedUp(v)).map((v) => v.batchId));
+  const isFinished = (b: VoucherBatch) => b.count > 0 && !working.has(b.id);
+  const finished = all.filter(isFinished).length;
+  const batches = show === "all" ? all : all.filter((b) => isFinished(b) === (show === "finished"));
+
   const selected = batches.filter((b) => picked.has(b.id));
-  const allPicked = selected.length === batches.length;
+  const allPicked = batches.length > 0 && selected.length === batches.length;
   const selectedVouchers = selected.reduce((sum, b) => sum + b.count, 0);
 
   function toggle(id: string) {
@@ -53,7 +64,7 @@ export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
           <Layers size={16} className="text-ink" />
           <h3 className="text-sm font-bold text-ink">Batches</h3>
           <span className="rounded-full bg-soft px-2 py-0.5 text-xs font-bold text-muted">
-            {batches.length}
+            {all.length}
           </span>
         </span>
         <ChevronDown
@@ -77,6 +88,13 @@ export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
             />
             Select all
           </label>
+          <span className="flex rounded-lg bg-soft p-0.5" role="radiogroup" aria-label="Which batches">
+            {SHOW.map(([id, label]) => (
+              <button key={id} type="button" role="radio" aria-checked={show === id} data-testid={`batches-${id}`} onClick={() => { setShow(id); setPicked(new Set()); }} className={`rounded-md px-3 py-1 text-xs font-semibold ${show === id ? "bg-surface text-ink shadow-sm" : "text-muted"}`}>
+                {label} {id === "all" ? all.length : id === "finished" ? finished : all.length - finished}
+              </button>
+            ))}
+          </span>
           {selected.length > 0 && (
             <span className="text-xs text-muted">
               {selected.length} selected · {selectedVouchers} voucher{selectedVouchers === 1 ? "" : "s"}
@@ -88,6 +106,7 @@ export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
 
       {expanded && (
         <div className="max-h-[420px] divide-y divide-line-soft overflow-y-auto border-t border-line-soft">
+          {batches.length === 0 && <p className="px-5 py-8 text-center text-sm text-muted">{show === "finished" ? "No batch is finished yet. A batch comes here when all its vouchers are used up." : "All batches are finished."}</p>}
           {batches.map((batch) => {
             const sales = computeBatchSales(batch, vouchers);
             return (

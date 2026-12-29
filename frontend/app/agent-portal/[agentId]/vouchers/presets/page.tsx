@@ -176,6 +176,7 @@ export default function AgentVoucherPresetsPage({
             assignedAgentIds: [],
             loginMethod: preset.loginMethod,
             actingAgentId: agent.id,
+            agentSide: agent.isDefault === true,
           });
           if (!batch) return;
           router.push(`/agent-portal/${agentId}/vouchers/batch/${batch.id}`);

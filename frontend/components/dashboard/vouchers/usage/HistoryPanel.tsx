@@ -6,12 +6,17 @@
 import { dataText } from "@/lib/dataSize";
 import { dateTimeText } from "@/lib/dates";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import Link from "next/link";
+import { voucherUsageHref } from "@/components/dashboard/active-users/ActiveUserActionsMenu";
+import { CountedCell, type Counted } from "./Counted";
 import { duration } from "./time";
 
 type Share = { given: number; used: number | null; lost: number | null; left: number };
 export type HistoryRow = {
   kind: "original" | "extend" | "data" | "renew" | "bought" | "package"; auto?: boolean; at: number | null; by?: string; packageName?: string;
   from: number | null; to: number | null; before: number | null; time: Share | null; data: Share | null; hadSeconds?: number; hadBytes?: number;
+  /** The voucher that was added, or the sale of this renewal. */
+  code?: string; sale?: Counted | null;
 };
 
 const NAME: Record<HistoryRow["kind"], string> = { original: "Original", extend: "Extended", data: "Data added", renew: "Renewed", bought: "Bought more", package: "Package changed" };
@@ -27,11 +32,12 @@ function about(r: HistoryRow): string[] {
   ];
 }
 
-export function HistoryPanel({ rows }: { rows: HistoryRow[] }) {
+export function HistoryPanel({ rows, onChanged }: { rows: HistoryRow[]; onChanged: () => void }) {
   if (!rows.length) return null;
   const time = rows.some((r) => r.time), data = rows.some((r) => r.data), ends = rows.some((r) => r.to);
   const cell = (s: Share | null, key: keyof Share, text: (n: number) => string) => (!s ? "" : s[key] === null ? "Not recorded" : text(s[key]!));
-  const heads = [...(time ? ["Time given", "Used", "Lost", "Left"] : []), ...(ends ? ["Until"] : []), ...(data ? ["Data given", "Data used", "Data left"] : [])];
+  const sales = rows.some((r) => r.sale);
+  const heads = [...(time ? ["Time given", "Used", "Lost", "Left"] : []), ...(ends ? ["Until"] : []), ...(data ? ["Data given", "Data used", "Data left"] : []), ...(sales ? ["In the revenue"] : [])];
   return (
     <article className="mb-6 overflow-hidden rounded-2xl border border-line bg-surface" data-testid="usage-history">
       <h3 className="flex items-center gap-1.5 border-b border-line px-5 py-4 text-lg font-bold text-ink">
@@ -44,7 +50,7 @@ export function HistoryPanel({ rows }: { rows: HistoryRow[] }) {
           <tbody className="divide-y divide-line-soft">
             {rows.map((r, i) => (
               <tr key={i} className="align-top text-ink-2" data-testid={`history-${r.kind}`}>
-                <td className="py-3 pl-5 pr-4"><span className="font-bold text-ink">{changeName(r.kind, r.auto)}</span>{about(r).map((line) => <span key={line} className="block text-xs text-muted">{line}</span>)}</td>
+                <td className="py-3 pl-5 pr-4"><span className="font-bold text-ink">{r.kind === "bought" && r.code ? <>Added <Link href={voucherUsageHref(r.code)} className="font-mono hover:underline">{r.code}</Link></> : changeName(r.kind, r.auto)}</span>{about(r).map((line) => <span key={line} className="block text-xs text-muted">{line}</span>)}</td>
                 {time && <>
                   <td className="whitespace-nowrap py-3 pr-4 font-semibold text-ink">{r.kind !== "original" && r.time ? "+" : ""}{cell(r.time, "given", duration)}</td>
                   <td className="whitespace-nowrap py-3 pr-4">{cell(r.time, "used", duration)}</td>
@@ -57,6 +63,7 @@ export function HistoryPanel({ rows }: { rows: HistoryRow[] }) {
                   <td className="whitespace-nowrap py-3 pr-4">{cell(r.data, "used", dataText)}</td>
                   <td className="whitespace-nowrap py-3 pr-4">{cell(r.data, "left", dataText)}</td>
                 </>}
+                {sales && <td className="py-3 pr-4">{r.sale && <CountedCell sale={r.sale} onChanged={onChanged} />}</td>}
               </tr>
             ))}
           </tbody>

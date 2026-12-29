@@ -9,11 +9,13 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { CONFIRM_EVENT, setHostMounted, type ConfirmRequest } from "./askConfirm";
 
 export function ConfirmHost() {
+  const [ticked, setTicked] = useState(false);
   const [request, setRequest] = useState<ConfirmRequest | null>(null);
 
   useEffect(() => {
     setHostMounted(true);
     function onAsk(event: Event) {
+      setTicked((event as CustomEvent<ConfirmRequest>).detail.tick?.on === true);
       setRequest((current) => {
         current?.resolve(false);
         return (event as CustomEvent<ConfirmRequest>).detail;
@@ -34,7 +36,7 @@ export function ConfirmHost() {
   const rest = cut >= 0 ? request.message.slice(cut + 1).trim() : "";
 
   function answer(ok: boolean) {
-    request?.resolve(ok);
+    request?.resolve(ok, ticked);
     setRequest(null);
   }
 
@@ -49,6 +51,12 @@ export function ConfirmHost() {
         confirmLabel={request.confirmLabel ?? "Yes, continue"}
         code={request.code}
         calm={request.calm}
+        extra={request.tick && (
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-ink">
+            <input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} data-testid="confirm-tick" className="h-5 w-5 accent-focus" />
+            {request.tick.label}
+          </label>
+        )}
         onConfirm={() => answer(true)}
         onCancel={() => answer(false)}
       />

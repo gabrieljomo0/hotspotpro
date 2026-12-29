@@ -56,7 +56,6 @@ export async function POST(request: Request) {
     if (action === "free") {
       if (v.saleType === "Giveaway" || v.saleType === "Free Trial") return "already free";
       if (v.saleType === "Online") return "paid online";
-      if (v.addedTo) return "added to another voucher";
       if (v.status === "Expired" && !v.activatedAtMs && !v.usedAtMs) return "expired without being used";
       // Marked as sold by hand and not used yet: that was no sale, so it is an unused voucher again.
       const waiting = v.soldByHandMs && !v.activatedAtMs && v.status === "Used";
@@ -77,13 +76,15 @@ export async function POST(request: Request) {
       return !pkg || packageBytes(pkg) === null || voucherLimitBy(v) === "days" ? "with unlimited data" : { ...v, extraBytes: (v.extraBytes ?? 0) + Math.round(gb * GB), changes: withChange(v, { at: now, kind: "data", bytes: Math.round(gb * GB), by }) };
     }
     const batch = v.batchId ? batches.get(v.batchId) : undefined;
-    if (v.agentId === agent!.id) return "already with this agent";
+    const side = (v as { agentSide?: boolean }).agentSide === true;
+    if (v.agentId === agent!.id && (!agent!.isDefault || side)) return "already with this agent";
     // Those count for the agent the whole batch was given to, or were paid from a wallet.
     if (batch?.assignedAgentIds?.length) return "in a batch already pushed to an agent";
     if ((batch?.walletCharged ?? 0) > 0) return "already paid by an agent";
     const own = [agent!.routerIp, ...(agent!.routerIps ?? [])].filter(Boolean);
     if (!agent!.isDefault && batch?.routerIps?.length && !batch.routerIps.some((ip) => own.includes(ip))) return "for a router this agent is not on";
-    return { ...v, agentId: agent!.id };
+    // The owner's own profile has the id of the business: only the mark puts it on the agent side.
+    return { ...v, agentId: agent!.id, agentSide: agent!.isDefault ? true : undefined } as Vch;
   };
 
   const next = list<Vch>("vouchers").map((v) => {
@@ -94,8 +95,19 @@ export async function POST(request: Request) {
     changed.push(v.code);
     return to;
   });
+  // Renewals are sales without a voucher of their own (see renewalSale.ts): only counted or not.
+  const past = list<Vch & { renewalOf?: string }>("salesHistory");
+  const pastNext = action !== "free" && action !== "paid" ? past : past.map((v) => {
+    if (!v?.renewalOf || !codes.has(v.code.toLowerCase())) return v;
+    if (staff && !staffMaySeeVoucher(staff, v as unknown as Record<string, unknown>, true)) return v;
+    const to = change(v);
+    if (typeof to === "string") { skip(to); return v; }
+    changed.push(v.code);
+    return to;
+  });
   const skipped = [...why].map(([reason, n]) => `${n} ${reason}`).join(", ");
   if (!changed.length) return no(skipped ? `Nothing was changed: ${skipped}.` : "Those vouchers are no longer in the list.", 409);
+  if (pastNext.some((v, i) => v !== past[i])) setState("salesHistory", pastNext, "server");
   setState("vouchers", next, "server");
   const what = changed.length === 1 ? `voucher ${changed[0]}` : `${changed.length} ${action === "free" || action === "paid" ? "" : "unused "}vouchers`;
   logActivity(`${DONE[action]}: ${what}${agent ? ` (${agent.name ?? agent.id})` : action === "extend" ? ` (${lengthText(minutes)})` : action === "topup" ? ` (${gb} GB)` : ""}.`, "Voucher", null, now);

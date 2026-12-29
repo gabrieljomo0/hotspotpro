@@ -21,6 +21,8 @@ export type Change = {
   /** The package before a change of package, or the one that was bought. */
   packageName?: string;
   by?: string;
+  /** The voucher that was added, or the sale of this renewal: a voucher of its own in the lists. */
+  code?: string;
 };
 type Changed = { changes?: Change[]; extraSeconds?: number; extraBytes?: number };
 const KEEP = 40;
@@ -53,6 +55,8 @@ export type HistoryRow = {
   time: Share | null; data: Share | null;
   /** The original also holds this much that was added before additions were written down. */
   hadSeconds?: number; hadBytes?: number;
+  /** The voucher that was added, or the sale of this renewal. */
+  code?: string;
 };
 
 /** What was used comes off the oldest first. A renewal closes what was before it: what was left of that is lost. */
@@ -83,7 +87,7 @@ export function voucherHistory(v: {
   const row = (x: Partial<HistoryRow> & Pick<HistoryRow, "kind" | "at">): HistoryRow => ({ from: null, to: null, before: null, time: null, data: null, ...x });
   const rows = [
     row({ kind: "original", at: v.startedAt, ...(hadSeconds && v.limitBy !== "data" ? { hadSeconds } : {}), ...(hadBytes && v.packageBytes !== null ? { hadBytes } : {}) }),
-    ...changes.map((c) => row({ kind: c.kind, at: c.at, ...(c.auto ? { auto: true as const } : {}), ...(c.by ? { by: c.by } : {}), ...(c.packageName ? { packageName: c.packageName } : {}), before: c.was !== undefined ? Math.max(0, Math.round((c.was - c.at) / 1000)) : null })),
+    ...changes.map((c) => row({ kind: c.kind, at: c.at, ...(c.auto ? { auto: true as const } : {}), ...(c.by ? { by: c.by } : {}), ...(c.packageName ? { packageName: c.packageName } : {}), ...(c.code ? { code: c.code } : {}), before: c.was !== undefined ? Math.max(0, Math.round((c.was - c.at) / 1000)) : null })),
   ];
 
   // Time

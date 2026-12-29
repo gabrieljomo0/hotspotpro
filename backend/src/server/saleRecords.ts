@@ -119,7 +119,7 @@ export function pastSales(next: unknown, previous: unknown, history: unknown, ba
     const batch = v.batchId ? batchOf.get(String(v.batchId)) : undefined;
     added.push({
       code: v.code, password: null, packageName: v.packageName, status: "Used", saleType: v.saleType, delivery: v.delivery,
-      usedByCustomerId: null, redeemerPhone: v.redeemerPhone ?? null, agentId: v.agentId, batchId: v.batchId ?? null,
+      usedByCustomerId: null, redeemerPhone: v.redeemerPhone ?? null, agentId: v.agentId, ...(v.agentSide ? { agentSide: true } : {}), batchId: v.batchId ?? null,
       generatedAt: v.generatedAt, generatedAtMs: v.generatedAtMs, usedAtMs: v.usedAtMs ?? v.activatedAtMs ?? v.generatedAtMs,
       ...(v.activatedAtMs ? { activatedAtMs: v.activatedAtMs } : {}),
       ...(typeof v.soldPrice === "number" ? { soldPrice: v.soldPrice } : {}),

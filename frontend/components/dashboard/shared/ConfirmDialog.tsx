@@ -17,6 +17,7 @@ export function ConfirmDialog({
   onCancel,
   code,
   calm = false,
+  extra,
 }: {
   open: boolean;
   title: string;
@@ -31,6 +32,8 @@ export function ConfirmDialog({
   code?: string;
   /** Nothing is taken away or switched off: a plain question instead of a red warning. */
   calm?: boolean;
+  /** A choice that goes with it, under the points. */
+  extra?: ReactNode;
 }) {
   const [typed, setTyped] = useState("");
   const codeOk = !code || typed.trim() === code;
@@ -89,6 +92,8 @@ export function ConfirmDialog({
           </div>
         </div>
         )}
+
+        {extra && <div className="px-6 pb-5">{extra}</div>}
 
         {code && (
           <div className="px-6 pb-5 text-sm" data-testid="confirm-code">

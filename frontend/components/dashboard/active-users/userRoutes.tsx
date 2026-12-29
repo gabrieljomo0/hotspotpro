@@ -10,7 +10,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { useDashboard } from "../context/DashboardContext";
 import type { ActiveUser } from "../data/dashboard-data";
 import type { AgentProfile } from "../shared/types";
-import { getScopedUsers } from "../../agent-portal/realData";
+import { getAgentUsers } from "../../agent-portal/realData";
 import { userActionHref } from "./userLinks";
 
 export type UserAction =
@@ -78,7 +78,7 @@ export function canAgentDo(agent: AgentProfile, action: UserAction) {
 }
 
 export function AgentUserRoutes({ agent, children }: { agent: AgentProfile; children: ReactNode }) {
-  const { routers } = useDashboard();
+  const { vouchers, voucherBatches } = useDashboard();
   const value: UserRoutes = {
     isAgent: true,
     href: (userId, action) => {
@@ -87,7 +87,7 @@ export function AgentUserRoutes({ agent, children }: { agent: AgentProfile; chil
     },
     listHref: `/agent-portal/${agent.id}/users`,
     can: (action) => canAgentDo(agent, action),
-    scopeUsers: (users) => getScopedUsers(users, routers, agent.routerIp),
+    scopeUsers: (users) => getAgentUsers(users, vouchers, voucherBatches, agent),
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

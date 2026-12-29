@@ -1,3 +1,4 @@
+import { safeLoginName } from "../../../lib/loginName";
 // Shared WinBox paste command: download full HotspotPro setup and import it
 // so old hotspot / WiFi config is replaced with the captive-portal layout.
 
@@ -7,12 +8,7 @@ export function cleanReprovisionSsid(value: string) {
 
 /** Prefer typed DNS name; otherwise first 4 letters of the router name (WinBox Server Profiles). */
 export function loginDnsFromRouter(routerName?: string, dnsName?: string) {
-  const typed = (dnsName || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9.-]/g, "")
-    .replace(/^\.+|\.+$/g, "")
-    .replace(/\.{2,}/g, ".")
-    .slice(0, 48);
+  const typed = safeLoginName(dnsName || "");
   if (typed) return typed;
   return (routerName || "").toLowerCase().replace(/[^a-z]/g, "").slice(0, 4) || "wifi";
 }

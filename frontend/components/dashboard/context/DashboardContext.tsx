@@ -36,6 +36,7 @@ import type { RouterTaskKind } from "../routers/routerTasks";
 import { reconcileBatchesFromVouchers } from "../vouchers/reconcileBatches";
 import { loginMethodForRouterIps } from "../vouchers/voucherLoginFromPortal";
 import { VOUCHER_BATCH_MAX, FREE_TRIAL_TOTAL_MAX, capFreeQuantity, freeTrialRemaining, isFreePackage, resolveVoucherQuantity } from "../vouchers/voucherQuantity";
+import { sellingRouterIps } from "../agents/agentOwns";
 import { normalizeVoucherRouterIps } from "../vouchers/voucherRouterScope";
 import {
   createContext,
@@ -188,7 +189,8 @@ type DashboardContextValue = {
   toggleDisconnectUser: (userId: string) => Promise<boolean>;
   toggleBlockUser: (userId: string) => Promise<boolean>;
   extendUserAccess: (userId: string, extension: string) => Promise<boolean>;
-  renewUser: (userId: string) => Promise<boolean>;
+  /** `count`: the renewal was paid, so it is added to the revenue. */
+  renewUser: (userId: string, count: boolean) => Promise<boolean>;
   topUpUserData: (userId: string, extraGb: number) => Promise<boolean>;
   dataRemainingMb: Record<string, number>;
   changeUserPackage: (userId: string, newPackage: string) => Promise<boolean>;
@@ -411,7 +413,7 @@ type DashboardContextValue = {
   /** Vouchers nobody has signed in with yet, one or many in one save. Resolves to whether any changed. */
   voucherAction: (codes: string[], action: UnusedVoucherAction, extra?: { minutes?: number; gb?: number; agentId?: string }) => Promise<boolean>;
   /** The same action on several vouchers, unused ones and ones customers are on together; one message at the end. */
-  vouchersAction: (codes: string[], action: VouchersAction, extra?: { minutes?: number; gb?: number; packageName?: string }) => Promise<void>;
+  vouchersAction: (codes: string[], action: VouchersAction, extra?: { minutes?: number; gb?: number; packageName?: string; count?: boolean }) => Promise<void>;
   /** Send a voucher to a phone by SMS (admin, or an agent when SMS sales are on). Resolves to the result. */
   sendVoucherSms: (code: string, phone: string) => Promise<{ ok: boolean; message: string }>;
   bulkAssignVouchersToBatch: (codes: string[], batchRef: string | null) => void;
@@ -451,6 +453,8 @@ type DashboardContextValue = {
     pruneEnabled?: boolean;
     pruneAfterDays?: number;
     actingAgentId?: string;
+    /** Made in the owner's own agent portal (see agentOwns.ts). */
+    agentSide?: boolean;
     // Only for a single voucher: the username (code) and/or password the
     // person creating it wants, instead of auto-generated ones. Agents can
     // only use these when the organization allows custom credentials.
@@ -1734,10 +1738,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   }
 
   /** One that ran out: its package's whole time and data again, from now. */
-  function renewUser(userId: string): Promise<boolean> {
-    return customerAction(userId, "renew").then((done) => {
+  function renewUser(userId: string, count: boolean): Promise<boolean> {
+    return customerAction(userId, "renew", { count }).then((done) => {
       if (!done) return false;
-      showToast(`Voucher ${userId} renewed.`);
+      showToast(`Voucher ${userId} renewed${count ? " and counted in the revenue" : ", not counted in the revenue"}.`);
       logActivity("User", `Renewed ${userId}.`);
       return true;
     });
@@ -2049,6 +2053,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     // but the agent portal passes its own agent so vouchers, wallet and
     // "created by" all land on the right person.
     actingAgentId?: string;
+    agentSide?: boolean;
     customCode?: string;
     customPassword?: string;
     appendToBatchId?: string;
@@ -2069,7 +2074,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     const rules = policyForAgent(agents.find((a) => a.id === actingId), hotspotPolicySettings);
     const pricePerVoucher = rules.agentResellingEnabled ? agentPriceFor(pkg, rules) : moneyOf(pkg?.price);
     // Addresses of routers that no longer exist must not stick on the batch.
-    const knownRouterIps = normalizeVoucherRouterIps(input.routerIps, routers);
+    const chosenRouterIps = normalizeVoucherRouterIps(input.routerIps, routers);
+    // None of them exists any more: the business's own routers, so the login is the one customers see there.
+    const knownRouterIps = chosenRouterIps.some((ip) => routers.some((r) => r.ip === ip)) ? chosenRouterIps : sellingRouterIps({ isDefault: true }, routers);
     // Routers that are not paid get no vouchers; the others in the same batch do.
     const scopedRouterIps = knownRouterIps.filter((ip) => !isRouterUnpaid(ip));
     if (knownRouterIps.length > 0 && scopedRouterIps.length === 0) {
@@ -2237,6 +2244,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       generatedAt: now,
       generatedAtMs: Date.now(),
       agentId: actingId,
+      ...(input.agentSide ? { agentSide: true } : {}),
       batchId,
       limitBy,
       countFrom,
@@ -2288,6 +2296,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           createdAtMs: Date.now(),
           codes,
           agentId: actingId,
+          ...(input.agentSide ? { agentSide: true } : {}),
           routerIps: scopedRouterIps,
           assignedAgentIds: input.assignedAgentIds,
           hiddenFromAdmin: false,
@@ -2641,7 +2650,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   }
 
   /** Unused vouchers go in one save, customers one by one (each phone is signed in again with its new limits). */
-  async function vouchersAction(codes: string[], action: VouchersAction, extra: { minutes?: number; gb?: number; packageName?: string } = {}) {
+  async function vouchersAction(codes: string[], action: VouchersAction, extra: { minutes?: number; gb?: number; packageName?: string; count?: boolean } = {}) {
     const wanted = new Set(codes);
     const chosen = vouchers.filter((v) => wanted.has(v.code));
     const unused = chosen.filter((v) => v.status === "Available");

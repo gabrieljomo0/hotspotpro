@@ -20,6 +20,8 @@ import { X, Sparkles, Wallet, Plus, Router as RouterIcon, ShieldAlert } from "lu
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { REQUIRE_COMPLETE_PROFILE_FOR_VOUCHERS, creatorPackageNames, getSellablePackages, isAgentProfileComplete, missingProfileFields } from "@/components/dashboard/agents/agentPackages";
+import { sellingRouterIps } from "@/components/dashboard/agents/agentOwns";
+import { BATCH_NAME_MAX } from "@/components/dashboard/vouchers/batchName";
 import { settingsOf, validateCustomCredentials } from "@/components/dashboard/agents/agentSettings";
 import type {
   AgentProfile,
@@ -54,6 +56,7 @@ export function AgentGenerateVouchersModal({
   const hotspotPolicySettings = policyForAgent(agent, businessPolicy);
 
   const [chosenPackage, setChosenPackage] = useState("");
+  const [batchName, setBatchName] = useState("");
   const [limitBy, setLimitBy] = useState<VoucherLimitBy>("both");
   const [countFrom, setCountFrom] = useState<VoucherCountFrom>("signin");
   const [quantity, setQuantity] = useState<number | "">(VOUCHER_BATCH_DEFAULT);
@@ -116,7 +119,8 @@ export function AgentGenerateVouchersModal({
   const selected = packages.find((p) => p.name === packageName);
 
   const canCreatePackage = agent.permissions["packages.create"] === "Allowed";
-  const router = routers.find((r) => r.ip === agent.routerIp);
+  const [routerIp = null, ...otherIps] = sellingRouterIps(agent, routers);
+  const router = routers.find((r) => r.ip === routerIp);
   const routerName = router ? router.name.split(" (")[0] : null;
 
   const maxAffordable =
@@ -129,12 +133,12 @@ export function AgentGenerateVouchersModal({
   const maxQty = reselling ? Math.min(VOUCHER_BATCH_MAX, Math.max(minQty, hotspotPolicySettings.voucherMaxQuantity || VOUCHER_BATCH_MAX)) : VOUCHER_BATCH_MAX;
   const quantityValid = resolvedQuantity >= minQty && resolvedQuantity <= maxQty;
 
-  const unpaid = isUnpaid(agent.routerIp ?? "");
+  const unpaid = isUnpaid(routerIp ?? "");
   const blocker =
     unpaid
       ? "This router is switched off for now, so no vouchers can be made for it. Ask your admin."
-      : agent.routerIp === null
-      ? "You haven't been assigned a router yet — ask admin to assign one."
+      : routerIp === null
+      ? "You have no working router yet. Ask your admin to give you one."
       : !packageName
         ? null
         : reselling && !quantityValid
@@ -153,36 +157,40 @@ export function AgentGenerateVouchersModal({
     ? validateCustomCredentials(customCode, customPassword, vouchers.map((voucher) => voucher.code))
     : ({ ok: true } as const);
 
-  const portalLogin = agent.routerIp
-    ? loginMethodForRouterIps([agent.routerIp], getCaptivePortalConfig)
+  const portalLogin = routerIp
+    ? loginMethodForRouterIps([routerIp], getCaptivePortalConfig)
     : ({ ok: false, message: "No router assigned." } as const);
+  // One batch has one kind of login: other routers take part when theirs is the same.
+  const routerIps = [routerIp, ...otherIps].filter((ip): ip is string => ip !== null && portalLogin.ok && !isUnpaid(ip) && loginMethodForRouterIps([routerIp ?? ip, ip], getCaptivePortalConfig).ok);
   const loginMethod = portalLogin.ok ? portalLogin.loginMethod : "code";
   const canSubmit =
-    !!packageName && quantityValid && agent.routerIp !== null && !unpaid && !overWallet && customCheck.ok && portalLogin.ok;
+    !!packageName && quantityValid && routerIp !== null && !unpaid && !overWallet && customCheck.ok && portalLogin.ok;
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!canSubmit || agent.routerIp === null || !portalLogin.ok) return;
+    if (!canSubmit || routerIp === null || !portalLogin.ok) return;
 
     const batch = generateVoucherBatch({
       packageName,
-      reference: "",
+      reference: batchName,
       quantity: resolvedQuantity,
       codeFormat,
       codeLength: 6,
       prefix: "",
       note: "",
       isGiveaway: false,
-      routerIps: [agent.routerIp],
+      routerIps,
       assignedAgentIds: [],
       loginMethod,
       limitBy: selected?.limitBy ?? limitBy,
       countFrom: selected?.countFrom ?? countFrom,
       actingAgentId: agent.id,
+      agentSide: agent.isDefault === true,
       ...(canCustomize ? { customCode, customPassword } : {}),
     });
 
     if (batch) {
+      setBatchName("");
       setCustomCode("");
       setCustomPassword("");
       onGenerated(batch.id);
@@ -290,6 +298,18 @@ export function AgentGenerateVouchersModal({
           </label>
 
           <label className="block">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">Batch name</span>
+            <input
+              value={batchName}
+              maxLength={BATCH_NAME_MAX}
+              onChange={(event) => setBatchName(event.target.value)}
+              placeholder="Leave empty for an automatic name"
+              data-testid="agent-batch-name"
+              className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus"
+            />
+          </label>
+
+          <label className="block">
             <span className="mb-2 block text-sm font-semibold text-ink-2">
               Code Format <span className="text-red-500">*</span>
             </span>
@@ -350,7 +370,7 @@ export function AgentGenerateVouchersModal({
             <p className="flex items-center gap-1.5 text-xs text-faint">
               <RouterIcon size={12} />
               These vouchers will work on{" "}
-              {agentSettings.allowViewAssignedRouters ? routerName : "your assigned router"}.
+              {agentSettings.allowViewAssignedRouters ? routers.filter((r) => routerIps.includes(r.ip)).map((r) => r.name).join(", ") || routerName : "your assigned router"}.
             </p>
           )}
 

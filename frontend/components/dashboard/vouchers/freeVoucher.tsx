@@ -11,7 +11,7 @@ import { isFreeVoucher, wasUsed } from "../shared/sale";
 import type { Voucher } from "../shared/types";
 
 /** Online ones were paid for with real money; one that expired unused was never a sale. */
-export const canBeFree = (v: Voucher) => !isFreeVoucher(v) && v.saleType !== "Online" && !v.addedTo && !v.removedAtMs && (v.status === "Available" || wasUsed(v));
+export const canBeFree = (v: Voucher) => !isFreeVoucher(v) && v.saleType !== "Online" && !v.removedAtMs && (v.status === "Available" || wasUsed(v));
 /** Only what was marked by hand goes back: a voucher made as a giveaway stays one. */
 export const canCountAgain = (v: Voucher) => !!v.freeByHand;
 

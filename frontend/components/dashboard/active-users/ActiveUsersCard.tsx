@@ -15,6 +15,7 @@ import { useDashboard } from "../context/DashboardContext";
 import { ActiveUserActionsMenu } from "./ActiveUserActionsMenu";
 import { customerIdFor, getUserId } from "./userLinks";
 import { connectionStatus, endsText, routerForUser } from "./sessionInsights";
+import { agentsOf } from "../agents/agentOwns";
 import { useDashboardScope } from "../overview/useDashboardScope";
 
 type StatusFilter = "All" | "Online" | "Offline" | "Paused" | "Disconnected" | "Blocked";
@@ -66,6 +67,10 @@ export function ActiveUsersCard({
     extendUserAccess,
     showToast,
     hotspotPolicySettings,
+    vouchers,
+    voucherBatches,
+    agents,
+    currentAgent,
   } = useDashboard();
   const idPrefix = hotspotPolicySettings.customerIdPrefix;
 
@@ -73,7 +78,18 @@ export function ActiveUsersCard({
   // filter; the full Users and Active Sessions pages show everyone and have
   // their own router filter.
   const { users: filteredUsers } = useDashboardScope();
-  const users = expanded ? allUsers : filteredUsers;
+  const everyone = expanded ? allUsers : filteredUsers;
+  // Whose customers: the business's own, or an agent's (they signed in with a voucher made by or pushed to that agent).
+  const [ownerFilter, setOwnerFilter] = useState("All");
+  const batchById = new Map(voucherBatches.map((b) => [b.id, b]));
+  const voucherOf = new Map(vouchers.map((v) => [v.code.toLowerCase(), v]));
+  const sellersOf = new Map(everyone.map((u) => [u, agentsOf(voucherOf.get(u.voucherUsername.toLowerCase()), batchById)]));
+  const ofOwner = (owner: string) => everyone.filter((u) => {
+    const sellers = sellersOf.get(u) ?? [];
+    return owner === "All" || (owner === "business" ? !sellers.length : owner === "agents" ? sellers.length > 0 : sellers.includes(owner));
+  });
+  const users = ofOwner(ownerFilter);
+  const showOwners = currentAgent.isDefault && (agents.some((a) => !a.isDefault) || ofOwner("agents").length > 0);
 
   const [open, setOpen] = useState(false); // the whole list, on the dashboard
   const [menuRect, setMenuRect] = useState<DOMRect | null>(null);
@@ -217,7 +233,7 @@ export function ActiveUsersCard({
         <span className="text-faint">= {users.length} total</span>
       </div>
 
-      {users.length > 0 && (
+      {everyone.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 py-3">
           <div className="relative">
             <Search
@@ -266,6 +282,23 @@ export function ActiveUsersCard({
             )}
           </select>
 
+          {showOwners && (
+            <select
+              value={ownerFilter}
+              onChange={(event) => setOwnerFilter(event.target.value)}
+              aria-label="Whose customers"
+              data-testid="users-owner"
+              className="h-9 rounded-lg border border-line bg-surface px-3 text-xs outline-none focus:border-focus"
+            >
+              <option value="All">Everyone on the network ({everyone.length})</option>
+              <option value="business">Business ({ofOwner("business").length})</option>
+              <option value="agents">All agents ({ofOwner("agents").length})</option>
+              {agents.filter((a) => !a.isDefault || ofOwner(a.id).length > 0).map((a) => (
+                <option key={a.id} value={a.id}>{a.name}{a.isDefault ? ", agent portal" : ""} ({ofOwner(a.id).length})</option>
+              ))}
+            </select>
+          )}
+
           <select
             value={packageFilter}
             onChange={(event) => setPackageFilter(event.target.value)}
@@ -279,7 +312,7 @@ export function ActiveUsersCard({
             ))}
           </select>
 
-          {(query || statusFilter !== "All" || routerFilter !== "All" || packageFilter !== "All") && (
+          {(query || statusFilter !== "All" || routerFilter !== "All" || packageFilter !== "All" || ownerFilter !== "All") && (
             <button
               type="button"
               onClick={() => {
@@ -287,6 +320,7 @@ export function ActiveUsersCard({
                 setStatusFilter("All");
                 setRouterFilter("All");
                 setPackageFilter("All");
+                setOwnerFilter("All");
               }}
               className="h-9 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-muted hover:bg-surface"
             >

@@ -1,4 +1,5 @@
 "use client";
+import { madeByAgent } from "@/components/dashboard/agents/agentOwns";
 import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 import { policyForAgent } from "@/components/dashboard/agents/portalRules";
 
@@ -70,10 +71,10 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
   // Own batches always; batches the admin pushed only if the agent may see them.
   const canSeeAssigned = agent.permissions["voucher.viewAssignedByAdmin"] === "Allowed";
   const myBatches = voucherBatches.filter(
-    (b) => b.agentId === agent.id || (canSeeAssigned && b.assignedAgentIds.includes(agent.id)),
+    (b) => madeByAgent(b, agent.id) || (canSeeAssigned && b.assignedAgentIds.includes(agent.id)),
   );
   const batchById = new Map(myBatches.map((b) => [b.id, b]));
-  const myVouchers = vouchers.filter((v) => v.agentId === agent.id || (v.batchId && batchById.has(v.batchId)));
+  const myVouchers = vouchers.filter((v) => madeByAgent(v, agent.id) || (v.batchId && batchById.has(v.batchId)));
 
   const canGenerate =
     settingsOf(agent).allowCreateVouchers &&

@@ -12,7 +12,9 @@ export type ConfirmRequest = {
   code?: string;
   /** Nothing is taken away (send, renew, activate): no red. */
   calm?: boolean;
-  resolve: (ok: boolean) => void;
+  /** One choice to tick with it. */
+  tick?: { label: string; on: boolean };
+  resolve: (ok: boolean, ticked?: boolean) => void;
 };
 
 let hostMounted = false;
@@ -33,6 +35,14 @@ export function askConfirm(message: string, confirmLabel?: string, options?: { c
       return;
     }
     window.dispatchEvent(new CustomEvent<ConfirmRequest>(CONFIRM_EVENT, { detail: { message, confirmLabel, code: options?.code, calm: options?.calm, resolve } }));
+  });
+}
+
+/** The same with one thing to tick. Null: they did not go ahead. */
+export function askWithTick(message: string, confirmLabel: string, tick: { label: string; on: boolean }): Promise<boolean | null> {
+  return new Promise((resolve) => {
+    if (!hostMounted) return resolve(null);
+    window.dispatchEvent(new CustomEvent<ConfirmRequest>(CONFIRM_EVENT, { detail: { message, confirmLabel, calm: true, tick, resolve: (ok, ticked) => resolve(ok ? ticked === true : null) } }));
   });
 }
 

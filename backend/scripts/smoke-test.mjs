@@ -1092,7 +1092,10 @@ try {
   check("an agent signs in", r.status === 200);
   check("an agent sees only their own router, not the rest of the site", (await efuaGet("routers", agB1))?.map((x) => x.ip).join() === "10.5.0.2");
   check("…and the site of that router", (await efuaGet("businessLocations", agB1))?.map((x) => x.id).join() === "site-b");
-  check("…and only users and packages on their router", (await efuaGet("activeUsers", agB1))?.map((x) => x.id).join() === "u2" && (await efuaGet("packages", agB1))?.map((x) => x.id).sort().join() === "pk-all,pk-b");
+  check("…not the business's own customers there", !(await efuaGet("activeUsers", agB1))?.length);
+  await efuaPut("vouchers", [{ code: "AGB1V", packageName: "B", status: "Used", agentId: "ag-b1", batchId: null }, { code: "BIZV", packageName: "B", status: "Used", agentId: "agent-owner-default", batchId: null }]);
+  await efuaPut("activeUsers", [{ id: "u1", routerIp: "10.5.0.1" }, { id: "u2", routerIp: "10.5.0.2", voucherUsername: "AGB1V" }, { id: "u3", routerIp: "10.5.0.2", voucherUsername: "BIZV" }]);
+  check("…only their own customers, and the packages on their router", (await efuaGet("activeUsers", agB1))?.map((x) => x.id).join() === "u2" && (await efuaGet("packages", agB1))?.map((x) => x.id).sort().join() === "pk-all,pk-b");
   const agRows = await efuaGet("agents", agB1);
   await efuaPut("agents", agRows.map((x) => (x.id === "ag-b1" ? { ...x, routerIps: ["10.5.0.1", "10.5.0.3"] } : x)), agB1);
   check("an agent cannot give themselves more routers", (await efuaGet("routers", agB1))?.length === 1);

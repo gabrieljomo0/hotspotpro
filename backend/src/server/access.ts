@@ -167,7 +167,7 @@ const AGENT_LOCKED = [
 ] as const;
 /** Router fields that control the router itself: only the owner changes them. */
 const ROUTER_LOCKED = [
-  "ip", "provisioningToken", "loginMode", "routerType", "openPorts", "cudyAps", "pauseLan", "pausedPorts", "disconnected",
+  "ip", "liveUsers", "provisioningToken", "loginMode", "routerType", "openPorts", "cudyAps", "pauseLan", "pausedPorts", "disconnected",
   "paused", "hotspotEnabled", "pppoeEnabled", "freeWifiEnabled", "freeWifiUntilMs", "remoteAccessEnabled", "remoteAccessHold",
   "adminFromWan", "wanInterface", "managementPort", "hotspotNetwork", "hotspotGatewayIp", "multiWanMode", "ispLinks",
   "defaultSetup", "siteId", "apiUsername", "apiPassword", "radiusSecret", "adminPasswordSetAt", "adminPasswordDismissed", "routerUsers", "autoBackup", "backupTime",

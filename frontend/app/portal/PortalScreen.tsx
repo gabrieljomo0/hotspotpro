@@ -1616,6 +1616,10 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
   // This phone's MAC address, as the router or access point wrote it in the address.
   const macText = (param("mac", "clientMac", "client_mac", "umac") ?? "").replace(/[^0-9a-fA-F]/g, "").toUpperCase();
   const phoneMac = macText.length === 12 ? macText.match(/../g)!.join(":") : "";
+  // Told to the server, so the business sees whether its login page comes back when a voucher ends.
+  useEffect(() => {
+    if (phoneMac && routerToken) void fetch("/api/portal/opened", { method: "POST", headers: { "Content-Type": "application/json", "x-hsp-rt": routerToken }, body: JSON.stringify({ mac: phoneMac }), keepalive: true }).catch(() => undefined);
+  }, [phoneMac, routerToken]);
   // Notices and adverts from HotspotPro for this business's customers (Super admin → Announcements).
   const [notices, setNotices] = useState<LiveAnnouncement[]>(initial?.notices ?? []);
 

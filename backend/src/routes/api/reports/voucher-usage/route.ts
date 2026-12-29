@@ -1,12 +1,13 @@
 import { staffMaySeeVoucher, staffOf } from "@/server/staff";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
-import { businessPhone, normalizeMac, findPackageByName, findPastVoucher, findVoucher, packageBytes, packageSeconds, voucherBytes, voucherSeconds, voucherLimitBy, voucherUsesCalendar } from "@/server/packages";
+import { businessPhone, normalizeMac, findPackageByName, findPastVoucher, findVoucher, list, packageBytes, packageSeconds, voucherBytes, voucherSeconds, voucherLimitBy, voucherUsesCalendar } from "@/server/packages";
 import { routerForNas, routerRows } from "@/server/routerUsage";
+import { isSale } from "@/server/saleRecords";
 import { flowNow } from "@/server/networkMap";
 import { siteKind } from "@/server/siteNames";
 import { limitOf } from "@/server/speedNow";
-import { type DeviceName, KEEP_DAYS, namesOfVoucher, signalOfVoucher } from "@/server/wifiSignal";
+import { type DeviceName, KEEP_DAYS, namesOfVoucher, openedOf, signalOfVoucher } from "@/server/wifiSignal";
 import { canMove, moveOpen } from "@/server/voucherMove";
 import { usedSeconds } from "@/server/radius";
 import { voucherBalance } from "@/server/voucherBalance";
@@ -30,6 +31,48 @@ export async function GET(request: Request) {
     const staff = staffOf(session);
     if (!staff || !voucher || !staffMaySeeVoucher(staff, voucher as unknown as Record<string, unknown>, !!past)) return NextResponse.json({ message: "That voucher was not found." }, { status: 404 });
   }
+  const own = await usageOf(tenantId, code, live, past);
+  // Added to another voucher: its time and data are on that one, and so is the phone that used them.
+  const holder = voucher?.addedTo ? findVoucher(voucher.addedTo) ?? findPastVoucher(voucher.addedTo) : null;
+  const main = holder ? await usageOf(tenantId, holder.code, findVoucher(holder.code), findPastVoucher(holder.code)) : own;
+  const joined = joinedOf(holder ?? voucher, main.history);
+  const body = holder ? { ...own, devices: main.devices, opened: main.opened, limit: main.limit, balance: null, history: [], allowance: undefined, timeline: [] } : own;
+  return NextResponse.json({ ...body, joined, history: body.history.map((h) => ({ ...h, sale: saleOf(h) })) });
+}
+
+type VoucherRow = NonNullable<ReturnType<typeof findVoucher>>;
+type History = ReturnType<typeof voucherHistory>;
+const anyVoucher = (code: string) => findVoucher(code) ?? list<VoucherRow>("salesHistory").find((v) => v?.code?.toLowerCase() === code.toLowerCase()) ?? null;
+
+/** Whether a renewal or an added voucher counts in the revenue, and what for. Null: nothing was written down about it. */
+function saleOf(h: History[number]) {
+  const v = h.code && (h.kind === "renew" || h.kind === "bought") ? anyVoucher(h.code) : null;
+  return v && { code: v.code, counted: isSale(v as never), price: v.soldPrice ?? null, online: v.saleType === "Online", byHand: !!v.freeByHand };
+}
+
+/** The voucher a phone started with and every one added to it, each with what it gave and what of it was used. Null when none was added. */
+function joinedOf(first: VoucherRow | null, history: History) {
+  if (!first) return null;
+  const added = [...list<VoucherRow>("vouchers"), ...list<VoucherRow & { last?: Partial<VoucherRow> }>("salesHistory").map((v) => ({ ...v, ...v?.last }))]
+    .filter((v, i, all) => v?.addedTo?.toLowerCase() === first.code.toLowerCase() && all.findIndex((x) => x?.code === v.code) === i)
+    .sort((a, b) => (a.usedAtMs ?? 0) - (b.usedAtMs ?? 0));
+  if (!added.length) return null;
+  const rowOf = (v: VoucherRow) => history.find((h) => h.code === v.code) ?? history.find((h) => !h.code && h.kind === "bought" && Math.abs((h.at ?? 0) - (v.usedAtMs ?? 0)) < 5000);
+  const member = (v: VoucherRow, h: History[number] | undefined, at: number | null) => {
+    const pkg = findPackageByName(v.packageName), by = voucherLimitBy(v);
+    return {
+      code: v.code, packageName: v.packageName, at, price: v.soldPrice ?? null, counted: isSale(v as never), online: v.saleType === "Online", byHand: !!v.freeByHand,
+      seconds: h?.time?.given ?? (pkg && by !== "data" ? packageSeconds(pkg) : null), bytes: h?.data?.given ?? (pkg && by !== "days" ? packageBytes(pkg) : null),
+      time: h?.time ?? null, data: h?.data ?? null,
+    };
+  };
+  const all = [member(first, history.find((h) => h.kind === "original"), first.activatedAtMs ?? null), ...added.map((v) => member(v, rowOf(v), v.usedAtMs ?? null))];
+  const total = (of: (m: (typeof all)[number]) => number | null) => (all.some((m) => of(m) !== null) ? all.reduce((n, m) => n + (of(m) ?? 0), 0) : null);
+  return { holder: first.code, vouchers: all, seconds: total((m) => m.seconds), bytes: total((m) => m.bytes), endsAt: first.expiresAtMs ?? null, status: first.status };
+}
+
+async function usageOf(tenantId: string, code: string, live: VoucherRow | null, past: ReturnType<typeof findPastVoucher>) {
+  const voucher = live ?? past;
   const username = voucher?.code ?? code;
 
   // Sessions
@@ -100,6 +143,7 @@ export async function GET(request: Request) {
   // Each phone: what it calls itself, and what was measured of it. What nobody measured stays null.
   const from = voucher?.activatedAtMs ?? at - KEEP_DAYS * 86_400_000;
   const [heard, names] = await Promise.all([signalOfVoucher(tenantId, username, from, at), namesOfVoucher(tenantId, username, from, at)]).catch(() => [[], new Map<string, DeviceName>()] as const);
+  const opened = await openedOf(tenantId, username, from, at).catch(() => []);
   const rates = new Map(sessionsFor(username).filter((s) => !s.simulated && !s.stoppedAt && at - Date.parse(s.updatedAt) < 90_000 && s.rateDown !== undefined).map((s) => [normalizeMac(s.callingStation), { down: Math.round((s.rateDown ?? 0) * 8), up: Math.round((s.rateUp ?? 0) * 8) }]));
   const limit = voucher ? limitOf(voucher) : null;
   const phones = [...devices.values()].sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)).map((d) => {
@@ -179,7 +223,7 @@ export async function GET(request: Request) {
   const balance = facts && voucherBalance({ ...facts, givenSeconds: voucherSeconds(voucher!, pkgForCap!), givenBytes: capBytes });
   const history = facts && voucherHistory({ ...facts, packageSeconds: packageSeconds(pkgForCap!), packageBytes: capBytes === null ? null : packageBytes(pkgForCap!), extraSeconds: voucher!.extraSeconds ?? 0, extraBytes: voucher!.extraBytes ?? 0, changes: voucher!.changes ?? [] });
 
-  return NextResponse.json({
+  return {
     balance,
     history: history ?? [],
     // Another phone may take it now (allowed by the business, or after a logout), and whether that can be allowed.
@@ -217,6 +261,8 @@ export async function GET(request: Request) {
     timeline: timeline.slice(-300),
     allowance,
     devices: phones,
+    // Times the login page opened on its phones after they had signed in: does it come back by itself?
+    opened: opened.slice(-20),
     // The speed its package allows right now (Mbps, 0 = no limit).
     limit,
     // This server's clock: a computer that runs minutes behind showed an online customer as off.
@@ -241,5 +287,5 @@ export async function GET(request: Request) {
       .slice(0, 4000),
     hourly: [...byHour.entries()].map(([hour, v]) => ({ hour, ...v })).sort((a, b) => a.hour.localeCompare(b.hour)),
     tracking: siteTrackingStatus(tenantId),
-  });
+  };
 }

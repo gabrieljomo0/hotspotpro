@@ -5,6 +5,7 @@
 // pieces are updated in place so people already online are not kicked offline.
 
 import { NOT_OURS } from "./ipBindings";
+import { cleanLoginName, safeLoginName } from "./loginName";
 import { region } from "./region";
 import { deviceRememberRos, tetheringLines, tetheringMode } from "./hotspotPolicy";
 import { cleanWifiPassword, legacyWifiSecurity, wifiSecurity } from "./wifiApply";
@@ -104,17 +105,22 @@ export function guardOptionalMenus(script: string): string {
 
 /** Hotspot login DNS name (MikroTik profile dns-name). Prefer a manually typed value; else first 4 letters of the router name. */
 export function loginDnsFromName(routerName: string, given?: string): string {
-  const clean = (value: string) =>
-    value
-      .toLowerCase()
-      .replace(/[^a-z0-9.-]/g, "")
-      .replace(/^\.+|\.+$/g, "")
-      .replace(/\.{2,}/g, ".")
-      .slice(0, 48);
-  const typed = clean(given || "");
+  const typed = safeLoginName(given || "");
   if (typed.length > 0) return typed;
   const fromName = routerName.toLowerCase().replace(/[^a-z]/g, "").slice(0, 4);
   return fromName || "wifi";
+}
+
+/**
+ * The names' addresses in the router's own DNS. Only written where they differ: taking the name away for a moment
+ * lets a phone that asks just then learn that the login page does not exist.
+ */
+const loginDnsRos = (names: string[]) =>
+  `:local hpGi [:toip $g]; :foreach hpN in={${names.map((n) => `"${n}"`).join(";")}} do={ :if ([:len [/ip dns static find where comment="HotspotPro login" && name=$hpN && address=$hpGi]] = 0) do={ /ip dns static remove [find where comment="HotspotPro login" && name=$hpN]; /ip dns static add name=$hpN address=$g comment="HotspotPro login" } }; /ip dns static remove [find where comment="HotspotPro login"${names.map((n) => ` && name!="${n}"`).join("")}]`;
+
+/** Every name that opens this router's login page: the one in use, and the one that was typed (vouchers were printed with it). */
+export function loginNames(routerName: string, given?: string): string[] {
+  return [...new Set([loginDnsFromName(routerName, given), cleanLoginName(given || "")])].filter((n) => /^[a-z0-9]/.test(n));
 }
 
 /**
@@ -134,7 +140,7 @@ export function dnsNameApplyLines(routerName: string, given?: string): string[] 
     // Do NOT remove unauthorized hosts here. This runs every check-in, and removing a phone's host
     // while it sits on the login page gives it a new CHAP challenge — the voucher it then submits is
     // hashed with the old one, is rejected, and the phone bounces back to the portal.
-    `:do { :local a ""; :do { :set a [/ip address get [find where interface=hotspotpro-bridge comment="HotspotPro"] address] } on-error={ }; :if ([:len $a] = 0) do={ :do { :set a [/ip address get [find where interface=hotspotpro-bridge] address] } on-error={ } }; :if ([:len $a] > 0) do={ :local g [:pick $a 0 [:find $a "/"]]; /ip dns static remove [find where comment="HotspotPro login"]; /ip dns static add name=${dns} address=$g comment="HotspotPro login"; /ip dns set allow-remote-requests=yes } } on-error={ }`,
+    `:do { :local a ""; :do { :set a [/ip address get [find where interface=hotspotpro-bridge comment="HotspotPro"] address] } on-error={ }; :if ([:len $a] = 0) do={ :do { :set a [/ip address get [find where interface=hotspotpro-bridge] address] } on-error={ } }; :if ([:len $a] > 0) do={ :local g [:pick $a 0 [:find $a "/"]]; ${loginDnsRos(loginNames(routerName, given))}; /ip dns set allow-remote-requests=yes } } on-error={ }`,
     `:do { :local d [/ip hotspot profile get [find where name=hotspotpro] dns-name]; :if ([:len $d] = 0) do={ :log warning "HotspotPro: Server Profiles DNS Name is still empty"; :put "HotspotPro: DNS Name is still empty — open IP → Hotspot → Server Profiles" } else={ :put ("HotspotPro: DNS Name is " . $d) } } on-error={ }`,
   ];
 }
@@ -772,7 +778,7 @@ export function buildProvisionScript(input: {
     say("Keeping customers who are already online...");
     // Static DNS for the login name is already created in dnsNameApplyLines; keep a setup-time copy with the known gateway.
     safe(`/ip dns static remove [find where comment="HotspotPro login"]`, true);
-    safe(`/ip dns static add name=${q(loginName)} address=${plan.gateway} comment="HotspotPro login"`, true, "Login name points at this router");
+    for (const n of loginNames(router.name, router.dnsName)) safe(`/ip dns static add name=${q(n)} address=${plan.gateway} comment="HotspotPro login"`, true, n === loginName ? "Login name points at this router" : undefined);
     safe(`/ip firewall nat remove [find where comment="HotspotPro DNS"]`, true);
     safe(`/ip firewall nat add chain=dstnat in-interface=hotspotpro-bridge protocol=udp dst-port=53 action=redirect to-ports=53 comment="HotspotPro DNS"`, false, "Customer DNS stays on this router");
     safe(`/ip firewall nat add chain=dstnat in-interface=hotspotpro-bridge protocol=tcp dst-port=53 action=redirect to-ports=53 comment="HotspotPro DNS"`, true);

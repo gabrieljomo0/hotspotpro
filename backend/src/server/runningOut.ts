@@ -109,7 +109,7 @@ export function topUpPackages(v: Vch, routerIp: string | null): Pkg[] {
 }
 
 /** Money for more on this voucher arrived: its time and data go up, also when it had just run out, and the phone is let in. */
-export function pourIn(code: string, pkg: Pkg, now = Date.now(), auto = false, given: { seconds?: number; bytes?: number | null; letIn?: boolean } = {}): boolean {
+export function pourIn(code: string, pkg: Pkg, now = Date.now(), auto = false, given: { seconds?: number; bytes?: number | null; letIn?: boolean; /** The voucher this comes from, or the sale of it. */ from?: string } = {}): boolean {
   const v = findVoucher(code);
   const own = v ? findPackageByName(v.packageName) : null;
   if (!v || !own || v.addedTo) return false;
@@ -119,7 +119,7 @@ export function pourIn(code: string, pkg: Pkg, now = Date.now(), auto = false, g
   const ends = calendar && v.activatedAtMs ? Math.max(now, left.endsAtMs ?? now) + seconds * 1000 : undefined;
   updateVoucher(v.code, {
     changes: withChange(v, {
-      at: now, kind: "bought", packageName: pkg.name, bytesUsed: left.bytesUsed, ...(auto ? { auto: true as const } : {}),
+      at: now, kind: "bought", packageName: pkg.name, bytesUsed: left.bytesUsed, ...(auto ? { auto: true as const } : {}), ...(given.from ? { code: given.from } : {}),
       ...(byData ? {} : { seconds }), ...(ends ? { was: left.endsAtMs ?? now, ends } : calendar || byData ? {} : { spent: usedSeconds(v) }),
       ...(left.dataCapBytes !== null && bytes ? { bytes } : {}),
     }),

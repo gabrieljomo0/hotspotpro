@@ -15,7 +15,7 @@
 
 import { countPurchase } from "./loyalty";
 import { loggedOut, moveOpen, moveTo, stillHere } from "./voucherMove";
-import { noteRouterSource } from "./siteUsage";
+import { noteEnded, noteRouterSource, noteStarted } from "./siteUsage";
 import { dataText } from "./dataSize";
 import crypto from "node:crypto";
 import dgram from "node:dgram";
@@ -27,7 +27,7 @@ import {
   type Pkg, type Vch, deviceRule, normalizeMac, rosRate, findPackageByName, findVoucher, list, packageSeconds, voucherBytes, voucherSeconds, HOLD_MESSAGE, updateVoucher, voucherLimitBy, voucherUsesCalendar, slowSpeed, voucherStopBytes, packageIsOff, PACKAGE_OFF_MESSAGE,
   businessPhone,
 } from "./packages";
-import { forEachTenant, getState, getTenant, listTenants, setState, tenantsForVoucher, withTenant } from "./store";
+import { currentTenantId, forEachTenant, getState, getTenant, listTenants, setState, tenantsForVoucher, withTenant } from "./store";
 import { radiusRouter, siteIsOff } from "./control";
 import { limited } from "./limit";
 import { routerLocked } from "./accessGate";
@@ -608,6 +608,9 @@ function recordAccounting(request: Packet, source: string): void {
   if (heard && phone && status !== 2) noteSignals(gatewayIp ?? (siteRouterIp(source, nasIdentifier) || source), session.apMac ? apNamer()(session.apMac) : "", [{ mac: phone, user: username, ...heard }], nowMs);
 
   if (status === 1 || status === 3) syncActiveUser(session, true);
+  const businessId = currentTenantId();
+  if (businessId && phone && status !== 2) noteStarted(businessId, username, phone);
+  if (businessId && phone && status === 2) noteEnded(businessId, username, phone, nowMs);
   if (status === 2) {
     syncActiveUser(session, false);
     const used = usedBytes(username);

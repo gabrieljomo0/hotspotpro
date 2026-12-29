@@ -1,5 +1,5 @@
 import { routerByToken } from "@/server/control";
-import { loginDnsFromName } from "@/server/routeros";
+import { loginNames } from "@/server/routeros";
 import { clientIp } from "@/server/limit";
 import { recordRouterReport, siteTrackingEnabled } from "@/server/siteUsage";
 import { currentTenantId } from "@/server/store";
@@ -17,6 +17,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   const tenantId = currentTenantId();
   if (!router || !tenantId) return new Response("", { status: 404 });
   const body = (await request.text().catch(() => "")).slice(0, 64_000);
-  const result = recordRouterReport({ tenantId, token, routerName: router.name, source: clientIp(request), body, loginName: loginDnsFromName(router.name, router.dnsName) });
+  const result = recordRouterReport({ tenantId, token, routerName: router.name, source: clientIp(request), body, loginNames: loginNames(router.name, router.dnsName) });
   return new Response(`ok ${result.clients} ${result.names}\n`, { headers: { "Content-Type": "text/plain" } });
 }

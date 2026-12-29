@@ -1,4 +1,5 @@
 "use client";
+import { safeLoginName } from "@/lib/loginName";
 
 import { randomText } from "@/components/dashboard/shared/random";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -207,7 +208,8 @@ function AddRouterForm() {
     .replace(/^[-.]+|[-.]+$/g, "")
     .slice(0, 48);
   // Manual DNS name wins when typed; otherwise fall back to a short name from the router name.
-  const loginDns = typedDns || nameDns;
+  // One that could be somebody's website gets ".wifi" instead (lib/loginName.ts).
+  const loginDns = safeLoginName(typedDns) || nameDns;
   const pppoeNetwork = "192.168.91.0/24";
 
   // Always put WiFi on the hotspot bridge when the box has wireless — otherwise
@@ -742,7 +744,7 @@ function AddRouterForm() {
                     tip={
                       <>
                         Customers open <span className="font-mono">http://{loginDns || "…"}</span> on the captive portal. Leave it empty to use the router name
-                        {nameDns ? <> (<span className="font-mono">{nameDns}</span>)</> : null}, or type your own, e.g. <span className="font-mono">login.shop</span>.
+                        {nameDns ? <> (<span className="font-mono">{nameDns}</span>)</> : null}, or type your own, e.g. <span className="font-mono">login.wifi</span>. A website name like shop.com becomes shop.wifi, because phones would look for the real website.
                       </>
                     }
                   />
@@ -763,7 +765,7 @@ function AddRouterForm() {
                       className="ml-1 w-full bg-transparent font-mono outline-none"
                     />
                   </div>
-                  {!nameDns && !dnsName && <span className="mt-1 block text-xs text-[#dc2626]">Type a login name, e.g. login.shop.</span>}
+                  {!nameDns && !dnsName && <span className="mt-1 block text-xs text-[#dc2626]">Type a login name, e.g. login.wifi.</span>}
                 </label>
               </div>
 

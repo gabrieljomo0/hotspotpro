@@ -1,4 +1,5 @@
 "use client";
+import { madeByAgent } from "@/components/dashboard/agents/agentOwns";
 
 // The actual visual layout of the agent dashboard — sidebar, topbar,
 // summary cards, tables and charts. Pulled out of app/agent-portal/[agentId]/
@@ -87,7 +88,7 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
   const scopedUsers = getAgentUsers(users, vouchers, voucherBatches, agent);
   const recentBatches = voucherBatches.filter(
     (b) =>
-      b.agentId === agent.id ||
+      madeByAgent(b, agent.id) ||
       (agent.permissions["voucher.viewAssignedByAdmin"] === "Allowed" && b.assignedAgentIds.includes(agent.id)),
   );
 

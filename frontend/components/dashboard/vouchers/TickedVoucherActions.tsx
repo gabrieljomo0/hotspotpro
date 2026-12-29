@@ -8,13 +8,14 @@ import { useCallback, useState } from "react";
 import { Ban, CalendarX, ChevronDown, Clock, Copy, Database, Download, Gift, Pause, Play, Printer, Repeat, RotateCcw, Send, Tag, Trash2, Undo2, Unlock, UserCheck, type LucideIcon } from "lucide-react";
 import { useDashboard } from "../context/DashboardContext";
 import { MenuGroup, MenuItem, type Tone } from "../shared/ActionMenu";
-import { askConfirm, makeConfirmCode } from "../shared/askConfirm";
+import { askConfirm, askWithTick, makeConfirmCode } from "../shared/askConfirm";
 import { localizeAmountString } from "../shared/currency";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import type { Voucher } from "../shared/types";
 import { Dialog, FIELD, MAIN, PLAIN } from "./UnusedVoucherDialogs";
 import { askFree, canBeFree, canCountAgain } from "./freeVoucher";
 import { isUsedUp } from "./usedUp";
+import { isPaidFor } from "./VoucherMenu";
 import { AddDialog } from "./VoucherAllowance";
 import { voucherPrice } from "./voucherFile";
 import { voucherParts } from "./voucherLeft";
@@ -121,7 +122,7 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
             <MenuGroup>
               {line(Clock, "green", "time", fits.time, "Extend vouchers", opens("time", fits.time))}
               {line(Database, "green", "data", fits.data, "Add data", opens("data", fits.data))}
-              {line(RotateCcw, "green", "renew", fits.renew, "Renew", asks(`Renew ${many(fits.renew.length)}? Each customer gets the package again, starting now. It is not counted as a new sale.`, "Renew", () => vouchersAction(codes(fits.renew), "renew"), "calm"))}
+              {line(RotateCcw, "green", "renew", fits.renew, "Renew", does(() => void askWithTick(`Renew ${many(fits.renew.length)}? Each customer gets the package again, starting now.`, "Renew", { label: "Count them in the revenue", on: fits.renew.some(isPaidFor) }).then((count) => { if (count !== null) { onDone(); void vouchersAction(codes(fits.renew), "renew", { count }); } })))}
               {line(Repeat, "plain", "package", fits.package, "Change package", opens("package", fits.package))}
             </MenuGroup>
             <MenuGroup>

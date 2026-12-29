@@ -21,7 +21,11 @@ export type Device = {
 
 const NONE = <span className="font-normal text-muted">Not measured</span>;
 
-export function DevicesPanel({ devices, limit }: { devices: Device[]; limit: SpeedLimit | null }) {
+/** Times the login page opened on a phone; `popUp`: the phone opened it by itself. */
+export type Opened = { at: number; mac: string; popUp: boolean };
+const plain = (mac: string) => mac.replace(/[^0-9a-f]/gi, "").toLowerCase();
+
+export function DevicesPanel({ devices, limit, opened = [] }: { devices: Device[]; limit: SpeedLimit | null; opened?: Opened[] }) {
   return (
     <article className="mb-6 rounded-2xl border border-line bg-surface" data-testid="voucher-devices">
       <h3 className="flex items-center gap-1.5 border-b border-line px-5 py-3 text-lg font-bold text-ink">
@@ -34,6 +38,7 @@ export function DevicesPanel({ devices, limit }: { devices: Device[]; limit: Spe
         <ul className="divide-y divide-line-soft">
           {devices.map((d) => {
             const name = d.host || d.model;
+            const page = opened.filter((o) => plain(o.mac) === plain(d.mac)).at(-1);
             const share = d.speed && limit ? shareText(d.speed, limit) : null;
             return (
               <li key={`${d.mac}|${d.ip}`} className="px-5 py-4" data-testid="voucher-device">
@@ -43,6 +48,7 @@ export function DevicesPanel({ devices, limit }: { devices: Device[]; limit: Spe
                   <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${d.online ? "is-on-chip" : "is-off-chip"}`}>{d.online ? "Online" : "Offline"}</span>
                 </p>
                 <p className="mt-0.5 text-xs text-muted"><span className="font-mono">{d.mac || "unknown"}</span>{d.ip && <> · <span className="font-mono">{d.ip}</span></>}{d.router && <> · {d.router}</>} · first seen {dateTimeText(d.firstSeen)}{!d.online && <> · last seen {dateTimeText(d.lastSeen)}</>}</p>
+                {page && <p className="mt-0.5 text-xs text-muted" data-testid="login-opened">Login page last opened {dateTimeText(page.at)}, {page.popUp ? "by itself" : "in the browser"}</p>}
                 <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
                   <Fact label="Data used" value={d.bytes == null ? NONE : dataText(d.bytes)} />
                   <Fact label="Speed now" value={!d.online ? "Offline" : !d.speed ? NONE : runs(d.speed) ? speedText(d.speed.down) : "Nothing right now"} sub={d.online && d.speed && runs(d.speed) ? `${speedText(d.speed.up)} up${share ? ` · ${share}` : ""}` : undefined} />

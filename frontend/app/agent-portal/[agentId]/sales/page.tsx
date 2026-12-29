@@ -1,4 +1,5 @@
 "use client";
+import { madeByAgent } from "@/components/dashboard/agents/agentOwns";
 import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 
 import { sym } from "@/components/dashboard/shared/currency";
@@ -94,9 +95,9 @@ export default function AgentSalesPage({
         });
 
         const packageNames = Array.from(new Set(allSales.map((s) => s.voucher.packageName)));
-        const myBatches = voucherBatches.filter((b) => b.agentId === agent.id || b.assignedAgentIds.includes(agent.id));
+        const myBatches = voucherBatches.filter((b) => madeByAgent(b, agent.id) || b.assignedAgentIds.includes(agent.id));
         const soldCodes = new Set(allSales.map((s) => s.voucher.code));
-        const myVouchers = vouchers.filter((v) => v.agentId === agent.id || soldCodes.has(v.code));
+        const myVouchers = vouchers.filter((v) => madeByAgent(v, agent.id) || soldCodes.has(v.code));
         const myRouters = routers.filter((rt) => rt.ip === agent.routerIp);
         const totalRevenue = sales.reduce((sum, s) => sum + s.amount, 0);
         // Revenue by day (newest first), counted by the business's revenue day like the admin page.

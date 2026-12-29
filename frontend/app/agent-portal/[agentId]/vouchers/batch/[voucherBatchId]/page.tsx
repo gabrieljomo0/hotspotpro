@@ -1,4 +1,5 @@
 "use client";
+import { madeByAgent } from "@/components/dashboard/agents/agentOwns";
 import { dateTimeText } from "@/lib/dates";
 import { voucherState } from "@/components/dashboard/vouchers/usedUp";
 import { VoucherPrintPreview } from "@/components/dashboard/vouchers/VoucherPrintPreview";
@@ -8,11 +9,12 @@ import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { Plus, Printer } from "lucide-react";
+import { Pencil, Plus, Printer } from "lucide-react";
 
 import { settingsOf } from "@/components/dashboard/agents/agentSettings";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
+import { RenameBatch } from "@/components/dashboard/vouchers/RenameBatch";
 import { BatchBalancePanel } from "@/components/dashboard/vouchers/BatchBalance";
 import { BatchFigures, batchGroupOf, BatchHeader, BatchSalesDetails, type BatchGroup } from "@/components/dashboard/vouchers/BatchOverview";
 
@@ -32,6 +34,7 @@ export default function AgentVoucherBatchPage({
   const showCodes = useShowVoucherCodes();
   const [filter, setFilter] = useState<BatchGroup>("all");
   const [printing, setPrinting] = useState(false);
+  const [naming, setNaming] = useState(false);
   const [generateOpen, setGenerateOpen] = useState(false);
 
   return (
@@ -45,7 +48,7 @@ export default function AgentVoucherBatchPage({
         // (and only if they're allowed to see admin-pushed vouchers).
         const batch =
           found &&
-          (found.agentId === agent.id ||
+          (madeByAgent(found, agent.id) ||
             (agent.permissions["voucher.viewAssignedByAdmin"] === "Allowed" &&
               found.assignedAgentIds.includes(agent.id)))
             ? found
@@ -68,6 +71,7 @@ export default function AgentVoucherBatchPage({
 
         return (
           <section>
+            {naming && <RenameBatch batch={batch} onClose={() => setNaming(false)} />}
             {printing && (
               <VoucherPrintPreview
                 title={`Print ${batch.reference}`}
@@ -80,6 +84,7 @@ export default function AgentVoucherBatchPage({
 
             <div className="print:hidden">
               <BatchHeader batch={batch} backHref={`/agent-portal/${agentId}/vouchers`} details={[batch.packageName, !batch.isGiveaway && `${localizeAmountString(batch.price)} each`, `made ${batch.createdAtMs ? dateTimeText(batch.createdAtMs) : batch.createdAt}`]}>
+                <button type="button" data-testid="batch-rename" onClick={() => setNaming(true)} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 text-sm font-semibold text-ink-2 hover:bg-soft"><Pencil size={15} /> Edit name</button>
                 {canPrint && (
                   <button type="button" data-testid="batch-print" onClick={() => setPrinting(true)} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-bold text-on-primary hover:bg-primary-hover"><Printer size={15} /> Print or PDF</button>
                 )}

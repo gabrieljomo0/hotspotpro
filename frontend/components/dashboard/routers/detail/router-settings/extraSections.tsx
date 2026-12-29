@@ -1,4 +1,5 @@
 "use client";
+import { isPublicSite, safeLoginName } from "@/lib/loginName";
 
 // Router settings: Bandwidth & Queue, Hotspot & PPPoE, the Advanced inner tabs, and Wi-Fi quick setup.
 
@@ -243,9 +244,9 @@ export function HotspotPppoe({ router, x, setX, errors }: ExtrasProps & { router
               <Field label="Hotspot address" hint="The router's address on the hotspot bridge (Basic Network → Bridge IP).">
                 <Text value={router.hotspotGatewayIp || "-"} disabled />
               </Field>
-              <Field label="DNS name" help="The name customers see in the address bar on the login page, like wifi.login." hint="Saved straight away, then sent to the router.">
+              <Field label="DNS name" help="The name customers see in the address bar on the login page, like wifi.login. Not a website name like shop.com: phones would look for the real website." hint={isPublicSite(dnsName) ? `${dnsName.trim()} can be a real website, so the router uses ${safeLoginName(dnsName)}.` : "Saved straight away, then sent to the router."}>
                 <div className="flex gap-2">
-                  <input value={dnsName} onChange={(e) => setDnsName(e.target.value)} placeholder="hotspot.example.com" className={inputClass} />
+                  <input value={dnsName} onChange={(e) => setDnsName(e.target.value)} placeholder="login.wifi" className={inputClass} />
                   <button
                     type="button"
                     onClick={() => {
@@ -254,7 +255,8 @@ export function HotspotPppoe({ router, x, setX, errors }: ExtrasProps & { router
                         showToast("Use a name like wifi.login or hotspot.mybusiness.com.");
                         return;
                       }
-                      updateRouterDetails(router.ip, { dnsName: name });
+                      updateRouterDetails(router.ip, { dnsName: safeLoginName(name) });
+                      setDnsName(safeLoginName(name));
                       showToast("DNS name saved. The router picks it up on its next check-in.");
                     }}
                     className="shrink-0 rounded-xl border border-focus px-3 text-sm font-bold text-ink hover:bg-soft-2"

@@ -30,7 +30,7 @@ type Series = number[];
 /** Phone → router ip → its lost connections, flat, three numbers each: second of the day it went, seconds away, last signal before. */
 type Drops = Record<string, Record<string, number[]>>;
 /** Phone → "router ip|access point ('' = the router itself)|band" → readings. */
-type Person = { u: string; d: Record<string, Record<string, Series>>; n?: Record<string, DeviceName>; b?: Drops; /** Which access point it was on, of any make: phone → "router ip|access point" → minutes, and the last one (minute of the day). */ p?: Record<string, Record<string, [number, number]>> };
+type Person = { u: string; d: Record<string, Record<string, Series>>; n?: Record<string, DeviceName>; b?: Drops; /** Times the login page opened: phone → flat, two numbers each: second of the day, 1 when the phone opened it by itself. */ o?: Record<string, number[]>; /** Which access point it was on, of any make: phone → "router ip|access point" → minutes, and the last one (minute of the day). */ p?: Record<string, Record<string, [number, number]>> };
 /** What a phone calls itself on the network (host), and what its browser says it is (model). */
 export type DeviceName = { host?: string; model?: string };
 type DayDoc = { v: Record<string, Person> };
@@ -180,6 +180,29 @@ export function noteNames(on: ({ mac: string; user: string } & DeviceName)[], no
   start();
 }
 
+const MAX_OPENED = 50; // per phone per day
+/** The login page opened on a phone; `user`: the last voucher it had. */
+export function noteOpened(mac: string, user: string, popUp: boolean, now = Date.now()) {
+  const tenantId = currentTenantId();
+  if (!tenantId) return;
+  const o = openDay(tenantId, dayOf(now)), key = keyOf(user);
+  if (!o.doc.v[key] && Object.keys(o.doc.v).length >= MAX_PEOPLE) return;
+  const times = (((o.doc.v[key] ??= { u: user, d: {} }).o ??= {})[mac] ??= []);
+  const second = Math.floor((now % DAY) / 1000);
+  // Loaded again within the same half minute is the same opening.
+  if (times.length && second - times[times.length - 2] < 30) return;
+  times.push(second, popUp ? 1 : 0);
+  if (times.length > MAX_OPENED * 2) times.splice(0, 2);
+  o.dirty = true;
+  start();
+}
+/** When the login page opened on this voucher's phones, oldest first. */
+export async function openedOf(tenantId: string, user: string, since: number, now = Date.now()): Promise<{ at: number; mac: string; popUp: boolean }[]> {
+  const out: { at: number; mac: string; popUp: boolean }[] = [];
+  for (const { day, people } of await daysOf(tenantId, since, now, keyOf(user))) for (const [, p] of people) for (const [mac, t] of Object.entries(p.o ?? {})) for (let i = 0; i < t.length; i += 2) out.push({ at: Date.parse(day) + t[i] * 1000, mac, popUp: t[i + 1] === 1 });
+  return out.filter((x) => x.at >= since).sort((a, b) => a.at - b.at);
+}
+
 /** Phone → what it called itself, latest first. */
 export async function namesOfVoucher(tenantId: string, user: string, since: number, now = Date.now()): Promise<Map<string, DeviceName>> {
   const out = new Map<string, DeviceName>();
@@ -217,6 +240,7 @@ function merge(into: DayDoc, from: DayDoc) {
     for (const [mac, srcs] of Object.entries(p.d)) for (const [src, s] of Object.entries(srcs)) for (let i = 0; i < s.length; i += 5) add((cur.d[mac] ??= {}), src, s.slice(i, i + 5));
     for (const [mac, at] of Object.entries(p.p ?? {})) for (const [src, [n, last]] of Object.entries(at)) { const c = (((cur.p ??= {})[mac] ??= {})[src] ??= [0, -1]); c[0] += n; c[1] = Math.max(c[1], last); }
     for (const [mac, n] of Object.entries(p.n ?? {})) (cur.n ??= {})[mac] = { ...n, ...cur.n[mac] };
+    for (const [mac, t] of Object.entries(p.o ?? {})) (cur.o ??= {})[mac] = [...t, ...(cur.o[mac] ?? [])];
     for (const [mac, routers] of Object.entries(p.b ?? {})) for (const [ip, s] of Object.entries(routers)) { const at = ((cur.b ??= {})[mac] ??= {}); at[ip] = [...s, ...(at[ip] ?? [])]; }
   }
 }

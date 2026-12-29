@@ -62,7 +62,8 @@ export function summaryText(agent: Agent, period: { from: number; to: number; la
   // Batches deleted since: what the past sales kept of them.
   for (const v of vouchers) if (v.soldBatch && !batches.has(v.soldBatch.id)) batches.set(v.soldBatch.id, v.soldBatch);
   // Given to them alone to sell (they pay you later) vs made by them (already paid for).
-  const given = vouchers.filter((v) => v.agentId !== agent.id && v.batchId && batches.get(v.batchId)?.assignedAgentIds?.length === 1 && batches.get(v.batchId)!.assignedAgentIds![0] === agent.id);
+  const batchOf = (v: Voucher) => batches.get(v.batchId ?? v.soldBatch?.id ?? "");
+  const given = vouchers.filter((v) => v.agentId !== agent.id && batchOf(v)?.assignedAgentIds?.length === 1 && batchOf(v)!.assignedAgentIds![0] === agent.id);
   const own = vouchers.filter((v) => v.agentId === agent.id);
   const soldIn = (vs: Voucher[]) => vs.filter((v) => isSale(v) && (v.usedAtMs ?? v.generatedAtMs ?? 0) >= period.from && (v.usedAtMs ?? v.generatedAtMs ?? 0) < period.to);
   const sold = [...soldIn(given), ...soldIn(own)];

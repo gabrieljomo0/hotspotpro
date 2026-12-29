@@ -50,7 +50,7 @@ export function joinVouchers(fresh: Vch, into: Vch, x: { mac: string; routerIp: 
   const pkg = findPackageByName(fresh.packageName);
   if (!pkg || fresh.activatedAtMs || fresh.addedTo || fresh.hold || fresh.status === "Expired" || !canJoin(fresh, into)) return false;
   const bytes = voucherBytes(fresh, pkg);
-  if (!pourIn(into.code, pkg, now, false, { seconds: voucherSeconds(fresh, pkg), bytes, letIn: x.online })) return false;
+  if (!pourIn(into.code, pkg, now, false, { seconds: voucherSeconds(fresh, pkg), bytes, letIn: x.online, from: fresh.code })) return false;
   updateVoucher(fresh.code, {
     status: "Expired", addedTo: into.code, usedAtMs: fresh.soldByHandMs || fresh.saleType === "Online" ? fresh.usedAtMs ?? now : now,
     ...(x.routerIp ? { firstRouterIp: x.routerIp } : {}), ...(x.phone ? { redeemerPhone: x.phone } : {}), ...(fresh.autoRenew ? { autoRenew: undefined } : {}),

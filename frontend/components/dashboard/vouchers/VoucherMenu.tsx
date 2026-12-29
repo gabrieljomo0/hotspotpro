@@ -8,16 +8,21 @@ import { AllowOtherPhone } from "../active-users/AllowOtherPhone";
 import { voucherBatchHref, voucherUsageHref } from "../active-users/ActiveUserActionsMenu";
 import { useDashboard } from "../context/DashboardContext";
 import { MenuGroup, MenuIcon, MenuItem, menuItemClass } from "../shared/ActionMenu";
-import { askConfirm } from "../shared/askConfirm";
+import { askConfirm, askWithTick } from "../shared/askConfirm";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import type { Voucher } from "../shared/types";
 import { FreeVoucherItem } from "./freeVoucher";
 import { isUsedUp } from "./usedUp";
 import { voucherParts } from "./voucherLeft";
 
-/** Renewing gives the package again, so it is asked first. */
-export async function askRenew(voucher: Voucher, renew: (code: string) => Promise<boolean>) {
-  if (await askConfirm(`Renew voucher ${voucher.code}? The customer gets ${voucher.packageName} again, starting now. It is not counted as a new sale.`, "Renew", { calm: true })) await renew(voucher.code);
+/** Was the customer to pay for it? Then a renewal is ticked to count; the business can always choose. */
+export const isPaidFor = (v: Voucher) => v.saleType !== "Giveaway" && v.saleType !== "Free Trial";
+export const COUNT_IT = "Count it in the revenue";
+
+/** Renewing gives the package again, so it is asked first, with whether it was paid. */
+export async function askRenew(voucher: Voucher, renew: (code: string, count: boolean) => Promise<boolean>) {
+  const count = await askWithTick(`Renew voucher ${voucher.code}? The customer gets ${voucher.packageName} again, starting now.`, "Renew", { label: COUNT_IT, on: isPaidFor(voucher) });
+  if (count !== null) await renew(voucher.code, count);
 }
 
 export type VoucherDialog = "send" | "agent" | "print" | "time" | "data" | "package";

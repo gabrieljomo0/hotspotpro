@@ -1,4 +1,5 @@
 "use client";
+import { madeByAgent } from "@/components/dashboard/agents/agentOwns";
 import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 
 // Bulk actions for an agent's vouchers. Every action is switched on or off by
@@ -36,7 +37,7 @@ function BulkBody({ agent }: { agent: AgentProfile }) {
   // Only vouchers this agent is allowed to see: their own, plus stock admin
   // pushed to them if they may view it.
   const mine = agentStock(agent.id, vouchers, voucherBatches).held.filter((v) => {
-    if (v.agentId === agent.id) return true;
+    if (madeByAgent(v, agent.id)) return true;
     return canSeeAssigned;
   });
   const batchesHere = Array.from(new Set(mine.map((v) => v.batchId).filter((id): id is string => Boolean(id))));

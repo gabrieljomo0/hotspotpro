@@ -16,6 +16,7 @@
 import { sym } from "@/components/dashboard/shared/currency";
 import type { RouterInfo } from "../data/dashboard-data";
 import type { Voucher, VoucherBatch } from "../shared/types";
+import { madeByAgent } from "./agentOwns";
 import { batchOf, isPaidSale, saleAmount } from "../shared/sale";
 import { revenueDayStart, revenueMonthStart, revenueWeekStart } from "../shared/revenueDay";
 
@@ -76,12 +77,12 @@ export type AgentStock = {
 
 export function agentStock(agentId: string, vouchers: Voucher[], batches: VoucherBatch[]): AgentStock {
   const batchById = new Map(batches.map((batch) => [batch.id, batch]));
-  const generated = vouchers.filter((voucher) => voucher.agentId === agentId);
+  const generated = vouchers.filter((voucher) => madeByAgent(voucher, agentId));
   const given: Voucher[] = [];
   let sharedCount = 0;
 
   vouchers.forEach((voucher) => {
-    if (voucher.agentId === agentId) return;
+    if (madeByAgent(voucher, agentId)) return;
     const batch = batchOf(voucher, batchById);
     if (!batch || !batch.assignedAgentIds.includes(agentId)) return;
     if (batch.assignedAgentIds.length === 1) given.push(voucher);
@@ -132,7 +133,7 @@ export function agentStats(
     retailSalesValue: value(sold),
     // What the agent paid from their wallet when generating vouchers.
     prepaidPayments: round2(
-      batches.filter((batch) => batch.agentId === agentId).reduce((sum, batch) => sum + (batch.walletCharged ?? 0), 0),
+      batches.filter((batch) => madeByAgent(batch, agentId)).reduce((sum, batch) => sum + (batch.walletCharged ?? 0), 0),
     ),
     soldToday: since(startOfDay(now)),
     soldThisWeek: since(startOfWeek(now)),

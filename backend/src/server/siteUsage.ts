@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR, addSpellBytes, getState, withTenant } from "./store";
 import { mainDomain, sharedName, siteName } from "./siteNames";
-import { loginDnsFromName } from "./routeros";
+import { loginNames } from "./routeros";
 import { SITE_ADDRESS, OLD_SITE_ADDRESS } from "./siteAddress";
 import { supabaseEnabled } from "./supabaseRemote";
 
@@ -37,7 +37,7 @@ const OWN = "";
 const KEEP_DAYS = 90;
 export const UNNAMED = "Unnamed (no site name)";
 
-type Client = { user: string; mac: string; at: number };
+type Client = { user: string; mac: string; at: number; /** Who had this address just before, and until when. */ before?: { user: string; until: number } };
 type RouterView = {
   tenantId: string;
   token: string;
@@ -77,6 +77,8 @@ type G = {
   pending: Map<string, SiteRow>;
   minutes: Map<string, Set<number>>;
   seen: Map<string, SeenRow>;
+  /** Phones that were signed out: "business|voucher|phone" → when. */
+  ended?: Map<string, number>;
   timer?: NodeJS.Timeout;
   lastPrune?: number;
   /** When Supabase said the tables are missing (supabase/site-usage.sql not run yet). */
@@ -132,7 +134,7 @@ const USER = /^[A-Za-z0-9_.@-]{1,64}$/;
 const HOST = /^[A-Za-z0-9_.-]{1,253}$/;
 
 /** The router's minute report. `source` is the public address it called from. */
-export function recordRouterReport(input: { tenantId: string; token: string; routerName: string; source: string; body: string; now?: number; /** The router's own login page name. */ loginName?: string }) {
+export function recordRouterReport(input: { tenantId: string; token: string; routerName: string; source: string; body: string; now?: number; /** The names of the router's own login page. */ loginNames?: string[] }) {
   const now = input.now ?? Date.now();
   const s = state();
   const view: RouterView = s.routers.get(input.token) ?? { tenantId: input.tenantId, token: input.token, routerName: input.routerName, clients: new Map(), dns: new Map(), waiting: [], sure: new Map(), seenAt: now, opened: new Map(), directAt: 0 };
@@ -150,7 +152,9 @@ export function recordRouterReport(input: { tenantId: string; token: string; rou
   for (const part of users.split(";")) {
     const [user, ip, mac] = part.split("|").map((x) => decodeURIComponent(x || "").trim());
     if (!user || !USER.test(user) || !IPV4.test(ip ?? "")) continue;
-    view.clients.set(ip, { user, mac: MAC.test(mac ?? "") ? mac.toUpperCase() : "", at: now });
+    const old = view.clients.get(ip), oldEnd = old && old.user !== user ? s.ended?.get(`${input.tenantId}|${old.user}|${old.mac}`) : undefined;
+    const before = old?.user === user ? old.before : oldEnd ? { user: old!.user, until: oldEnd } : undefined;
+    view.clients.set(ip, { user, mac: MAC.test(mac ?? "") ? mac.toUpperCase() : "", at: now, ...(before ? { before } : {}) });
     clients += 1;
     const seenKey = `${input.tenantId}|${user}|${mac || ip}`;
     const prev = s.seen.get(seenKey);
@@ -174,7 +178,7 @@ export function recordRouterReport(input: { tenantId: string; token: string; rou
   for (const [name, ip] of aRecords) {
     let asked = name;
     for (let hops = 0; hops < 5 && cname.has(asked); hops += 1) asked = cname.get(asked)!;
-    const site = ownHost(asked, input.loginName) ? OWN : siteName(asked);
+    const site = ownHost(asked, input.loginNames) ? OWN : siteName(asked);
     view.dns.set(ip, (view.dns.get(ip) ?? new Map<string, number>()).set(site, now));
   }
   for (const [ip, c] of view.clients) if (now - c.at > CLIENT_TTL) view.clients.delete(ip);
@@ -194,7 +198,7 @@ export function recordRouterReport(input: { tenantId: string; token: string; rou
 }
 
 const hostOf = (url: string) => { try { return new URL(url).hostname; } catch { return ""; } };
-const ownHost = (host: string, loginName?: string) => host === loginName?.toLowerCase() || [SITE_ADDRESS, OLD_SITE_ADDRESS, process.env.HOTSPOTPRO_PUBLIC_URL || ""].some((u) => hostOf(u) === host);
+const ownHost = (host: string, login?: string[]) => !!login?.includes(host) || [SITE_ADDRESS, OLD_SITE_ADDRESS, process.env.HOTSPOTPRO_PUBLIC_URL || ""].some((u) => hostOf(u) === host);
 /** The router itself, or another device in the shop: not the internet. */
 const PRIVATE = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|127\.|169\.254\.|2(?:2[4-9]|[3-5]\d)\.)/;
 
@@ -243,7 +247,7 @@ function waitingRows(tenantId: string, username?: string): SiteRow[] {
  */
 function shown(tenantId: string, rows: SiteRow[]): SiteRow[] {
   const routers = withTenant(tenantId, () => getState("routers")?.value);
-  const own = new Set([mainDomain(hostOf(SITE_ADDRESS)), ...(Array.isArray(routers) ? (routers as { name?: string; dnsName?: string }[]) : []).map((r) => mainDomain(loginDnsFromName(String(r?.name ?? ""), r?.dnsName)))]);
+  const own = new Set([mainDomain(hostOf(SITE_ADDRESS)), ...(Array.isArray(routers) ? (routers as { name?: string; dnsName?: string }[]) : []).flatMap((r) => loginNames(String(r?.name ?? ""), r?.dnsName).map(mainDomain))]);
   const iso = (t: string) => new Date(t).toISOString();
   return rows.filter((r) => !own.has(r.site)).map((r) => ({
     ...r, site: /^[a-z0-9.-]+\.[a-z]+$/.test(r.site) ? siteName(r.site) : r.site, hour: iso(r.hour), first_seen: iso(r.first_seen), last_seen: iso(r.last_seen),
@@ -252,6 +256,24 @@ function shown(tenantId: string, rows: SiteRow[]): SiteRow[] {
 }
 
 export type Flow = { src: string; dst: string; bytes: number; first: number; last: number; sport?: number; dport?: number; proto?: number };
+
+/** The router closes its books on a voucher a moment before the last of its traffic is reported. */
+const END_SLACK = 5_000;
+/** A phone was signed out: what it still sends (the login page, the phone's own services) is not this voucher's. */
+export function noteEnded(tenantId: string, user: string, mac: string, at = Date.now()) {
+  const s = state(), ended = (s.ended ??= new Map());
+  ended.set(`${tenantId}|${user}|${mac.toUpperCase()}`, at);
+  if (ended.size > 20_000) for (const [k, t] of ended) if (at - t > HOUR) ended.delete(k);
+}
+export function noteStarted(tenantId: string, user: string, mac: string) {
+  state().ended?.delete(`${tenantId}|${user}|${mac.toUpperCase()}`);
+}
+/** The voucher a device's traffic of this moment belongs to, or null when it was signed out. */
+function userAt(view: RouterView, c: Client, at: number): string | null {
+  if (c.before && at <= c.before.until + END_SLACK) return c.before.user;
+  const end = c.mac ? state().ended?.get(`${view.tenantId}|${c.user}|${c.mac}`) : undefined;
+  return end !== undefined && at > end + END_SLACK ? null : c.user;
+}
 
 type Hit = { view: RouterView; user: string; remote: string; up: boolean; translated?: boolean };
 
@@ -264,8 +286,8 @@ function whose(views: RouterView[], f: Flow, now: number): Hit | null {
   for (const view of views) {
     const from = view.clients.get(f.src);
     const to = from ? undefined : view.clients.get(f.dst);
-    if (from) hits.push({ view, user: from.user, remote: f.dst, up: true });
-    else if (to) hits.push({ view, user: to.user, remote: f.src, up: false });
+    const user = from || to ? userAt(view, (from ?? to)!, Math.max(f.first, f.last)) : null;
+    if (user) hits.push({ view, user, remote: from ? f.dst : f.src, up: !!from });
   }
   if (hits.length) return hits.length === 1 ? hits[0] : null;
   // A download can be reported to the router's own ISP address (before it is translated back to the device). The

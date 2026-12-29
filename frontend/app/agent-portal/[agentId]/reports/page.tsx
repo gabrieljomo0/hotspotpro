@@ -1,4 +1,5 @@
 "use client";
+import { madeByAgent } from "@/components/dashboard/agents/agentOwns";
 
 // Agent -> Reports: everything this agent did in a period, in one list. Sales, vouchers they made,
 // bought from their wallet or got from the admin, wallet top-ups, payouts and cash handed to the admin.
@@ -83,7 +84,7 @@ function ReportBody({ agent }: { agent: AgentProfile }) {
       }
     }
     for (const b of voucherBatches) {
-      const mine = b.agentId === agent.id;
+      const mine = madeByAgent(b, agent.id);
       const toMe = !mine && (b.assignedAgentIds ?? []).includes(agent.id);
       if (!mine && !toMe) continue;
       const bought = mine && (b.walletCharged ?? 0) > 0;

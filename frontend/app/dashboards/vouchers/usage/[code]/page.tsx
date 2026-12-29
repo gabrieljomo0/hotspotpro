@@ -21,7 +21,8 @@ import { useRememberedChoice } from "@/components/dashboard/shared/useRemembered
 import { BalancePanel, type Balance } from "@/components/dashboard/vouchers/usage/BalancePanel";
 import { UsageChart } from "@/components/dashboard/vouchers/usage/UsageChart";
 import { duration } from "@/components/dashboard/vouchers/usage/time";
-import { DevicesPanel, type Device } from "@/components/dashboard/vouchers/usage/DevicesPanel";
+import { JoinedPanel, type Joined } from "@/components/dashboard/vouchers/usage/JoinedPanel";
+import { DevicesPanel, type Device, type Opened } from "@/components/dashboard/vouchers/usage/DevicesPanel";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import type { SpeedLimit } from "@/components/dashboard/networkmap/flow";
 import { VoucherSignal } from "@/components/dashboard/signal/VoucherSignal";
@@ -51,6 +52,8 @@ type Data = {
   siteHours?: SiteHour[];
   balance?: Balance | null;
   history?: HistoryRow[];
+  joined?: Joined | null;
+  opened?: Opened[];
   move?: { can: boolean; until: string | null; allowed: boolean } | null;
   allowance?: { dataBytes: number | null; seconds: number | null; startsAt: string | null; endsAt: string | null };
 };
@@ -339,6 +342,10 @@ export default function VoucherUsagePage() {
   const visited = sites.filter((s) => !inBackground(s)), background = sites.filter(inBackground);
   const siteCount = rangedSites.filter((x) => x.kind !== "unnamed" && !inBackground(x)).length;
   const rangeTotal = rangedSites.reduce((n, s) => n + s.total, 0) || 1;
+  const ownUse = rangedSites.filter(inBackground).reduce((n, s) => n + s.total, 0);
+  // Added to another voucher: its time and data are on that one.
+  const addedTo = data?.joined && data.joined.holder.toLowerCase() !== code.toLowerCase() ? data.joined.holder : null;
+  const share = addedTo ? data?.joined?.vouchers.find((v) => v.code.toLowerCase() === code.toLowerCase()) : undefined;
   const kinds = useMemo(() => {
     const m = new Map<string, number>();
     for (const s of rangedSites) m.set(s.kind, (m.get(s.kind) ?? 0) + s.total);
@@ -355,7 +362,7 @@ export default function VoucherUsagePage() {
             {data?.voucher && (isOnline || data.voucher.firstUsedAt) && <span className={`rounded-full px-2.5 py-1 font-sans text-xs font-bold ${isOnline ? "is-on-chip" : "is-off-chip"}`}>{isOnline ? "Online now" : outOfRange.has(code.toUpperCase()) ? "Out of range" : "Offline"}</span>}
           </h2>
           <p className="mt-1 text-sm text-muted">
-            {data?.voucher ? `${data.voucher.packageName} · ${data.voucher.removedAt ? `Removed from your list on ${dayText(data.voucher.removedAt)}` : data.voucher.status}` : "Voucher usage"} · data, time online, devices and sites visited
+            {data?.voucher ? `${data.voucher.packageName} · ${data.voucher.removedAt ? `Removed from your list on ${dayText(data.voucher.removedAt)}` : addedTo ? `Used, added to ${addedTo}` : data.voucher.status}` : "Voucher usage"} · data, time online, devices and sites visited
           </p>
         </div>
         <form
@@ -394,6 +401,16 @@ export default function VoucherUsagePage() {
             const timeValue =
               v?.limitBy === "data" ? "No time limit" : ends !== null ? `${leftText(ends - nowMs)}${ends > nowMs ? " left" : ""}` : data.allowance?.seconds ? duration(data.allowance.seconds) : "—";
             const timeHint = v?.limitBy === "data" ? "Data only" : ends !== null ? `Ends ${when(v?.expiresAt)}` : v?.firstUsedAt ? undefined : "Not started yet";
+            if (addedTo) {
+              return (
+                <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <Tile label="Price" value={v?.price ? localizeAmountString(v.price) : "—"} hint={v?.packageName} tint={tint("#8b5cf6")} testId="usage-price" />
+                  <Tile label="Time" value={share?.seconds ? duration(share.seconds) : "None"} hint={share?.time?.used != null ? `${duration(share.time.used)} used` : undefined} tint={tint("#3b82f6")} testId="usage-time" />
+                  <Tile label="Data" value={share?.bytes ? bytes(share.bytes) : "No data limit"} hint={share?.data?.used != null ? `${bytes(share.data.used)} used` : undefined} tint={tint("#10b981")} testId="usage-data" />
+                  <Tile label="Added to" value={addedTo} hint={share?.at ? when(new Date(share.at).toISOString()) : undefined} tint={tint("#d97706")} testId="usage-session" />
+                </div>
+              );
+            }
             return (
               <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Tile label="Price" value={v?.price ? localizeAmountString(v.price) : "—"} hint={v?.packageName} tint={tint("#8b5cf6")} testId="usage-price" />
@@ -434,16 +451,18 @@ export default function VoucherUsagePage() {
                   <span className="text-faint">none (code only)</span>
                 )}
               </span>
-              <span>First login <strong className="text-ink">{when(data.voucher.firstUsedAt)}</strong></span>
+              {!addedTo && <span>First login <strong className="text-ink">{when(data.voucher.firstUsedAt)}</strong></span>}
               {data.voucher.firstRouter && <span>On <strong className="text-ink">{data.voucher.firstRouter}</strong></span>}
-              <span>Status <strong className="text-ink">{data.voucher.status}</strong></span>
+              <span>Status <strong className="text-ink">{addedTo ? `Used, added to ${addedTo}` : data.voucher.status}</strong></span>
               {data.voucher.boundMac && <span>Locked to <span className="font-mono">{data.voucher.boundMac}</span></span>}
               {data.voucher.phone && <span>Phone {data.voucher.phone}</span>}
               <span className="text-faint">Made {when(data.voucher.generatedAt)}</span>
             </div>
           )}
 
-          <div className="mb-6 flex flex-wrap items-center gap-2" data-testid="usage-actions">
+          {data.joined && <JoinedPanel joined={data.joined} code={data.code} phones={[...new Set(data.devices.map((d) => d.host || d.model).filter((x): x is string => !!x))]} onChanged={() => void load()} />}
+
+          {!addedTo && <div className="mb-6 flex flex-wrap items-center gap-2" data-testid="usage-actions">
             {activeUser ? (
               ([
                 ["extend-access", "Extend voucher", Timer],
@@ -467,12 +486,16 @@ export default function VoucherUsagePage() {
             )}
             {data.move?.can && !data.move.until && <AllowOtherPhone code={data.code} onDone={() => void load()} className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink-2 hover:bg-soft disabled:opacity-50" />}
             {data.move?.until && <OtherPhoneAllowed code={data.code} until={data.move.until} byBusiness={data.move.allowed} onDone={() => void load()} />}
-          </div>
+          </div>}
 
-          {(data.voucher?.firstUsedAt || data.devices.length > 0) && <DevicesPanel devices={data.devices.map((d) => ({ ...d, online: d.online && isOnline }))} limit={data.limit ?? null} />}
+          {(data.voucher?.firstUsedAt || data.devices.length > 0) && <DevicesPanel devices={data.devices.map((d) => ({ ...d, online: d.online && isOnline }))} limit={data.limit ?? null} opened={data.opened} />}
 
           {data.balance && data.voucher?.firstUsedAt && <BalancePanel balance={data.balance} />}
-          {!!data.history?.length && <HistoryPanel rows={data.history} />}
+          {!!data.history?.length && <HistoryPanel rows={data.history} onChanged={() => void load()} />}
+
+          {addedTo ? (
+            <p className="mb-6 text-sm text-ink-2">Sites, signal and times online are with <Link href={`/dashboards/vouchers/usage/${encodeURIComponent(addedTo)}`} className="font-mono font-bold text-ink hover:underline">{addedTo}</Link>.</p>
+          ) : (<>
 
           <UsageChart stretches={data.timeline ?? []} siteHours={(data.siteHours ?? []).filter((x) => x.kind !== "updates")} now={loadedAt} />
 
@@ -515,6 +538,11 @@ export default function VoucherUsagePage() {
                   </span>
                 ))}
               </div>
+            )}
+            {ownUse > 0 && (
+              <p className="border-b border-line-soft px-5 py-3 text-sm text-ink-2" data-testid="own-use">
+                About <strong className="text-ink">{bytes(ownUse)}</strong> of this was used by the phone itself, not by browsing: app updates, messages, backups and checks. It starts as soon as the phone is signed in.
+              </p>
             )}
             {rangedSites.length === 0 ? (
               <div className="flex gap-3 px-5 py-6 text-sm text-ink-2">
@@ -588,6 +616,8 @@ export default function VoucherUsagePage() {
               </div>
             )}
           </Panel>
+
+          </>)}
 
           <p className="text-xs text-faint">
             <Link href="/dashboards/vouchers" className="font-semibold text-ink-2 hover:underline">All vouchers</Link>
