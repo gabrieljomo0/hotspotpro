@@ -48,6 +48,8 @@ export function designSpec(id: string | null | undefined): PrintDesign {
 
 type CardProps = {
   design: PrintDesignId | string;
+  /** A bigger card than the design's own size, to fill its place on the sheet. */
+  size?: { widthMm: number; heightMm: number };
   code: string;
   password?: string | null;
   packageName: string;
@@ -161,8 +163,8 @@ const tiny = (size: number, extra?: CSSProperties): CSSProperties => ({ fontSize
 const col = (extra?: CSSProperties): CSSProperties => ({ display: "flex", flexDirection: "column", ...extra });
 const row = (extra?: CSSProperties): CSSProperties => ({ display: "flex", alignItems: "center", ...extra });
 
-export function VoucherCardPreview({ number, design: rawDesign, code, password = null, packageName, price, businessName = "", validity, address, watermark }: CardProps) {
-  const spec = designSpec(rawDesign);
+export function VoucherCardPreview({ number, design: rawDesign, size, code, password = null, packageName, price, businessName = "", validity, address, watermark }: CardProps) {
+  const spec = { ...designSpec(rawDesign), ...size };
   const accent = spec.accent;
   const valid = validity ? `Valid for ${validity}` : "";
 

@@ -19,6 +19,8 @@ export type PrintVoucher = { code: string; password: string | null; packageName:
 export type SheetDesign = PrintDesignId | "lined";
 /** What the vouchers are printed on. */
 export type PrintPaper = "a4" | "a4-more" | "roll80" | "roll58";
+/** How many columns and rows go on each sheet (or receipt slip). What is left out is worked out by itself. */
+export type PrintGrid = { cols?: number; rows?: number };
 
 /** The price on a voucher ("GH₵ 10", "10.00") as a number. */
 const priceNumber = (price: string) => {
@@ -33,6 +35,10 @@ const FOOTER_MM = 5;
 /** Above the vouchers, small lines about the batch. Two of them leave room for as many cards as before. */
 const HEAD_LINE_MM = 3.5;
 const HEAD_LINES = 4;
+/** Cards are never blown up more than this. */
+const MAX_SCALE = 2.5;
+/** A line of text on a receipt slip. */
+const SLIP_LINE_MM = 3.2;
 const MORE_SCALE = 0.75;
 /** Receipt rolls: paper width and the width the printer head actually reaches. */
 const ROLLS = { roll80: { paper: 80, print: 72 }, roll58: { paper: 58, print: 48 } } as const;
@@ -124,66 +130,104 @@ function PageFoot({ page, of, items }: { page: number; of: number; items: PrintV
 }
 
 /** The ruled sheet: how many columns fit, by the longest code, and how many rows go down a page. */
-function linedLayout(items: PrintVoucher[], paper: PrintPaper, lines: number) {
+function linedLayout(items: PrintVoucher[], paper: PrintPaper, lines: number, grid: PrintGrid = {}) {
   const more = paper !== "a4";
-  const pt = more ? 8.5 : 11, rowMm = more ? 5 : 7;
-  const letters = (list: string[], size: number) => Math.max(4, ...list.map((s) => s.length)) * 0.6 * size * 0.3528 + 3;
-  const code = letters(items.map((v) => v.code), pt);
-  const password = items.some((v) => v.password) ? letters(items.map((v) => v.password ?? ""), pt) : 0;
+  const room = A4_H - FOOTER_MM - lines * HEAD_LINE_MM - 2;
+  const letters = (list: string[]) => Math.max(4, ...list.map((s) => s.length)) * 0.6 * 0.3528;
+  const code = letters(items.map((v) => v.code));
+  const password = items.some((v) => v.password) ? letters(items.map((v) => v.password ?? "")) : 0;
+  const pads = password ? 6 : 3;
   const number = Math.max(7, String(items.length).length * 1.8 + 2.5);
-  const price = Math.max(13, ...items.map((v) => money(priceNumber(v.price)).length * 1.75 + 2));
-  const cols = Math.max(1, Math.min(more ? 6 : 5, Math.floor(A4_W / (code + password + number + price))));
-  const rows = Math.floor((A4_H - FOOTER_MM - lines * HEAD_LINE_MM - 2) / rowMm) - 1;
-  return { cols, rows, rowMm, pt, number, price, password, perPage: cols * rows };
+  let price = Math.max(13, ...items.map((v) => money(priceNumber(v.price)).length * 1.75 + 2));
+  let rowMm = more ? 5 : 7, pt = more ? 8.5 : 11;
+  if (grid.rows) {
+    rowMm = room / (grid.rows + 1);
+    if (rowMm > 8) rowMm = (room - 8) / grid.rows; // the heading stays low
+    pt = Math.min(16, rowMm * 1.6);
+  }
+  const cols = grid.cols ?? Math.max(1, Math.min(more ? 6 : 5, Math.floor(A4_W / ((code + password) * pt + pads + number + price))));
+  const fits = () => (A4_W / cols - number - price - pads) / (code + password);
+  // Many columns: the price of one is on top of the page, so its column makes room for the code.
+  if (fits() < Math.min(pt, 7)) price = 0;
+  pt = Math.max(3, Math.min(pt, fits()));
+  const rows = grid.rows ?? Math.floor(room / rowMm) - 1;
+  return { cols, rows, rowMm, pt, number, price, password, perPage: cols * rows, scale: 1, codePt: pt };
 }
 
-/** How a design lays out on a paper: card scale, cards across, how many fit on one A4 page. */
-export function paperLayout(design: PrintDesignId, paper: PrintPaper, lines = 2) {
-  const spec = designSpec(design);
-  if (paper === "roll80" || paper === "roll58") {
-    const roll = ROLLS[paper];
-    // Fill the printable width (a bigger code is easier to type), but never blow a small card up past 1.6×.
-    const scale = Math.min(1.6, roll.print / spec.widthMm);
-    return { scale, cols: 1, perPage: 1, roll, slipMm: Math.ceil(spec.heightMm * scale + ROLL_MARGIN_MM * 2 + 1) };
-  }
-  const scale = paper === "a4-more" ? MORE_SCALE : 1;
-  const cols = paper === "a4-more" ? Math.max(1, Math.floor((A4_W / scale + SHEET_GAP_MM) / (spec.widthMm + SHEET_GAP_MM))) : spec.cols;
+/** The size of the code on a card, before it is scaled. */
+const CODE_PT: Record<PrintDesignId, number> = { "minimal-frame": 11, "dark-band": 11, "wide-ticket": 18, receipt: 13 };
+
+/** How a design lays out on a paper: card scale and size, cards across and down, how many on one page or slip. */
+export function paperLayout(design: PrintDesignId, paper: PrintPaper, lines = 2, grid: PrintGrid = {}) {
+  const spec = designSpec(design), gap = SHEET_GAP_MM;
+  const roll = paper === "roll80" || paper === "roll58" ? ROLLS[paper] : null;
+  const width = roll ? roll.print : A4_W;
   // Room is kept for the small lines on top and the total at the bottom of each page.
-  const rows = Math.max(1, Math.floor(((A4_H - FOOTER_MM - lines * HEAD_LINE_MM) / scale + SHEET_GAP_MM) / (spec.heightMm + SHEET_GAP_MM)));
-  return { scale, cols, perPage: cols * rows, roll: null, slipMm: 0 };
+  const height = A4_H - FOOTER_MM - lines * HEAD_LINE_MM;
+  const across = (n: number) => width / (n * spec.widthMm + (n - 1) * gap);
+  const down = (n: number) => (height - 0.5) / (n * spec.heightMm + (n - 1) * gap);
+  let scale: number, cols: number, rows: number;
+  if (roll) {
+    cols = grid.cols ?? 1;
+    rows = grid.rows ?? 1;
+    // Fill the printable width (a bigger code is easier to type), but never blow a small card up past 1.6×.
+    scale = Math.min(1.6, across(cols));
+  } else {
+    scale = grid.cols || grid.rows
+      ? Math.min(MAX_SCALE, across(grid.cols ?? 1), grid.rows ? down(grid.rows) : MAX_SCALE)
+      : paper === "a4-more" ? MORE_SCALE : 1;
+    cols = grid.cols ?? (grid.rows || paper === "a4-more" ? Math.max(1, Math.floor((width / scale + gap) / (spec.widthMm + gap))) : spec.cols);
+    rows = grid.rows ?? Math.max(1, Math.floor((height / scale + gap) / (spec.heightMm + gap)));
+  }
+  // With a chosen number, every card grows to fill its place, so nothing of the sheet is wasted.
+  const size = {
+    widthMm: grid.cols && scale < 1.6 ? Math.max(spec.widthMm, (width / scale - (cols - 1) * gap) / cols - 0.01) : spec.widthMm,
+    heightMm: !roll && grid.rows ? Math.max(spec.heightMm, ((height - 0.5) / scale - (rows - 1) * gap) / rows) : spec.heightMm,
+  };
+  const cardsMm = (rows * spec.heightMm + (rows - 1) * gap) * scale;
+  // A slip is never too short for the few lines about the batch.
+  const slipMm = roll ? Math.max(Math.ceil(cardsMm + ROLL_MARGIN_MM * 2 + 1), Math.ceil(4 * SLIP_LINE_MM + ROLL_MARGIN_MM * 2 + 1)) : 0;
+  return { scale, cols, rows, size, perPage: cols * rows, roll, slipMm, codePt: CODE_PT[design] * scale };
+}
+
+/** What the picked paper, columns and rows come to, for the print window. */
+export function sheetLayout(items: PrintVoucher[], lines: BatchLine[], design: SheetDesign, paper: PrintPaper, apart: boolean, grid: PrintGrid) {
+  const head = headLines(apart ? lines.slice(0, 1) : lines);
+  if (design !== "lined") return paperLayout(design, paper, head, grid);
+  return { ...linedLayout(items, paper, head, grid), roll: null, slipMm: 0 };
 }
 
 const COMBINED_ROWS = 34;
-const perPageOf = (part: Part, design: SheetDesign, paper: PrintPaper) =>
-  Math.max(1, design === "lined" ? linedLayout(part.items, paper, headLines(part.lines)).perPage : paperLayout(design, paper, headLines(part.lines)).perPage);
+const perPageOf = (part: Part, design: SheetDesign, paper: PrintPaper, grid: PrintGrid) =>
+  Math.max(1, design === "lined" ? linedLayout(part.items, paper, headLines(part.lines), grid).perPage : paperLayout(design, paper, headLines(part.lines), grid).perPage);
 
 /** How many sheets of A4 it takes. */
-export function pageCount(lines: BatchLine[], design: SheetDesign, paper: PrintPaper, apart: boolean, summary: boolean) {
+export function pageCount(lines: BatchLine[], design: SheetDesign, paper: PrintPaper, apart: boolean, summary: boolean, grid: PrintGrid = {}) {
   const parts = partsOf(lines, apart);
   const all = summary && parts.length > 1 ? Math.ceil(lines.length / COMBINED_ROWS) : 0;
-  return all + parts.reduce((n, p) => n + Math.ceil(p.items.length / perPageOf(p, design, paper)) + (summary ? (p.lines.length === 1 ? 1 : Math.ceil(p.lines.length / COMBINED_ROWS)) : 0), 0);
+  return all + parts.reduce((n, p) => n + Math.ceil(p.items.length / perPageOf(p, design, paper, grid)) + (summary ? (p.lines.length === 1 ? 1 : Math.ceil(p.lines.length / COMBINED_ROWS)) : 0), 0);
 }
 
 const RULE = "0.2mm solid #888";
 function LinedPage({ items, from, layout }: { items: PrintVoucher[]; from: number; layout: ReturnType<typeof linedLayout> }) {
   const { cols, rows, rowMm, pt, number, price, password } = layout;
   const cell: CSSProperties = { height: `${rowMm}mm`, border: RULE, padding: "0 1mm", overflow: "hidden", whiteSpace: "nowrap", verticalAlign: "middle", lineHeight: 1 };
-  const head: CSSProperties = { ...cell, fontSize: "7.5pt", fontWeight: 700, textAlign: "left", background: "#eee", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" };
+  const head: CSSProperties = { ...cell, height: `${Math.min(rowMm, 8)}mm`, fontSize: "7.5pt", fontWeight: 700, textAlign: "left", background: "#eee", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" };
   const mono: CSSProperties = { ...cell, fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize: `${pt}pt`, fontWeight: 700 };
   const columns = Array.from({ length: cols }, (_, c) => items.slice(c * rows, (c + 1) * rows)).filter((c) => c.length);
   return (
     <div data-testid="print-lined" style={{ display: "flex", width: `${A4_W}mm`, marginTop: "1mm", color: "#111" }}>
       {columns.map((column, c) => (
         <table key={c} style={{ width: `${A4_W / cols}mm`, tableLayout: "fixed", borderCollapse: "collapse", alignSelf: "flex-start", fontFamily: "Arial, Helvetica, sans-serif" }}>
-          <colgroup><col style={{ width: `${number}mm` }} /><col />{password > 0 && <col />}<col style={{ width: `${price}mm` }} /></colgroup>
-          <thead><tr><th style={head}>No.</th><th style={head}>{password ? "Username" : "Code"}</th>{password > 0 && <th style={head}>Password</th>}<th style={{ ...head, textAlign: "right" }}>Price</th></tr></thead>
+          <colgroup><col style={{ width: `${number}mm` }} /><col />{password > 0 && <col />}{price > 0 && <col style={{ width: `${price}mm` }} />}</colgroup>
+          <thead><tr><th style={head}>No.</th><th style={head}>{password ? "Username" : "Code"}</th>{password > 0 && <th style={head}>Password</th>}{price > 0 && <th style={{ ...head, textAlign: "right" }}>Price</th>}</tr></thead>
           <tbody>
             {column.map((v, i) => (
               <tr key={v.code} data-lined-code={v.code}>
                 <td style={{ ...cell, fontSize: "7.5pt", color: "#444" }}>{from + c * rows + i + 1}</td>
                 <td style={mono}>{v.code}</td>
                 {password > 0 && <td style={mono}>{v.password}</td>}
-                <td style={{ ...cell, fontSize: "7.5pt", textAlign: "right" }}>{money(priceNumber(v.price))}</td>
+                {price > 0 && <td style={{ ...cell, fontSize: "7.5pt", textAlign: "right" }}>{money(priceNumber(v.price))}</td>}
               </tr>
             ))}
           </tbody>
@@ -288,8 +332,8 @@ function SummaryPages({ part, pages = 0, mark, ownNumbers = false }: { part: Par
 }
 
 /** Everything that prints, in order. */
-export function VoucherSheet({ items, design, markOf, paper = "a4", apart = false, summary = false }: {
-  items: PrintVoucher[]; design: SheetDesign; /** The business name and address of each voucher. */ markOf: (code: string) => PrintMark; paper?: PrintPaper;
+export function VoucherSheet({ items, design, markOf, paper = "a4", apart = false, summary = false, grid = {} }: {
+  items: PrintVoucher[]; /** Columns and rows, when chosen. */ grid?: PrintGrid; design: SheetDesign; /** The business name and address of each voucher. */ markOf: (code: string) => PrintMark; paper?: PrintPaper;
   /** Each batch on its own pages. */ apart?: boolean; /** A last page that sums it up. */ summary?: boolean;
 }) {
   const { packages } = useDashboard();
@@ -300,52 +344,48 @@ export function VoucherSheet({ items, design, markOf, paper = "a4", apart = fals
     const pkg = packages.find((p) => p.name === name);
     return pkg ? packageLimitText(pkg) : undefined;
   };
-  const card = (v: PrintVoucher, index: number, of: PrintDesignId) => (
-    <VoucherCardPreview key={v.code} design={of} number={index + 1} code={v.code} password={v.password} packageName={v.packageName} price={v.price} {...markOf(v.code)} validity={validityOf(v.packageName)} />
+  const card = (v: PrintVoucher, index: number, of: PrintDesignId, size?: { widthMm: number; heightMm: number }) => (
+    <VoucherCardPreview key={v.code} design={of} size={size} number={index + 1} code={v.code} password={v.password} packageName={v.packageName} price={v.price} {...markOf(v.code)} validity={validityOf(v.packageName)} />
   );
 
   if (design !== "lined" && (paper === "roll80" || paper === "roll58")) {
-    const layout = paperLayout(design, paper);
-    // Receipt printer: one voucher per slip, each its own little page, so the printer feeds (or cuts) between them.
+    const { cols, rows, scale, size, roll, slipMm, perPage } = paperLayout(design, paper, 2, grid);
+    // Receipt printer: each slip is its own little page, so the printer feeds (or cuts) between them.
     // The facts of a batch are on a slip before its vouchers, and with a summary on the last one too.
-    const line = (t: string) => <span key={t} style={{ display: "block" }}>{t}</span>;
-    const slip = (part: Part, end: boolean) => (
-      <div key={end ? "end" : "start"} className="voucher-slip" data-testid={end ? "print-summary" : "print-batch-head"} style={{ breakAfter: "page", breakInside: "avoid", padding: "0.5mm 0", fontSize: "10px", lineHeight: "12px", color: "#111" }}>
-        {part.lines.length === 1 ? (
-          <>
-            <b style={{ display: "block", overflowWrap: "anywhere" }}>{end ? "End of batch" : "Batch"}: {part.lines[0].name}</b>
-            {line([part.lines[0].count, part.lines[0].each].join(" · "))}
-            {[part.lines[0].total, part.lines[0].allows, printed].filter(Boolean).map(line)}
-          </>
-        ) : (
-          <>
-            <b style={{ display: "block" }}>{end ? "End: " : ""}{part.lines.length} batches · {vouchersText(part.items.length)}</b>
-            {line(`Total ${money(sumOf(part.items))}`)}{line(printed)}
-          </>
-        )}
-      </div>
-    );
+    const room = Math.max(1, Math.floor((slipMm - ROLL_MARGIN_MM * 2 - 1) / SLIP_LINE_MM));
+    const slips: { key: string; testId?: string; node: ReactNode }[] = [];
+    const words = (key: string, testId: string, list: string[]) => {
+      const say = list.filter(Boolean);
+      for (let from = 0; from < say.length; from += room) {
+        slips.push({ key: `${key}-${from}`, testId: from ? undefined : testId, node: (
+          <div style={{ fontSize: "10px", lineHeight: `${SLIP_LINE_MM}mm`, color: "#111" }}>
+            {say.slice(from, from + room).map((t, i) => <span key={i} style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontWeight: from + i === 0 ? 700 : 400 }}>{t}</span>)}
+          </div>
+        ) });
+      }
+    };
+    const facts = (part: Part, end: boolean) => part.lines.length === 1
+      ? [`${end ? "End of batch" : "Batch"}: ${part.lines[0].name}`, `${part.lines[0].count} · ${part.lines[0].each}`, part.lines[0].total, part.lines[0].allows, printed]
+      : [`${end ? "End: " : ""}${part.lines.length} batches · ${vouchersText(part.items.length)}`, `Total ${money(sumOf(part.items))}`, printed];
+    parts.forEach((part, p) => {
+      words(`head-${p}`, "print-batch-head", facts(part, false));
+      for (let from = 0; from < part.items.length; from += perPage) {
+        slips.push({ key: `${p}-${from}`, node: (
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, ${size.widthMm}mm)`, gap: `${SHEET_GAP_MM}mm`, justifyContent: "center", zoom: scale }}>
+            {part.items.slice(from, from + cols * rows).map((v, i) => card(v, from + i, design, size))}
+          </div>
+        ) });
+      }
+      if (summary) words(`end-${p}`, "print-summary", facts(part, true));
+    });
+    if (summary && parts.length > 1) {
+      words("all", "print-summary-all", [`Summary of all ${all.length} batches`, ...all.flatMap((l) => [l.name, `${vouchersText(l.items.length)} · ${money(l.amount)}`]), `All: ${vouchersText(items.length)} · ${money(sumOf(items))}`, printed]);
+    }
     return (
-      <div style={{ width: `${layout.roll!.print}mm` }} data-testid="print-roll">
-        {parts.map((part, p) => (
-          <div key={part.lines[0]?.id ?? p}>
-            {slip(part, false)}
-            {part.items.map((v, i) => (
-              <div key={v.code} className="voucher-slip" style={{ display: "flex", justifyContent: "center", breakAfter: summary || p < parts.length - 1 || i < part.items.length - 1 ? "page" : "auto", breakInside: "avoid", padding: "0.5mm 0" }}>
-                <div style={{ zoom: layout.scale }}>{card(v, i, design)}</div>
-              </div>
-            ))}
-            {summary && slip(part, true)}
-          </div>
+      <div style={{ width: `${roll!.print}mm` }} data-testid="print-roll">
+        {slips.map((slip, i) => (
+          <div key={slip.key} className="voucher-slip" data-testid={slip.testId} style={{ breakAfter: i < slips.length - 1 ? "page" : "auto", breakInside: "avoid", padding: "0.5mm 0" }}>{slip.node}</div>
         ))}
-        {summary && parts.length > 1 && (
-          <div className="voucher-slip" data-testid="print-summary-all" style={{ breakInside: "avoid", padding: "0.5mm 0", fontSize: "10px", lineHeight: "12px", color: "#111" }}>
-            <b style={{ display: "block" }}>Summary of all {all.length} batches</b>
-            {all.map((l) => <span key={l.id ?? "none"} style={{ display: "block", overflowWrap: "anywhere" }}>{l.name}: {l.items.length} · {money(l.amount)}</span>)}
-            <b style={{ display: "block" }}>{vouchersText(items.length)} · Total {money(sumOf(items))}</b>
-            {line(printed)}
-          </div>
-        )}
       </div>
     );
   }
@@ -354,7 +394,8 @@ export function VoucherSheet({ items, design, markOf, paper = "a4", apart = fals
     <div style={{ width: `${A4_W}mm` }}>
       {parts.map((part, n) => {
         const lines = headLines(part.lines);
-        const per = perPageOf(part, design, paper);
+        const cards = design === "lined" ? null : paperLayout(design, paper, lines, grid);
+        const per = perPageOf(part, design, paper, grid);
         const pages = Array.from({ length: Math.ceil(part.items.length / per) }, (_, i) => part.items.slice(i * per, (i + 1) * per));
         const lastPart = n === parts.length - 1 && !(summary && parts.length > 1);
         return (
@@ -364,9 +405,9 @@ export function VoucherSheet({ items, design, markOf, paper = "a4", apart = fals
               return (
                 <div key={p} className="voucher-page" style={{ breakAfter: more ? "page" : "auto", breakInside: "avoid", marginBottom: more || !lastPart ? "6mm" : 0 }}>
                   <PageHead part={part} printed={printed} />
-                  {design === "lined" ? <LinedPage items={page} from={p * per} layout={linedLayout(part.items, paper, lines)} /> : (
-                    <div style={{ display: "grid", gridTemplateColumns: `repeat(${paperLayout(design, paper, lines).cols}, ${designSpec(design).widthMm}mm)`, gap: `${SHEET_GAP_MM}mm`, width: "max-content", zoom: paperLayout(design, paper, lines).scale }}>
-                      {page.map((v, i) => card(v, p * per + i, design))}
+                  {!cards ? <LinedPage items={page} from={p * per} layout={linedLayout(part.items, paper, lines, grid)} /> : (
+                    <div style={{ display: "grid", gridTemplateColumns: `repeat(${cards.cols}, ${cards.size.widthMm}mm)`, gap: `${SHEET_GAP_MM}mm`, width: "max-content", zoom: cards.scale }}>
+                      {page.map((v, i) => card(v, p * per + i, design as PrintDesignId, cards.size))}
                     </div>
                   )}
                   <PageFoot page={p + 1} of={pages.length} items={page} />
