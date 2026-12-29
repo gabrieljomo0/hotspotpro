@@ -6,14 +6,19 @@ import { DashboardProvider } from "@/components/dashboard/context/DashboardConte
 import { CurrencyBoundary } from "@/components/dashboard/shared/CurrencyBoundary";
 import { PwaRegister } from "@/components/PwaRegister";
 import { IdleGuard } from "@/components/IdleGuard";
+import { SITE_ABOUT, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  // Every page tells Google its one real address.
+  alternates: { canonical: "./" },
+  openGraph: { type: "website", siteName: "HotspotPro", url: "./" },
+  twitter: { card: "summary_large_image" },
   title: {
     default: "HotspotPro Billing System",
     template: "%s | HotspotPro",
   },
-  description:
-    "A modern hotspot billing, voucher and router management system.",
+  description: SITE_ABOUT,
   applicationName: "HotspotPro",
   manifest: "/manifest.webmanifest",
   appleWebApp: {

@@ -1,58 +1,75 @@
 "use client";
 
-// The landing page's Shop section: a few items for sale and the way into the Shop, plus the hotspot
-// estimate when that is switched on. Shows only when the Shop is open and has items.
+// The landing page's Shop section: more items come up while scrolling (up to MOST, so the rest of the page can be
+// reached), then the way into the Shop, which goes on to the last item. Shows only when the Shop is open and has items.
 
 import Link from "next/link";
-import { ArrowRight, Calculator, Package } from "lucide-react";
+import { useMemo } from "react";
+import { ArrowRight, Calculator } from "lucide-react";
 
-import { money, percentOff, useShopProducts } from "./shopCart";
+import { CardShapes, Photo, Price, SHOP_GRID } from "./ProductCard";
+import { percentOff, useShopProducts, type ShopProduct } from "./shopCart";
+import { orderProducts } from "./shopList";
+import { useMoreOnScroll } from "./useMoreOnScroll";
+
+const STEP = 10;
+const MOST = 40;
+
+/** On sale first, then one of each category in turn, so the first rows show what the shop has. */
+function mixed(list: ShopProduct[]) {
+  const groups = new Map<string, ShopProduct[]>();
+  for (const p of orderProducts(list).filter((x) => x.photoUrl)) groups.set(p.category, [...(groups.get(p.category) ?? []), p]);
+  const out: ShopProduct[] = [];
+  for (let i = 0; out.length < MOST && [...groups.values()].some((g) => g[i]); i += 1) for (const g of groups.values()) if (g[i]) out.push(g[i]!);
+  return orderProducts(out).slice(0, MOST);
+}
 
 export function LandingShop({ planOn, shopHref }: { planOn: boolean; shopHref: string }) {
   const shop = useShopProducts();
-  const items = shop?.open ? shop.products.filter((p) => p.inStock || p.soon).sort((a, b) => Number(!!a.soon) - Number(!!b.soon) || percentOff(b) - percentOff(a)).slice(0, 4) : [];
+  const total = shop?.open ? shop.products.length : 0;
+  const items = useMemo(() => (shop?.open ? mixed(shop.products.filter((p) => p.inStock || p.soon)) : []), [shop]);
+  const { limit, more, end } = useMoreOnScroll(items.length, STEP);
   if (!items.length) return null;
-  const selling = items.some((p) => !p.soon);
   const external = /^https?:/.test(shopHref);
+  const link = (p: ShopProduct) => (external ? shopHref : `${shopHref}?q=${encodeURIComponent(p.name)}`);
   return (
     <section id="shop" className="bg-soft py-16" data-testid="landing-shop">
-      <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
+      <div className="mx-auto max-w-[1400px] px-4 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="font-bold uppercase tracking-widest text-muted">Shop</p>
-            <h2 className="mt-2 text-3xl font-black tracking-tight md:text-4xl">{selling ? "Networking gear, delivered" : "Networking gear for your hotspot"}</h2>
-            <p className="mt-2 max-w-2xl text-muted">Routers, access points, switches and cables for your hotspot.{selling ? " Order online and we ship it to you." : " Prices are coming soon."}</p>
+            <h2 className="text-3xl font-black tracking-tight md:text-4xl">Shop networking gear</h2>
+            <p className="mt-2 max-w-2xl text-muted">Routers, access points, switches and cables for your hotspot.</p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {planOn && (
-              <Link href="/hotspot-plan" className="inline-flex items-center gap-2 rounded-lg border border-line-strong bg-surface px-5 py-3 text-sm font-bold hover:bg-soft">
-                <Calculator size={16} /> Get an estimate
-              </Link>
-            )}
-            <Link href={shopHref} target={external ? "_blank" : undefined} className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover" data-testid="landing-shop-open">
-              Visit the shop <ArrowRight size={16} />
+          {planOn && (
+            <Link href="/hotspot-plan" className="inline-flex items-center gap-2 rounded-lg border border-line-strong bg-surface px-5 py-3 text-sm font-bold hover:bg-soft">
+              <Calculator size={16} /> Get an estimate
             </Link>
-          </div>
+          )}
         </div>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {items.map((p) => (
-            <Link key={p.id} href={shopHref} target={external ? "_blank" : undefined} className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-1 hover:shadow-lg">
-              {percentOff(p) > 0 && <span className="absolute left-3 top-3 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white">-{percentOff(p)}%</span>}
-              <span className="flex h-40 items-center justify-center bg-white p-4">
-                {p.photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.photoUrl} alt={p.name} className="h-full w-full object-contain" loading="lazy" />
-                ) : (
-                  <Package size={36} className="text-faint" />
-                )}
-              </span>
-              <span className="p-4">
-                <span className="block text-xs font-semibold text-muted">{p.category}</span>
-                <span className="block font-bold">{p.name}</span>
-                <span className="mt-1 block font-black">{p.soon ? "Price coming soon" : money(p.price)}{!p.soon && p.oldPrice ? <span className="ml-2 text-sm font-normal text-muted line-through">{money(p.oldPrice)}</span> : null}</span>
+        {!external && (
+          <nav aria-label="Shop categories" className="mt-6 flex gap-2 overflow-x-auto pb-2 max-md:[scrollbar-width:none] md:flex-wrap">
+            {shop!.categories.map((c) => <Link key={c} href={`${shopHref}?c=${encodeURIComponent(c)}`} className="shrink-0 rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold hover:border-line-strong">{c}</Link>)}
+          </nav>
+        )}
+        <div className={`mt-5 ${SHOP_GRID}`}>
+          {items.slice(0, limit).map((p, i) => (
+            <Link key={p.id} href={link(p)} target={external ? "_blank" : undefined} data-testid="landing-product" style={{ animationDelay: `${(i % STEP) * 30}ms` }} className="hp-rise group relative flex flex-col overflow-hidden rounded-xl border border-line bg-surface transition-shadow hover:shadow-[0_10px_28px_rgba(26,26,26,0.12)]">
+              {percentOff(p) > 0 && <span className="absolute left-2 top-2 z-10 rounded bg-red-600 px-2 py-1 text-xs font-bold text-white">-{percentOff(p)}%</span>}
+              <span className="flex aspect-square items-center justify-center overflow-hidden bg-white p-4"><Photo p={p} /></span>
+              <span className="flex flex-1 flex-col border-t border-line-soft p-3">
+                <span className="truncate text-xs text-muted">{p.brand || p.category}</span>
+                <span className="mb-2 mt-0.5 line-clamp-2 text-sm font-semibold leading-5 group-hover:underline">{p.name}</span>
+                <span className="mt-auto"><Price p={p} /></span>
               </span>
             </Link>
           ))}
+          {more && <CardShapes />}
+        </div>
+        <div ref={end} className="h-px" />
+        <div className="mt-8 text-center">
+          <Link href={shopHref} target={external ? "_blank" : undefined} className="inline-flex items-center gap-2 rounded-lg bg-primary px-7 py-4 font-bold text-on-primary hover:bg-primary-hover" data-testid="landing-shop-open">
+            {total > items.length ? `See all ${total} items` : "Visit the shop"} <ArrowRight size={18} />
+          </Link>
         </div>
       </div>
     </section>

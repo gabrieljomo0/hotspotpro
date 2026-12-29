@@ -691,3 +691,13 @@ button:disabled {
 .is-off-dot { background-color: #dc2626; }
 .is-on-chip { background-color: #dcfce7; color: #15803d; }
 .is-off-chip { background-color: #fee2e2; color: #b91c1c; }
+
+/* Shop items come up gently as they are reached while scrolling. */
+@keyframes hp-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+.hp-rise { animation: hp-rise 0.45s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .hp-rise { animation: none; }
+}

@@ -1,77 +1,94 @@
 "use client";
 
 // The public Shop: routers, access points, switches, cables and other networking gear the super admin
-// lists under Super admin → Shop. Add to the cart, then order from the cart page: pay online
-// (Paystack) or on delivery, and the order is shipped. Switched on or off under Super admin → Landing page.
+// lists under Super admin → Shop. More items come up while scrolling, until the last one. Add to the cart, then
+// order from the cart page: pay online (Paystack) or on delivery, and the order is shipped.
+// Switched on or off under Super admin → Landing page.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
-import { Check, Package, Plus, Search, ShoppingCart, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowUp, Check, LayoutGrid, MessageCircle, ShoppingCart, Truck, Wallet, X } from "lucide-react";
 
-import { TowerLoading } from "@/components/TowerLoader";
-import { ShopHeader } from "./ShopHeader";
 import { dayText } from "@/lib/dates";
-import { money, percentOff, saving, useCart, useShopProducts, type ShopProduct } from "./shopCart";
+import { useSupport, waNumber } from "@/lib/useSupport";
+import { CardShapes, Photo, Price, ProductCard, SHOP_GRID, StockTag } from "./ProductCard";
+import { ShopHeader } from "./ShopHeader";
+import { money, percentOff, useCart, useShopProducts, type ShopData, type ShopProduct } from "./shopCart";
+import { orderProducts, type ShopSort } from "./shopList";
+import { useMoreOnScroll } from "./useMoreOnScroll";
 
-function Photo({ p, className = "" }: { p: ShopProduct; className?: string }) {
-  return p.photoUrl ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={p.photoUrl} alt={p.name} className={`h-full w-full object-contain ${className}`} loading="lazy" />
-  ) : (
-    <Package size={40} className="text-faint" />
-  );
-}
+/** Items added each time the end of the list is reached. */
+const STEP = 20;
+const picker = "h-10 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold";
 
-function Price({ p }: { p: ShopProduct }) {
-  if (p.soon) return <p className="text-base font-bold text-muted" data-testid="shop-soon">Price coming soon</p>;
-  return (
-    <div>
-      <p className="flex flex-wrap items-baseline gap-x-2">
-        <span className="text-xl font-black text-ink">{money(p.price)}</span>
-        {p.oldPrice && <span className="text-sm text-muted line-through">{money(p.oldPrice)}</span>}
-      </p>
-      {saving(p) > 0 && <p className="text-sm font-bold text-red-700" data-testid="shop-save">You save {money(saving(p))}</p>}
-      {p.promoUntil && <p className="text-xs font-semibold text-muted">Offer ends {dayText(p.promoUntil)}</p>}
-    </div>
-  );
-}
-
-const StockTag = ({ p: { inStock, soon } }: { p: ShopProduct }) => soon ? null : (
-  <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${inStock ? "bg-emerald-50 text-emerald-700" : "bg-soft text-muted"}`}>
-    {inStock ? "In stock" : "Out of stock"}
-  </span>
-);
-
-/** "Promo -20%" on the photo while an item costs less than before. */
-const OffTag = ({ p }: { p: ShopProduct }) => percentOff(p) > 0 ? (
-  <span className="absolute left-4 top-4 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white" data-testid="shop-off">{p.promo ? "Promo " : ""}-{percentOff(p)}%</span>
-) : null;
-
-/** Items shown at first, and added by each "Show more". */
-const PER_PAGE = 48;
-
-export function ShopPage() {
-  const shop = useShopProducts();
+export function ShopPage({ first, startCategory = "All", startQuery = "" }: { first?: ShopData | null; startCategory?: string; startQuery?: string }) {
+  const shop = useShopProducts(first);
   const { lines, add } = useCart();
   const router = useRouter();
-  const [category, setCategory] = useState("All");
-  const [query, setQuery] = useState("");
+  const { whatsapp } = useSupport();
+  const [category, setCategory] = useState(startCategory);
+  const [query, setQuery] = useState(startQuery);
   const [brand, setBrand] = useState("");
   const [offers, setOffers] = useState(false);
+  const [sort, setSort] = useState<ShopSort>("best");
   const [open, setOpen] = useState<ShopProduct | null>(null);
-  const [limit, setLimit] = useState(PER_PAGE);
   const [added, setAdded] = useState<string | null>(null);
+  const [deep, setDeep] = useState(false);
 
+  const all = useMemo(() => shop?.products ?? [], [shop]);
+  const full = !!shop && !shop.partial;
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (shop?.products ?? []).filter(
-      (p) => (category === "All" || p.category === category) && (!brand || p.brand === brand) && (!offers || percentOff(p) > 0) && (!q || `${p.name} ${p.brand ?? ""} ${p.description} ${p.category}`.toLowerCase().includes(q)),
-    ).sort((a, b) => Number(!!a.soon) - Number(!!b.soon) || Number(percentOff(b) > 0) - Number(percentOff(a) > 0)); // on sale first, promotions on top
-  }, [shop, category, query, brand, offers]);
-  const brands = useMemo(() => [...new Set((shop?.products ?? []).map((p) => p.brand).filter(Boolean))].sort() as string[], [shop]);
-  const offerCount = (shop?.products ?? []).filter((p) => percentOff(p) > 0).length;
+    const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return orderProducts(all.filter((p) => {
+      if ((category !== "All" && p.category !== category) || (brand && p.brand !== brand) || (offers && percentOff(p) <= 0)) return false;
+      const text = `${p.name} ${p.brand ?? ""} ${p.description} ${p.category}`.toLowerCase();
+      return words.every((w) => text.includes(w));
+    }), sort);
+  }, [all, category, query, brand, offers, sort]);
+  const { limit, more, end, restart } = useMoreOnScroll(shown.length, STEP);
 
+  // One picture and the number of items for each category.
+  const tiles = useMemo(() => (shop?.categories ?? []).map((name) => {
+    const mine = all.filter((p) => p.category === name);
+    return { name, count: mine.length, sample: mine.find((p) => p.photoUrl) };
+  }), [shop, all]);
+  const brands = useMemo(() => [...new Set(all.filter((p) => category === "All" || p.category === category).map((p) => p.brand).filter(Boolean))].sort() as string[], [all, category]);
+  const selling = all.some((p) => !p.soon);
+  const offerCount = all.filter((p) => percentOff(p) > 0).length;
+  const showcase = useMemo(() => tiles.filter((t) => t.sample).slice(0, 3).map((t) => t.sample!), [tiles]);
+  const alike = open ? all.filter((p) => p.id !== open.id && p.category === open.category && p.photoUrl).sort((a, b) => Number(b.brand === open.brand) - Number(a.brand === open.brand)).slice(0, 4) : [];
+
+  // The address follows the category and the search, so a link to it opens the same list.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const q = new URLSearchParams();
+      if (category !== "All") q.set("c", category);
+      if (query.trim()) q.set("q", query.trim());
+      const url = `/shop${q.size ? `?${q}` : ""}`;
+      if (url !== window.location.pathname + window.location.search) window.history.replaceState(null, "", url);
+    }, 400);
+    return () => window.clearTimeout(t);
+  }, [category, query]);
+
+  useEffect(() => {
+    const onScroll = () => setDeep(window.scrollY > 1200);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(null); };
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+  }, [open]);
+
+  /** Any change of the list starts it from the top again. */
+  function pick(change: () => void) {
+    change();
+    restart();
+  }
   function addToCart(p: ShopProduct) {
     add(p.id);
     setAdded(p.id);
@@ -83,159 +100,160 @@ export function ShopPage() {
     if (!inCart(p.id)) add(p.id);
     router.push("/shop/cart");
   }
-  const countIn = (c: string) => (shop?.products ?? []).filter((p) => c === "All" || p.category === c).length;
+  const payWays = shop ? (shop.payPrompt || shop.payOnline || shop.payTo?.includes("momo") ? "Mobile Money or on delivery" : shop.payTo?.length ? "Bank transfer or on delivery" : "Pay on delivery") : "";
+  const filtered = category !== "All" || !!query.trim() || !!brand || offers;
 
   return (
-    <main className="min-h-screen bg-surface text-ink">
-      <ShopHeader />
-      <section className="bg-soft py-10">
-        <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
-          <p className="font-bold uppercase tracking-widest text-muted">Shop</p>
-          <h1 className="mt-3 max-w-3xl text-4xl font-black leading-tight md:text-5xl">Networking gear for your hotspot</h1>
-          <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
-            Routers, access points, switches, cables and CCTV.{" "}
-            {shop?.products.some((p) => !p.soon) && `Add what you need to your cart, pay ${shop.payPrompt || shop.payOnline || shop.payTo?.includes("momo") ? "with Mobile Money or " : shop.payTo?.length ? "by bank transfer or " : ""}on delivery, and we ship it to you.`}
-          </p>
-          {shop?.planOpen && (
-            <Link href="/hotspot-plan" className="mt-5 inline-block text-sm font-bold underline">
-              Not sure what you need? Get an estimate for your hotspot
-            </Link>
-          )}
-        </div>
-      </section>
+    <main className="min-h-screen bg-soft text-ink">
+      <ShopHeader query={query} onQuery={(q) => pick(() => setQuery(q))} />
 
       {shop === undefined ? (
-        <div className="py-16"><TowerLoading label="Loading" /></div>
+        <div className="mx-auto max-w-[1400px] px-4 py-8 lg:px-8"><div className={SHOP_GRID}><CardShapes n={10} /></div></div>
       ) : !shop || !shop.open ? (
-        <p className="py-16 text-center text-muted" data-testid="shop-closed">The shop is closed right now. Please check back soon.</p>
+        <p className="py-24 text-center text-muted" data-testid="shop-closed">The shop is closed right now. Please check back soon.</p>
       ) : (
-        <div className="mx-auto max-w-[1300px] px-5 py-8 lg:px-8">
+        <div className="mx-auto max-w-[1400px] px-4 py-5 lg:px-8">
+          {!query.trim() && <section className="mb-5 grid items-center gap-6 overflow-hidden rounded-2xl bg-ink p-6 text-white sm:p-10 lg:grid-cols-[3fr_2fr]">
+            <div>
+              <h1 className="max-w-xl text-3xl font-black leading-tight sm:text-4xl lg:text-5xl">Networking gear for your hotspot</h1>
+              <p className="mt-3 max-w-lg text-white/75">{shop.categories.length > 4 ? "Routers, access points, switches, cables and CCTV in one place." : "Everything for your WiFi in one place."}</p>
+              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm font-semibold">
+                {shop.planOpen && <Link href="/hotspot-plan" className="rounded-lg bg-primary px-5 py-3 font-bold text-on-primary hover:bg-primary-hover">Get an estimate for your hotspot</Link>}
+                {selling && <span className="inline-flex items-center gap-2"><Truck size={18} /> Delivered to you</span>}
+                {selling && <span className="inline-flex items-center gap-2"><Wallet size={18} /> {payWays}</span>}
+              </div>
+            </div>
+            {showcase.length === 3 && (
+              <div className="hidden grid-cols-3 gap-3 lg:grid" aria-hidden>
+                {showcase.map((p) => <span key={p.id} className="flex aspect-square items-center justify-center rounded-xl bg-white p-3"><Photo p={p} /></span>)}
+              </div>
+            )}
+          </section>}
+
           {shop.offer && (
             <p className="mb-5 rounded-xl bg-tint px-4 py-3 text-sm" data-testid="shop-offer">
               <strong>{shop.offer.label}: {shop.offer.percent}% off</strong> when you order here{shop.offer.minTotal > 0 ? ` for ${money(shop.offer.minTotal)} or more` : ""}{shop.offer.until ? `, until ${dayText(shop.offer.until)}` : ""}. It comes off in your cart.
             </p>
           )}
-          <div className="mb-6 flex flex-wrap items-center gap-2">
-            {offerCount > 0 && (
-              <button type="button" aria-pressed={offers} onClick={() => { setOffers(!offers); setLimit(PER_PAGE); }} data-testid="shop-offers" className={`rounded-full border px-4 py-2 text-sm font-bold ${offers ? "border-red-600 bg-red-600 text-white" : "border-red-600 text-red-700 hover:bg-red-50"}`}>Promotions {offerCount}</button>
-            )}
-            {["All", ...shop.categories].map((c) => (
-              <button
-                key={c}
-                type="button"
+
+          <nav aria-label="Categories" className="flex snap-x gap-3 overflow-x-auto p-0.5 pb-3 max-md:[scrollbar-width:none]">
+            {[{ name: "All", count: all.length, sample: undefined }, ...tiles].map((t) => (
+              <a
+                key={t.name}
+                href={t.name === "All" ? "/shop" : `/shop?c=${encodeURIComponent(t.name)}`}
+                aria-current={category === t.name ? "true" : undefined}
                 data-testid="shop-category"
-                aria-pressed={category === c}
-                onClick={() => { setCategory(c); setLimit(PER_PAGE); }}
-                className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${category === c ? "border-primary bg-tint text-ink ring-1 ring-primary" : "border-line text-ink-2 hover:border-line-strong"}`}
+                onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); pick(() => { setCategory(t.name); setBrand(""); }); }}
+                className={`flex w-28 shrink-0 snap-start flex-col items-center rounded-xl border bg-surface p-2 text-center transition sm:w-32 ${category === t.name ? "border-primary ring-2 ring-primary" : "border-line hover:border-line-strong"}`}
               >
-                {c} {c !== "All" && <span className="text-xs text-muted">{countIn(c)}</span>}
-              </button>
+                <span className="flex h-16 w-full items-center justify-center rounded-lg bg-white p-1">{t.sample ? <Photo p={t.sample} size={26} /> : <LayoutGrid size={26} className="text-[#737373]" />}</span>
+                <span className="mt-2 line-clamp-2 text-xs font-bold leading-4">{t.name === "All" ? "All items" : t.name}</span>
+                {full && <span className="text-[11px] text-muted">{t.count}</span>}
+              </a>
             ))}
-            {brands.length > 1 && (
-              <select aria-label="Brand" value={brand} onChange={(e) => { setBrand(e.target.value); setLimit(PER_PAGE); }} data-testid="shop-brand" className="h-10 rounded-lg border border-line bg-surface px-3 text-sm font-semibold sm:ml-auto">
+          </nav>
+
+          <div className="mb-4 mt-3 flex flex-wrap items-center gap-2">
+            <h2 className="mr-auto w-full text-lg font-black sm:w-auto">
+              {category === "All" ? (query.trim() ? `Results for "${query.trim()}"` : "All items") : category}
+              {full && <span className="ml-2 text-sm font-normal text-muted" data-testid="shop-count">{shown.length} {shown.length === 1 ? "item" : "items"}</span>}
+            </h2>
+            {offerCount > 0 && <button type="button" aria-pressed={offers} onClick={() => pick(() => setOffers(!offers))} data-testid="shop-offers" className={`h-10 rounded-lg border px-3 text-sm font-bold ${offers ? "border-red-600 bg-red-600 text-white" : "border-red-600 bg-surface text-red-700"}`}>Promotions {offerCount}</button>}
+            {(brands.length > 1 || brand) && (
+              <select aria-label="Brand" value={brand} onChange={(e) => { const v = e.target.value; pick(() => setBrand(v)); }} data-testid="shop-brand" className={picker}>
                 <option value="">Every brand</option>
                 {brands.map((b) => <option key={b} value={b}>{b}</option>)}
               </select>
             )}
-            <label className="flex h-10 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm">
-              <Search size={15} className="text-faint" />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search the shop" className="w-48 bg-transparent outline-none" data-testid="shop-search" />
-            </label>
+            <select aria-label="Sort" value={sort} onChange={(e) => { const v = e.target.value as ShopSort; pick(() => setSort(v)); }} data-testid="shop-sort" className={picker}>
+              <option value="best">Recommended</option>
+              {selling && <option value="low">Price: low to high</option>}
+              {selling && <option value="high">Price: high to low</option>}
+              <option value="name">Name: A to Z</option>
+            </select>
           </div>
 
           {shown.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-line px-5 py-14 text-center text-muted" data-testid="shop-empty">
-              {shop.products.length === 0 ? "New stock is on the way. Please check back soon." : "Nothing matches. Try another search."}
-            </p>
+            full ? (
+              <div className="rounded-xl border border-line bg-surface px-5 py-16 text-center text-muted" data-testid="shop-empty">
+                <p>{all.length === 0 ? "New stock is on the way. Please check back soon." : "Nothing matches. Try another word or category."}</p>
+                {all.length > 0 && filtered && <button type="button" onClick={() => pick(() => { setCategory("All"); setQuery(""); setBrand(""); setOffers(false); })} className="mt-4 h-10 rounded-lg border border-line-strong px-4 text-sm font-bold text-ink hover:bg-soft">Show everything</button>}
+              </div>
+            ) : <div className={SHOP_GRID}><CardShapes n={10} /></div>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-testid="shop-grid">
-              {shown.slice(0, limit).map((p) => (
-                <article key={p.id} data-testid="shop-product" className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface p-3 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-                  <button type="button" onClick={() => setOpen(p)} className="flex h-52 items-center justify-center rounded-xl bg-white p-2" aria-label={`See ${p.name}`}>
-                    <Photo p={p} />
-                  </button>
-                  <OffTag p={p} />
-                  {p.inStock && (
-                    <button
-                      type="button"
-                      onClick={() => addToCart(p)}
-                      aria-label={`Add ${p.name} to cart`}
-                      data-testid="shop-add"
-                      className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-primary text-on-primary shadow-md hover:bg-primary-hover"
-                    >
-                      {added === p.id ? <Check size={18} /> : <Plus size={20} />}
-                    </button>
-                  )}
-                  <div className="flex flex-1 flex-col px-1 pt-4">
-                    {p.brand && <span className="mb-1.5 w-fit rounded-full bg-tint px-2.5 py-1 text-xs font-semibold text-ink">{p.brand}</span>}
-                    <button type="button" onClick={() => setOpen(p)} className="text-left text-lg font-bold leading-snug hover:underline">{p.name}</button>
-                    <div className="mt-2"><Price p={p} /></div>
-                    <div className="mt-2"><StockTag p={p} /></div>
-                    {p.parts && <p className="mt-2 text-xs text-muted">{p.parts.map((x) => `${x.qty} × ${x.name}`).join(", ")}</p>}
-                    {inCart(p.id) > 0 && <p className="mt-2 text-xs font-semibold text-muted">{inCart(p.id)} in your cart</p>}
-                    <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
-                      <button
-                        type="button"
-                        disabled={!p.inStock}
-                        onClick={() => buyNow(p)}
-                        data-testid="shop-buy"
-                        className="h-11 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50"
-                      >
-                        Buy now
-                      </button>
-                      <button type="button" onClick={() => setOpen(p)} className="h-11 rounded-lg border border-line-strong text-sm font-bold hover:bg-soft" data-testid="shop-more">
-                        Read more
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              ))}
+            <div className={SHOP_GRID} data-testid="shop-grid">
+              {shown.slice(0, limit).map((p, i) => <ProductCard key={p.id} p={p} late={(i % STEP) * 25} inCart={inCart(p.id)} added={added === p.id} onOpen={() => setOpen(p)} onAdd={() => addToCart(p)} />)}
+              {(more || !full) && <CardShapes />}
             </div>
           )}
-          {shown.length > limit && (
-            <div className="mt-8 text-center">
-              <button type="button" onClick={() => setLimit(limit + PER_PAGE)} className="h-11 rounded-lg border border-line-strong px-6 text-sm font-bold hover:bg-soft" data-testid="shop-show-more">
-                Show more ({shown.length - limit} left)
-              </button>
-            </div>
-          )}
+          <div ref={end} data-testid="shop-end" className="h-px" />
+          {full && !more && shown.length > STEP && <p className="pt-8 text-center text-sm text-muted" data-testid="shop-all-seen">You have seen all {shown.length} items.</p>}
         </div>
       )}
 
+      <footer className="mt-10 bg-ink text-white">
+        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-x-8 gap-y-3 px-4 py-8 text-sm lg:px-8">
+          <p className="text-white/70">© {new Date().getFullYear()} HotspotPro Shop</p>
+          <nav aria-label="Shop links" className="flex flex-wrap gap-x-6 gap-y-2">
+            <Link href="/" className="hover:underline">HotspotPro home</Link>
+            <Link href="/shop/account" className="hover:underline">My orders</Link>
+            <Link href="/privacy" className="hover:underline">Privacy</Link>
+            <Link href="/terms" className="hover:underline">Terms</Link>
+          </nav>
+        </div>
+      </footer>
+
+      {deep && !open && (
+        <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Back to top" data-testid="shop-top" className="fixed bottom-5 right-5 z-30 grid h-12 w-12 place-items-center rounded-full bg-ink text-white shadow-lg"><ArrowUp size={20} /></button>
+      )}
+
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setOpen(null)}>
-          <div role="dialog" aria-label={open.name} className="relative max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-surface" onClick={(e) => e.stopPropagation()} data-testid="shop-detail">
-            <button type="button" onClick={() => setOpen(null)} aria-label="Close" className="absolute right-3 top-3 rounded-lg p-2 text-muted hover:bg-soft">
-              <X size={18} />
-            </button>
-            <div className="grid gap-5 p-6 sm:grid-cols-2">
-              <div className="flex h-64 items-center justify-center rounded-xl bg-white p-4"><Photo p={open} /></div>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={() => setOpen(null)}>
+          <div role="dialog" aria-modal="true" aria-label={open.name} className="relative max-h-[92vh] w-full max-w-4xl overflow-auto rounded-t-2xl bg-surface sm:rounded-2xl" onClick={(e) => e.stopPropagation()} data-testid="shop-detail">
+            <button type="button" autoFocus onClick={() => setOpen(null)} aria-label="Close" className="absolute right-3 top-3 z-10 rounded-full bg-surface p-2 text-ink shadow hover:bg-soft"><X size={18} /></button>
+            <div className="grid gap-6 p-5 sm:grid-cols-2 sm:p-8">
+              <div className="flex h-64 items-center justify-center rounded-xl border border-line bg-white p-5 sm:h-96"><Photo p={open} size={64} /></div>
               <div className="flex flex-col">
-                <p className="text-xs font-semibold text-muted">{[open.brand, open.category].filter(Boolean).join(" · ")}</p>
-                <h2 className="mt-1 pr-8 text-2xl font-black">{open.name}</h2>
-                <div className="mt-2"><Price p={open} /></div>
-                <div className="mt-2"><StockTag p={open} /></div>
-                {open.description && <p className="mt-3 whitespace-pre-line text-sm leading-6 text-ink-2">{open.description}</p>}
+                <p className="pr-10 text-xs font-semibold text-muted">{[open.brand, open.category].filter(Boolean).join(" · ")}</p>
+                <h2 className="mt-1 text-2xl font-black leading-tight">{open.name}</h2>
+                <div className="mt-3"><Price p={open} big /></div>
+                <div className="mt-1"><StockTag p={open} /></div>
+                {open.description && <p className="mt-4 whitespace-pre-line text-sm leading-6 text-ink-2">{open.description}</p>}
                 {open.parts && (
-                  <div className="mt-3 text-sm" data-testid="shop-parts">
+                  <div className="mt-4 text-sm" data-testid="shop-parts">
                     <p className="font-bold">What&apos;s in the bundle</p>
                     <ul className="mt-1 list-disc space-y-0.5 pl-5 text-ink-2">{open.parts.map((x) => <li key={x.name}>{x.qty} × {x.name}</li>)}</ul>
                   </div>
                 )}
-                <div className="mt-auto pt-5">
+                <div className="mt-auto space-y-2 pt-6">
                   {open.inStock ? (
-                    <button type="button" onClick={() => addToCart(open)} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover">
-                      {added === open.id ? <><Check size={16} /> Added</> : <><ShoppingCart size={16} /> Add to cart</>}
-                    </button>
+                    <>
+                      <button type="button" onClick={() => addToCart(open)} className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover">
+                        {added === open.id ? <><Check size={16} /> Added</> : <><ShoppingCart size={16} /> Add to cart</>}
+                      </button>
+                      <button type="button" onClick={() => buyNow(open)} data-testid="shop-buy" className="h-12 w-full rounded-lg border border-line-strong text-sm font-bold hover:bg-soft">Buy now</button>
+                    </>
                   ) : (
-                    <p className="flex h-11 items-center justify-center rounded-lg bg-soft text-sm font-semibold text-muted">{open.soon ? "Not on sale yet" : "Out of stock"}</p>
+                    <p className="flex h-12 items-center justify-center rounded-lg bg-soft text-sm font-semibold text-muted">{open.soon ? "Not on sale yet" : "Out of stock"}</p>
                   )}
-                  {open.inStock && (
-                    <button type="button" onClick={() => buyNow(open)} className="mt-2 h-11 w-full rounded-lg border border-line-strong text-sm font-bold hover:bg-soft">Buy now</button>
+                  {whatsapp && (
+                    <a href={`https://wa.me/${waNumber(whatsapp)}?text=${encodeURIComponent(`Hello, I would like to ask about: ${open.name}`)}`} target="_blank" rel="noreferrer" className="flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-line-strong text-sm font-bold hover:bg-soft"><MessageCircle size={16} /> Ask about it on WhatsApp</a>
                   )}
-                  <Link href="/shop/cart" className="mt-2 block text-center text-sm font-semibold underline">Go to cart</Link>
                 </div>
               </div>
+              {alike.length > 0 && (
+                <div className="sm:col-span-2">
+                  <h3 className="font-black">More in {open.category}</h3>
+                  <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {alike.map((p) => (
+                      <button key={p.id} type="button" onClick={(e) => { setOpen(p); e.currentTarget.closest("[role=dialog]")?.scrollTo({ top: 0 }); }} className="rounded-xl border border-line p-2 text-left hover:border-line-strong">
+                        <span className="flex h-24 items-center justify-center rounded-lg bg-white p-1"><Photo p={p} /></span>
+                        <span className="mt-2 line-clamp-2 text-xs font-semibold leading-4">{p.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

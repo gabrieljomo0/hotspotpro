@@ -5,21 +5,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-export type ShopProduct = {
-  id: string; name: string; category: string; brand?: string; price: number; oldPrice?: number;
-  description: string; photoUrl: string; inStock: boolean;
-  /** Its price is not set yet: shown, but not for sale. */
-  soon?: boolean;
-  /** A promotion is running (price is the promotion price), and its last day. */
-  promo?: boolean; promoUntil?: string;
-  /** What is in a bundle. */
-  parts?: { name: string; qty: number }[];
-};
-export type ShopOffer = { label: string; percent: number; minTotal: number; until?: string };
-/** Whole percent off the old price (0 = none). */
-export const percentOff = (p: ShopProduct) => (!p.soon && p.oldPrice && p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0);
-/** What a buyer saves on one, in money. */
-export const saving = (p: ShopProduct) => (percentOff(p) > 0 ? Math.round((p.oldPrice! - p.price) * 100) / 100 : 0);
+import type { ShopOffer, ShopProduct } from "./shopList";
+export { percentOff, saving, type ShopOffer, type ShopProduct } from "./shopList";
 export type CartLine = { productId: string; qty: number };
 
 const KEY = "hotspotpro:shop-cart";
@@ -30,7 +17,7 @@ let shopCurrency = "GHS";
 /** A price in the shop's currency, e.g. GH₵ 450.00, KES 450.00 or $450.00. */
 export function money(n: number, currency = shopCurrency) {
   try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+    return new Intl.NumberFormat("en", { style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
   } catch {
     return `${currency} ${n.toFixed(2)}`;
   }
@@ -82,8 +69,16 @@ export function useCart() {
   return { lines, add, setQty, clear, count };
 }
 
-export function useShopProducts() {
-  const [state, setState] = useState<{ open: boolean; categories: string[]; products: ShopProduct[]; payOnline?: boolean; /** The Mobile Money PIN message on their phone. */ payPrompt?: boolean; /** Sending the money themselves. */ payTo?: ("momo" | "bank")[]; planOpen?: boolean; currency?: string; offer?: ShopOffer } | null | undefined>(undefined);
+export type ShopData = {
+  open: boolean; categories: string[]; products: ShopProduct[]; payOnline?: boolean;
+  /** The Mobile Money PIN message on their phone. */ payPrompt?: boolean; /** Sending the money themselves. */ payTo?: ("momo" | "bank")[];
+  planOpen?: boolean; currency?: string; offer?: ShopOffer;
+  /** Only the first items, sent with the page; the rest are on their way. */ partial?: boolean;
+};
+
+/** The shop's list. `first` is what came with the page, shown until the whole list is here. */
+export function useShopProducts(first?: ShopData | null) {
+  const [state, setState] = useState<ShopData | null | undefined>(first ?? undefined);
   useEffect(() => {
     let cancelled = false;
     fetch("/api/shop", { cache: "no-store" })
@@ -93,7 +88,7 @@ export function useShopProducts() {
         if (d?.currency && /^[A-Z]{3}$/.test(d.currency)) shopCurrency = d.currency;
         setState(d);
       })
-      .catch(() => { if (!cancelled) setState(null); });
+      .catch(() => { if (!cancelled) setState((had) => had ?? null); });
     return () => { cancelled = true; };
   }, []);
   return state;

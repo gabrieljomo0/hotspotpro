@@ -4,13 +4,13 @@ import { listInstallerApps } from "./certifiedInstallers";
 import { listEstimates } from "./hotspotPlan";
 import { superIsp } from "./ispSubscriptions";
 import { listOrders } from "./shop";
-import { listTenants, platformSettings } from "./store";
+import { listAccounts, listTenants, platformSettings } from "./store";
 import { gatewayRequests, ownerOf } from "./superStats";
 
 export type RequestItem = {
   /** Unique, and what a tick-off is remembered by (estimates and gateways). */
   key: string;
-  kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway";
+  kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway" | "password";
   /** The record itself, for the action buttons. */
   id: string; reference?: string;
   at: string;
@@ -63,6 +63,15 @@ export function requestItems(now = Date.now()): RequestItem[] {
     what: `Paid you for ${s.provider}`, detail: `Pay the provider for account ${s.accountNumber}`, amount: p.bill,
     waiting: !p.forwardedAt, state: p.forwardedAt ? "Paid" : "Waiting",
   });
+  // Business owners who forgot their password while no link could be sent to them. Sending them one takes it off the list.
+  for (const a of listAccounts()) if (a.role === "admin" && a.resetAskedAt && a.resetAskedAt > (a.lastLoginAt ?? "")) {
+    const t = listTenants().find((x) => x.id === a.tenantId);
+    out.push({
+      key: `password:${a.id}`, kind: "password", id: a.id, at: a.resetAskedAt, from: t?.name || a.name || a.email, tenantId: a.tenantId,
+      contact: person(a.name ?? "", a.phone, a.email, a.whatsapp || a.phone),
+      what: "Forgot their password", detail: "Send them a link to choose a new one", amount: null, waiting: true, state: "Waiting",
+    });
+  }
   for (const g of gatewayRequests(handled)) out.push({
     key: g.key, kind: "gateway", id: g.key, at: iso(g.requestedAt), from: g.business, tenantId: g.tenantId,
     contact: person(g.owner?.name ?? "", g.owner?.phone, g.owner?.email, g.owner?.whatsapp || g.owner?.phone),

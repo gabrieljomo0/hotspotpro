@@ -7,6 +7,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { KeyRound, Loader2 } from "lucide-react";
 
+import { bestContact, useSupport } from "@/lib/useSupport";
+
 export default function ForgotPasswordPage() {
   const [login, setLogin] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,6 +28,7 @@ export default function ForgotPasswordPage() {
       })
       .catch(() => undefined);
   }, []);
+  const contact = bestContact(useSupport());
   const back = agent ? `/login?agent=${encodeURIComponent(agent.id)}` : "/login";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -58,7 +61,7 @@ export default function ForgotPasswordPage() {
         {done ? (
           <>
             <p data-testid="forgot-done" className="mt-3 text-sm text-ink-2">{done}</p>
-            <p className="mt-2 text-xs text-faint">Nothing arrived after a few minutes? Check your spam folder. Agents and staff can ask their admin; business owners can contact support.</p>
+            <p className="mt-2 text-xs text-faint">Nothing arrived after a few minutes? Check your spam folder. Agents and staff can ask their admin. Business owners: if we could not send it, support sees your request and sends you the link{contact ? <>, or <a href={contact} className="font-semibold underline">contact support</a></> : ""}.</p>
             <Link href={back} className="mt-6 inline-block text-sm font-semibold hover:underline">Back to sign in</Link>
           </>
         ) : (

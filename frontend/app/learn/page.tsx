@@ -5,7 +5,7 @@ import { CourseList } from "@/components/site/CourseList";
 import { ArrowLeft, CheckCircle2, ChevronRight, CreditCard, GraduationCap, Languages, Laptop, PlayCircle, Smartphone, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { NavArrows } from "@/components/dashboard/shared/NavArrows";
 
-export const metadata: Metadata = { title: "Learn" };
+export const metadata: Metadata = { title: "Learn", description: "Lessons on setting up and running a WiFi hotspot business." };
 
 const steps: { icon: LucideIcon; title: string; text: string }[] = [
   { icon: UserPlus, title: "Sign up free", text: "Pick English or Twi." },

@@ -16,7 +16,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const temporary = crypto.randomBytes(9).toString("base64url");
   // Signed out everywhere, so whoever knew the old password is out too. To the second, like a sign-in's own time.
   const signedOutAt = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();
-  saveAccount({ ...account, passwordHash: hashPassword(temporary), signedOutAt });
+  saveAccount({ ...account, passwordHash: hashPassword(temporary), signedOutAt, resetAskedAt: undefined });
   addAudit({ type: "password-reset", text: `${guard.email} set a new password for ${account.email}`, tenantId: id, actor: guard.email });
   return NextResponse.json({ email: account.email, temporaryPassword: temporary });
 }

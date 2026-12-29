@@ -39,6 +39,10 @@ const nextConfig: NextConfig = {
   // link) still land on the right tab; the ?query is kept.
   async redirects() {
     return [
+      // The first address (Vercel's own) sends everyone to the real one, so there is one site for people and for Google.
+      // The API stays where it is: routers set up long ago still call it there, and they do not follow a redirect.
+      { source: "/:path((?!api/|webhooks/|_next/|sw\\.js).*)", has: [{ type: "host", value: "hotspotpro-mu\\.vercel\\.app" }], destination: "https://hotspotpro.jomolin.com/:path", permanent: true },
+      { source: "/landing-page", destination: "/", permanent: true },
       // Cloud Gateway was renamed Virtual Gateway.
       { source: "/dashboards/configuration/cloud-gateway", destination: "/dashboards/configuration/virtual-gateway", permanent: false },
       { source: "/dashboards/configuration/cloud-gateway/:path*", destination: "/dashboards/configuration/virtual-gateway/:path*", permanent: false },

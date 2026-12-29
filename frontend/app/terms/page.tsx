@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { LegalPage, LegalSection } from "@/components/site/LegalPage";
 
-export const metadata: Metadata = { title: "Terms of Service | HotspotPro" };
+export const metadata: Metadata = { title: "Terms of Service" };
 
 export default function TermsPage() {
   return (

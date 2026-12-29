@@ -519,7 +519,7 @@ export default function LandingPage() {
               <p className="text-xl font-bold">HotspotPro</p>
             </div>
             <p className="mt-4 max-w-xs text-sm text-white/70">
-              WiFi billing for hotspots, schools, hostels and campuses, wherever you are. Sell vouchers and get paid online.
+              HotspotPro (Hotspot Pro) by Jomolin: WiFi billing for hotspots, schools, hostels and campuses, wherever you are. Sell vouchers and get paid online.
             </p>
             <Link href="/login?mode=register" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover">
               Start free <ArrowRight size={16} />

@@ -57,7 +57,7 @@ export async function POST(request: Request) {
     if (other && other.id !== account.id) return NextResponse.json({ message: "Another account already uses that email." }, { status: 409 });
     email = wanted;
   }
-  const { setupToken: _t, setupTokenExpiresMs: _e, passwordPending: _p, setupAllows: _a, ...rest } = account;
+  const { setupToken: _t, setupTokenExpiresMs: _e, passwordPending: _p, setupAllows: _a, resetAskedAt: _r, ...rest } = account;
   void _t; void _e; void _p; void _a;
   // A new password signs every other browser out (to the second, like a sign-in's own time); this one gets a fresh sign-in below.
   const signedOutAt = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();

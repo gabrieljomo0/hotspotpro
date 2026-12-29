@@ -44,6 +44,8 @@ export type AccountRecord = {
   setupTokenExpiresMs?: number;
   /** What the link lets them change: their password (default), their email, or both. */
   setupAllows?: "password" | "email" | "both";
+  /** They asked for a new password and no link could be sent: it waits under Super admin → Requests. */
+  resetAskedAt?: string;
   /** Set until the client has chosen their own password (an installer made the account). */
   passwordPending?: boolean;
   createdAt: string;

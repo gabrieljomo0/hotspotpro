@@ -3,7 +3,7 @@ import { clientIp, limited } from "@/server/limit";
 import { newSetupToken, platformSms, siteUrl } from "@/server/installers";
 import { sendMail } from "@/server/mail";
 import { askMemberReset, findMembers } from "@/server/memberReset";
-import { addAudit, findAccountByLogin, phoneTail, saveAccount } from "@/server/store";
+import { addAudit, findAccountByLogin, listAccounts, phoneTail, saveAccount, type AccountRecord } from "@/server/store";
 
 const LINK_MINUTES = 60;
 
@@ -31,20 +31,31 @@ export async function POST(request: Request) {
   const account = findAccountByLogin(login);
   if (!account || (account.role !== "admin" && account.role !== "superadmin")) return generic;
 
+  void sendOwnerLink(account, login, siteUrl(request)).catch((error) => console.error("[forgot]", error));
+  return generic;
+}
+
+/** A one-hour link to the owner, by email or text. */
+async function sendOwnerLink(account: AccountRecord, login: string, site: string) {
   const token = newSetupToken();
   saveAccount({ ...account, setupToken: token, setupTokenExpiresMs: Date.now() + LINK_MINUTES * 60_000, setupAllows: "password" });
-  const link = `${siteUrl(request)}/set-password?t=${token}&reset=1`;
+  const link = `${site}/set-password?t=${token}&reset=1`;
   const first = (account.name || "there").split(" ")[0];
-  const viaEmail = login.includes("@") || !account.phone;
-  const sent = viaEmail
-    ? await sendMail(account.email, "Choose a new HotspotPro password",
-        `Hello ${first},\n\nSomeone asked to reset the password for your HotspotPro account.\nChoose a new password here (the link works for one hour):\n${link}\n\nIf it was not you, ignore this email. Your password has not changed.\n`)
-    : await platformSms(account.phone!, `HotspotPro: choose a new password here (works for 1 hour): ${link}`);
+  const byEmail = async () => account.email.includes("@") && await sendMail(account.email, "Choose a new HotspotPro password",
+        `Hello ${first},\n\nSomeone asked to reset the password for your HotspotPro account.\nChoose a new password here (the link works for one hour):\n${link}\n\nIf it was not you, ignore this email. Your password has not changed.\n`);
+  const bySms = async () => !!account.phone && await platformSms(account.phone, `HotspotPro: choose a new password here (works for 1 hour): ${link}`);
+  // The way they typed first, then the other one.
+  const ways = [{ name: "email", send: byEmail }, { name: "SMS", send: bySms }];
+  if (!login.includes("@")) ways.reverse();
+  let sent = "";
+  for (const way of ways) if (!sent && await way.send()) sent = way.name;
+  // Nothing could be sent: the super admin sees it under Requests and sends the link on WhatsApp.
+  const now = listAccounts().find((a) => a.id === account.id);
+  if (now?.setupToken === token) saveAccount({ ...now, resetAskedAt: sent ? undefined : new Date().toISOString() });
   addAudit({
     type: "password-reset-requested",
-    text: `Password reset link ${sent ? "sent" : "could not be sent"} by ${viaEmail ? "email" : "SMS"}`,
+    text: sent ? `Password reset link sent by ${sent}` : "Password reset link could not be sent; waiting under Requests",
     tenantId: account.tenantId,
     actor: account.email || account.phone || "",
   });
-  return generic;
 }

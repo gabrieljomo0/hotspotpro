@@ -7,6 +7,7 @@
 import { findRouterByToken, portalOrigin, publicOrigin, routerForToken } from "./provision";
 import { getState, currentPoweredByOverride, currentTenantIsPro } from "./store";
 import { optionalRos } from "./routeros";
+import { SITE_ADDRESS } from "./siteAddress";
 import { toInternational } from "./sms";
 
 const TOKEN = /^[A-Za-z0-9_-]{8,128}$/;
@@ -247,9 +248,10 @@ export function applyHtmlDirectoryRos(keepOtherServers = false): string {
   ].join("; ");
 }
 
+/** Also carries the website's address: when that changes, every router fetches its pages again and links to the new one. */
 export function loginPageStamp(token: string): string {
   const look = portalLook(token);
-  const raw = `${look.pin ? "pin" : "user"}|${look.title}|${look.button}|${look.page}|${look.loginText}|${look.browseText}|${look.browseUrl}|${look.showDetails}|${look.showLogout}|${look.autoClose}|site-autologin-pap`;
+  const raw = `${look.pin ? "pin" : "user"}|${look.title}|${look.button}|${look.page}|${look.loginText}|${look.browseText}|${look.browseUrl}|${look.showDetails}|${look.showLogout}|${look.autoClose}|site-autologin-pap|${portalOrigin(SITE_ADDRESS)}`;
   let hash = 0;
   for (let i = 0; i < raw.length; i += 1) hash = (hash * 33 + raw.charCodeAt(i)) >>> 0;
   // Bump prefix whenever the install/detect marker or login HTML shape changes so routers re-download pages.

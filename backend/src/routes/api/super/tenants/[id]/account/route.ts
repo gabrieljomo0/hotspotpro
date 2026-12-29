@@ -36,7 +36,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const other = findAccountByEmail(email);
     if (other && other.id !== account.id) return NextResponse.json({ message: "Another account already uses that email." }, { status: 409 });
     const old = account.email;
-    saveAccount({ ...account, email, setupToken: token, setupTokenExpiresMs: Date.now() + LINK_HOURS * 3600_000, setupAllows: "password" });
+    saveAccount({ ...account, email, setupToken: token, setupTokenExpiresMs: Date.now() + LINK_HOURS * 3600_000, setupAllows: "password", resetAskedAt: undefined });
     const link = `${siteUrl(request)}/set-password?t=${token}&reset=1`;
     const sent = await sendMail(email, "Your HotspotPro sign-in email was changed",
       `Hello ${first},\n\nHotspotPro support changed the email you sign in with for "${tenant.name}" to ${email}.\nChoose your own password here (the link works for 3 days):\n${link}\n\nIf you did not ask for this, reply to this email.\n`);
@@ -49,7 +49,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const allow = body.allow === "email" || body.allow === "both" ? body.allow : "password";
     const to = String(body.email ?? "").trim().toLowerCase();
     if (to && !EMAIL.test(to)) return NextResponse.json({ message: "Type a valid email address to send the link to." }, { status: 400 });
-    saveAccount({ ...account, setupToken: token, setupTokenExpiresMs: Date.now() + LINK_HOURS * 3600_000, setupAllows: allow });
+    saveAccount({ ...account, setupToken: token, setupTokenExpiresMs: Date.now() + LINK_HOURS * 3600_000, setupAllows: allow, resetAskedAt: undefined });
     const link = `${siteUrl(request)}/set-password?t=${token}&reset=1`;
     const what = allow === "both" ? "your sign-in email and password" : allow === "email" ? "your sign-in email" : "your password";
     const sent = to

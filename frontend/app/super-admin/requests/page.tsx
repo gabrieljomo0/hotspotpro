@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CreditCard, HandCoins, HardHat, ReceiptText, ShoppingBag, Wifi, type LucideIcon } from "lucide-react";
+import { CreditCard, HandCoins, HardHat, KeyRound, ReceiptText, ShoppingBag, Wifi, type LucideIcon } from "lucide-react";
 
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { newPeriod, selBounds, selLabel, within, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
@@ -15,7 +15,7 @@ import { ListBar } from "../ListBar";
 import { Badge, Card, ContactLinks, Loading, PageInfo, api, dangerButton, primaryButton, quietButton, useApi, when, type Owner } from "../ui";
 
 export type RequestItem = {
-  key: string; kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway"; id: string; reference?: string;
+  key: string; kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway" | "password"; id: string; reference?: string;
   at: string; from: string; tenantId?: string; contact: { name: string; phone: string; whatsapp: string; email: string };
   what: string; detail: string; amount: number | null; currency?: string; waiting: boolean; state: string;
 };
@@ -27,6 +27,7 @@ const KINDS: { id: RequestItem["kind"]; label: string; page: string; open: strin
   { id: "withdrawal", label: "Withdrawals", page: "/super-admin/referrals", open: "Open referrals", icon: HandCoins },
   { id: "isp", label: "ISP bills", page: "/super-admin/isp", open: "Open ISP bills", icon: ReceiptText },
   { id: "installer", label: "Installers", page: "/super-admin/installers", open: "Open application", icon: HardHat },
+  { id: "password", label: "Forgotten passwords", page: "", open: "", icon: KeyRound },
   { id: "gateway", label: "Payment gateways", page: "", open: "", icon: CreditCard },
 ];
 /** The page for one request. An order or an invoice opens that person's own one. */
@@ -47,6 +48,7 @@ export default function RequestsPage() {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [link, setLink] = useState("");
   usePlatformCurrency(); // re-render once the platform currency is known
   if (!data) return <Loading error={error} />;
 
@@ -75,6 +77,30 @@ export default function RequestsPage() {
   }
   const tick = (r: RequestItem, handled: boolean) => run(r, "/api/super/requests", "PATCH", { key: r.key, handled }, handled ? "Done. It is under Done now." : "Back on the waiting list.");
 
+  /** A new "choose your password" link, opened in WhatsApp to the number on their account; without a number it is shown to copy. */
+  async function sendPasswordLink(r: RequestItem) {
+    const number = r.contact.whatsapp || r.contact.phone;
+    if (!(await askConfirm(`Make a link for ${r.from} to choose a new password? It works once, for 3 days. ${number ? `WhatsApp opens with the message ready for ${number}, the number on their account.` : "They have no phone number saved, so you get the link to copy. Send it to their own email only."}`, "Make the link"))) return;
+    // Opened now, while the click still counts: a phone blocks windows opened later.
+    const chat = number ? window.open("", "_blank") : null;
+    setBusy(r.key);
+    setMsg(null);
+    setLink("");
+    try {
+      const made = await api<{ link: string; whatsappUrl: string | null }>(`/api/super/tenants/${r.tenantId}/account`, { method: "POST", body: JSON.stringify({ action: "send-link", allow: "password", whatsapp: number || undefined }) });
+      if (made.whatsappUrl && chat) chat.location.href = made.whatsappUrl;
+      else chat?.close();
+      setLink(made.link);
+      setMsg({ ok: true, text: `The link for ${r.from} is ready.${made.whatsappUrl && chat ? " Press send in WhatsApp." : " Copy it and send it to them."}` });
+      await reload();
+    } catch (e) {
+      chat?.close();
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy("");
+    }
+  }
+
   function actions(r: RequestItem) {
     const main = (label: string, onClick: () => void) => <button type="button" disabled={!!busy} onClick={onClick} className={`${primaryButton} ${small}`} data-testid="request-main">{label}</button>;
     const no = (label: string, onClick: () => void) => <button type="button" disabled={!!busy} onClick={onClick} className={`${dangerButton} ${small}`}>{label}</button>;
@@ -92,13 +118,14 @@ export default function RequestsPage() {
         {no("Reject", async () => { if (await askConfirm(`Reject ${r.from}? They are not listed as a certified installer.`, "Reject")) void run(r, "/api/super/installer-apps", "POST", { action: "reject", id: r.id }, "Rejected."); })}
       </>;
       case "isp": return main("I paid the bill", async () => { if (await askConfirm(`Have you paid ${cash} to the provider for ${r.from}? They get an SMS that it is paid.`, "Yes, I paid it")) void run(r, "/api/super/isp", "POST", { action: "forwarded", subId: r.id, reference: r.reference }, `Marked as paid. ${r.from} is told by SMS.`); });
+      case "password": return main("Send link", () => void sendPasswordLink(r));
       default: return main("Done", () => void tick(r, true));
     }
   }
 
   return (
     <>
-      <PageInfo>Everything that waits on you, from every page: shop orders, people who want a hotspot set up, owners asking for their referral money, ISP bills to pay on, and installers to approve. Use the button on the row when you have dealt with it. The number beside Requests in the menu is how many are waiting.</PageInfo>
+      <PageInfo>Everything that waits on you, from every page: shop orders, people who want a hotspot set up, owners asking for their referral money, owners who forgot their password, ISP bills to pay on, and installers to approve. Use the button on the row when you have dealt with it. The number beside Requests in the menu is how many are waiting.</PageInfo>
       <DateBar value={period} onChange={setPeriod} nowMs={nowMs} testId="requests-period">
         <div className="inline-flex rounded-lg border border-line bg-surface p-1" role="tablist">
           {([["waiting", "Waiting"], ["done", "Done"]] as const).map(([id, label]) => (
@@ -109,6 +136,12 @@ export default function RequestsPage() {
         </div>
       </DateBar>
       {msg && <p className={`mb-4 rounded-lg px-4 py-2 text-sm font-semibold ${msg.ok ? "bg-soft text-ink" : "bg-red-50 text-red-700"}`} data-testid="requests-message">{msg.text}</p>}
+      {link && (
+        <p className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+          <input readOnly value={link} aria-label="Password link" onFocus={(e) => e.target.select()} className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3" data-testid="password-link" />
+          <button type="button" className={`${quietButton} ${small}`} onClick={() => void navigator.clipboard.writeText(link).then(() => setMsg({ ok: true, text: "Link copied." }))}>Copy link</button>
+        </p>
+      )}
       {elsewhere > 0 && show === "waiting" && (
         <p className="mb-4 text-sm text-ink-2">{elsewhere} more waiting outside these dates. <button type="button" className="font-bold underline" onClick={() => setPeriod(newPeriod("all"))}>Show them</button></p>
       )}
