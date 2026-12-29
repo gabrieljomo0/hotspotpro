@@ -16,7 +16,8 @@ import { findAgentById, listOf, scanAll } from "@/server/directory";
 import { addAudit, findAccountByEmail, getState, getTenant, phoneTail, saveAccount, withTenant } from "@/server/store";
 import { accessBlockedMessage, agentSignInBlock } from "@/server/agentAccess";
 import { recordAgentActivity } from "@/server/agentActivity";
-import { DEVICE_BLOCKED_MESSAGE, DEVICE_COOKIE, deviceBlocked, deviceId, recordAgentSignIn } from "@/server/agentSignIns";
+import { DEVICE_BLOCKED_MESSAGE, deviceBlocked, deviceId, recordAgentSignIn } from "@/server/agentSignIns";
+import { noteSignIn } from "@/server/signInDevices";
 import { staffRoleName, staffRoleOf, type StaffRow } from "@/server/staff";
 
 type LoginBody = { email?: string; password?: string; agentId?: string; biz?: string };
@@ -90,11 +91,13 @@ export async function POST(request: Request) {
         return fail(SUSPENDED, 403, { suspended: true });
       }
       saveAccount({ ...admin, lastLoginAt: new Date().toISOString() });
-      return done(
+      const response = done(
         createSessionToken({ sub: admin.id, role: "admin", email: admin.email || admin.phone || "", tid: admin.tenantId, sup: isSuper || undefined }),
         { role: "admin", super: isSuper },
         admin.tenantId,
       );
+      noteSignIn(request, response, admin);
+      return response;
     }
   }
 
@@ -110,11 +113,13 @@ export async function POST(request: Request) {
       if (tenant.status !== "active") return fail(SUSPENDED, 403, { suspended: true });
       if (staff.status === "Suspended") return fail("Your access has been switched off. Ask the business owner.", 403);
       const role = staffRoleOf(staff);
-      return done(
+      const response = done(
         createSessionToken({ sub: staff.id, role: "admin", email: staff.email || staff.phone || email, tid: tenant.id, st: true }),
         { role: "admin", staff: { role, roleName: withTenant(tenant.id, () => staffRoleName(role)) } },
         tenant.id,
       );
+      noteSignIn(request, response, { id: staff.id, tenantId: tenant.id, email: staff.email, name: (staff as { name?: string }).name });
+      return response;
     }
   }
 
@@ -162,7 +167,7 @@ export async function POST(request: Request) {
         agentId: landingId,
         memberId: agent.id,
       }, tenant.id);
-      response.cookies.set({ ...sessionCookie(device, 400 * 86_400), name: DEVICE_COOKIE });
+      noteSignIn(request, response, { id: agent.id, tenantId: tenant.id, email: agent.email, name: (agent as { name?: string }).name }, { device });
       return response;
     });
   }

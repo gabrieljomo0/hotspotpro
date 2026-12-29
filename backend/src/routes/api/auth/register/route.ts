@@ -77,5 +77,5 @@ export async function POST(request: Request) {
   if (findAccountByEmail(email) || (hasPhone && findAccountByPhone(phone))) return fail("An account with this email or phone number already exists. Sign in instead.", 409);
   if (first && superAdminExists()) first = false;
   limited(`registered|${ip}`, 20, TEN_MINUTES);
-  return openAccount({ email, phone: hasPhone ? phone : "", passwordHash, ip, name, businessName, showNameOnVouchers: body.showNameOnVouchers, country: place?.country, ref: body.ref, joinGroup: body.joinGroup, first });
+  return openAccount(request, { email, phone: hasPhone ? phone : "", passwordHash, ip, name, businessName, showNameOnVouchers: body.showNameOnVouchers, country: place?.country, ref: body.ref, joinGroup: body.joinGroup, first });
 }

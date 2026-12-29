@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { tellPasswordChanged } from "@/server/ownerTexts";
 import { atLimit, clientIp, limited } from "@/server/limit";
 import { openAccount } from "@/server/openAccount";
+import { noteSignIn } from "@/server/signInDevices";
 import { endSignup, signupByToken } from "@/server/signups";
 import { memberByToken, saveMemberPassword } from "@/server/memberReset";
 import { createSessionToken, hashPassword, hashPasswordAsync, recordFailedAttempt, signupOpen, sessionCookie, tooManyAttempts } from "@/server/auth";
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
     if (!signup || (signup.email ? findAccountByEmail(signup.email) : findAccountByPhone(signup.phone))) return no("This account is open already. Sign in with your password.", 409);
     endSignup(signup);
     limited(`registered|${ip}`, 20, 10 * 60_000);
-    return openAccount({ email: signup.email, phone: signup.phone, passwordHash, ip, country: signup.country, ref: signup.ref, detailsLater: true, redirect: signup.next ?? "/dashboards" });
+    return openAccount(request, { email: signup.email, phone: signup.phone, passwordHash, ip, country: signup.country, ref: signup.ref, detailsLater: true, redirect: signup.next ?? "/dashboards" });
   }
   const account = byToken(String(body.token ?? ""));
   if (!account) {
@@ -88,5 +89,6 @@ export async function POST(request: Request) {
   const isSuper = account.role === "superadmin";
   const response = NextResponse.json({ success: true, role: "admin", super: isSuper, redirect: isSuper ? "/super-admin" : "/dashboards" });
   response.cookies.set(sessionCookie(createSessionToken({ sub: account.id, role: "admin", email: email || account.phone || "", tid: account.tenantId, sup: isSuper || undefined })));
+  noteSignIn(request, response, account, { quiet: true });
   return response;
 }

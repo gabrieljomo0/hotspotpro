@@ -108,6 +108,8 @@ export type TenantRecord = {
   smsCredit?: { left: number; added: number };
   /** Site blocking add-on: paid up to this time (Super admin charges for it separately). */
   siteBlockUntilMs?: number;
+  /** The browsers each person of this business has signed in on, hashed (signInDevices.ts). */
+  signInDevices?: Record<string, string[]>;
   /** The installer account that built this business for its owner (see installerAccess.ts). */
   installerId?: string;
   /** "setup" while the installer is still building it; "done" once handed to the owner. */
@@ -962,6 +964,13 @@ export function updateTenant(id: string, patch: Partial<TenantRecord>) {
   noteForRouters(id);
   scheduleSave();
   return db.tenants[id];
+}
+/** Not a change to the business itself: neither its routers nor its open dashboards need to hear of it. */
+export function setSignInDevices(id: string, person: string, devices: string[]) {
+  const tenant = holder().db.tenants[id];
+  if (!tenant) return;
+  tenant.signInDevices = { ...tenant.signInDevices, [person]: devices };
+  scheduleSave();
 }
 /** Permanently remove a business and everything it owns, including its accounts. */
 export function deleteTenant(id: string) {

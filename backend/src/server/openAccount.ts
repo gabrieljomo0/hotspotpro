@@ -7,6 +7,7 @@ import { welcomeAccount } from "./groupInvites";
 import { alertSuperAdmin } from "./mail";
 import { recordReferral } from "./referrals";
 import { REGIONS, type Region } from "./region";
+import { noteSignIn } from "./signInDevices";
 import { toInternational } from "./sms";
 import { addAudit, saveAccount, setState, withTenant } from "./store";
 
@@ -26,7 +27,7 @@ export type NewAccount = {
   redirect?: string;
 };
 
-export async function openAccount(n: NewAccount) {
+export async function openAccount(request: Request, n: NewAccount) {
   const { email, phone, ip, first = false, name = "", businessName = "" } = n;
   const login = email || phone;
   const account = createAccountWithBusiness({ email, phone: phone || undefined, password: "", passwordHash: n.passwordHash, name: name || undefined, businessName, role: first ? "superadmin" : "admin" });
@@ -56,5 +57,6 @@ export async function openAccount(n: NewAccount) {
   if (!first) void alertSuperAdmin(called, name, email, phone, referrer?.name ?? null);
   const response = NextResponse.json({ success: true, role: "admin", super: first, name, email, emailSent: welcomed.email, groupInviteSent: welcomed.sms, ...(n.redirect ? { redirect: n.redirect } : {}) });
   response.cookies.set(sessionCookie(createSessionToken({ sub: account.id, role: "admin", email: login, tid: account.tenantId, sup: first || undefined })));
+  noteSignIn(request, response, account, { quiet: true });
   return response;
 }
