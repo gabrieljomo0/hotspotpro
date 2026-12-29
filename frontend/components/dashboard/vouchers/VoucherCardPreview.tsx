@@ -16,29 +16,21 @@ export type PrintDesign = {
   id: PrintDesignId;
   name: string;
   description: string;
-  tags: string[];
+  tag: string;
   accent: string;
   widthMm: number;
   heightMm: number;
   cols: number;
 };
 
-/** Printable area of an A4 page with 6 mm margins. */
-const PAGE_H = 285;
 export const SHEET_GAP_MM = 0.8;
 
-const perPage = (h: number, cols: number) => cols * Math.floor((PAGE_H + SHEET_GAP_MM) / (h + SHEET_GAP_MM));
-const design = (d: Omit<PrintDesign, "tags"> & { tag: string }): PrintDesign => ({
-  ...d,
-  tags: [`${perPage(d.heightMm, d.cols)} / page`, d.tag],
-});
-
 export const PRINT_DESIGNS: PrintDesign[] = [
-  design({ id: "minimal-frame", name: "Minimal", description: "Small dashed strip, black ink only — cheapest to print.", tag: "Ink saver", accent: "#1a1a1a", widthMm: 39, heightMm: 14.4, cols: 5 }),
-  design({ id: "dark-band", name: "Dark", description: "Small strip, white code on black, yellow price.", tag: "Bold", accent: "#FACC15", widthMm: 39, heightMm: 14.4, cols: 5 }),
-  design({ id: "wide-ticket", name: "Big Ticket", description: "Large ticket with how-to-connect steps for new customers.", tag: "Large", accent: "#1D4ED8", widthMm: 97, heightMm: 30, cols: 2 }),
-  design({ id: "receipt", name: "Receipt", description: "Till-receipt style with dotted lines and a zigzag edge.", tag: "Receipt", accent: "#111111", widthMm: 62, heightMm: 36, cols: 3 }),
-  design({ id: "qr-code", name: "QR code", description: "The code and a QR code: scan it to connect.", tag: "Scan to connect", accent: "#111111", widthMm: 48.8, heightMm: 24, cols: 4 }),
+  { id: "minimal-frame", name: "Minimal", description: "Small dashed strip, black ink only — cheapest to print.", tag: "Ink saver", accent: "#1a1a1a", widthMm: 39, heightMm: 14.4, cols: 5 },
+  { id: "dark-band", name: "Dark", description: "Small strip, white code on black, yellow price.", tag: "Bold", accent: "#FACC15", widthMm: 39, heightMm: 14.4, cols: 5 },
+  { id: "wide-ticket", name: "Big Ticket", description: "Large ticket with how-to-connect steps for new customers.", tag: "Large", accent: "#1D4ED8", widthMm: 97, heightMm: 30, cols: 2 },
+  { id: "receipt", name: "Receipt", description: "Till-receipt style with dotted lines and a zigzag edge.", tag: "Receipt", accent: "#111111", widthMm: 62, heightMm: 36, cols: 3 },
+  { id: "qr-code", name: "QR code", description: "The code and a QR code: scan it to connect.", tag: "Scan to connect", accent: "#111111", widthMm: 48.8, heightMm: 24, cols: 4 },
 ];
 
 /** Saved batches may name a design that no longer exists; they print as Minimal. */

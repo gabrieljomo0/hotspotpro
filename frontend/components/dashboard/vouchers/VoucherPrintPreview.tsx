@@ -3,8 +3,8 @@
 // The ONE way vouchers are printed anywhere on the site (admin batch page, agent batch page, agent
 // voucher list, Reprint unsold vouchers). Before anything prints, this preview opens: pick a card
 // design, see every voucher exactly as it will print, numbered 1, 2, 3 … in order, then Print (or
-// "Save as PDF" in the browser's print window). The paper is chosen too: an A4 sheet (normal size,
-// or smaller cards so more fit on a page), or a small receipt printer (Xprinter and the like, 80 mm
+// "Save as PDF" in the browser's print window). The paper is chosen too: an A4 sheet (as many as fit,
+// or bigger cards), or a small receipt printer (Xprinter and the like, 80 mm
 // or 58 mm rolls). How many columns and rows go on each sheet or slip can be picked for every paper.
 
 import { useEffect, useState, type ReactNode } from "react";
@@ -23,14 +23,16 @@ import { RenameBatch } from "./RenameBatch";
 
 export type { PrintVoucher } from "./printSheets";
 
-const PRINT_PAPERS: { id: PrintPaper; label: string; hint?: string }[] = [
-  { id: "a4", label: "A4 sheet", hint: "Normal size" },
-  { id: "a4-more", label: "A4, more per sheet", hint: "Smaller" },
+const PRINT_PAPERS: { id: PrintPaper; label: string }[] = [
+  { id: "a4", label: "A4, most vouchers" },
+  { id: "a4-big", label: "A4, bigger vouchers" },
   { id: "roll80", label: "Receipt printer 80 mm" },
   { id: "roll58", label: "Receipt printer 58 mm" },
 ];
 const PAPER_KEY = "hotspotpro:print-paper";
-const GRID_KEY = "hotspotpro:print-grid";
+const GRID_KEY = "hotspotpro:print-grid-2";
+/** The custom name typed last in this browser, for each business. */
+const OWN_KEY = "hotspotpro:print-own-name:";
 /** Smaller than this, a printed code is hard to read. */
 const SMALL_PT = 6;
 /** The columns and rows picked before in this browser, for each paper and design. */
@@ -45,7 +47,7 @@ function savedGrids(): Record<string, PrintGrid> {
 }
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
-const isPaper = (v: string | null): v is PrintPaper => v === "a4" || v === "a4-more" || v === "roll80" || v === "roll58";
+const isPaper = (v: string | null): v is PrintPaper => v === "a4" || v === "a4-big" || v === "roll80" || v === "roll58";
 
 /** The paper picked last time in this browser (A4 until one is chosen). */
 function savedPaper(): PrintPaper {
@@ -138,13 +140,14 @@ export function VoucherPrintPreview({
   const items = info ? given.map((v) => ({ ...v, password: info.passwordOf(v.code, v.password) })) : given;
   // Which name is on them: what the owner set, or another one for this print.
   const [picked, setPicked] = useState<VoucherName | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- portals need the browser's document
     setMounted(true);
     setGrids(savedGrids());
     const last = savedPaper();
-    setPaper(downloadNow && last !== "a4-more" ? "a4" : last);
+    setPaper(downloadNow && last !== "a4-big" ? "a4" : last);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -171,7 +174,7 @@ export function VoucherPrintPreview({
   const only = batches.length === 1 ? voucherBatches.find((b) => b.id === batches[0].id) : undefined;
   const mayName = !!only && (currentAgent.isDefault || madeByAgent(only, currentAgent.id));
   // The ruled sheet is for A4.
-  const onPaper: PrintPaper = design === "lined" && paper !== "a4-more" ? "a4" : paper;
+  const onPaper: PrintPaper = design === "lined" && paper !== "a4-big" ? "a4" : paper;
   const several = batches.length > 1;
   const gridKey = `${onPaper}:${design}`;
   const grid = grids[gridKey] ?? {};
@@ -221,8 +224,16 @@ export function VoucherPrintPreview({
 
   if (!mounted || !info) return null;
   const nameOn = picked ?? info.use;
-  const markOf = (code: string) => info.markOf(code, nameOn);
-  const said = (use: VoucherName) => { const names = new Set(items.map((v) => info.markOf(v.code, use).businessName)); return names.size === 1 ? [...names][0] : names.size ? "Each its own" : ""; };
+  // The custom name: typed here, else typed here before, else the one in Settings.
+  let before = "";
+  try { before = localStorage.getItem(OWN_KEY + info.id) ?? ""; } catch { /* private window */ }
+  const ownName = typed ?? (before || info.own);
+  function typeOwn(name: string) {
+    setTyped(name);
+    try { localStorage.setItem(OWN_KEY + info!.id, name.trim()); } catch { /* private window: just not remembered */ }
+  }
+  const markOf = (code: string) => info.markOf(code, nameOn, ownName);
+  const said = (use: VoucherName) => { const names = new Set(items.map((v) => info.markOf(v.code, use, ownName).businessName)); return names.size === 1 ? [...names][0] : names.size ? "Each its own" : ""; };
   const noAddress = items.length > 0 && items.some((v) => !markOf(v.code).address);
 
   return createPortal(
@@ -277,7 +288,7 @@ export function VoucherPrintPreview({
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:overflow-hidden">
           <div className="flex shrink-0 gap-2 overflow-x-auto px-5 pt-4" role="group" aria-label="Design" data-testid="print-designs">
             {PRINT_DESIGNS.map((d) => (
-              <DesignTile key={d.id} id={d.id} name={d.name} hint={d.tags[1]} on={design === d.id} onClick={() => choose(d.id)}
+              <DesignTile key={d.id} id={d.id} name={d.name} hint={d.tag} on={design === d.id} onClick={() => choose(d.id)}
                 sample={items[0] && <span style={{ zoom: Math.min(124 / (d.widthMm * PX), 58 / (d.heightMm * PX)) }}><VoucherCardPreview design={d.id} code={items[0].code} password={items[0].password} packageName={items[0].packageName} price={items[0].price} {...markOf(items[0].code)} watermark={false} /></span>} />
             ))}
             <DesignTile id="lined" name="Exercise book" hint="Lines and columns" on={design === "lined"} onClick={() => choose("lined")} sample={LINED_SAMPLE} />
@@ -286,12 +297,17 @@ export function VoucherPrintPreview({
           <div className="grid shrink-0 grid-cols-2 items-end gap-3 border-b border-line px-5 py-4 md:flex" data-testid="print-options">
             <Field label="Name on them" wide>
               <select data-testid="print-name" value={nameOn} onChange={(e) => setPicked(e.target.value as VoucherName)} className={CONTROL}>
-                {VOUCHER_NAMES.filter((n) => n.id !== "site" || info.sites || nameOn === "site").map((n) => <option key={n.id} value={n.id}>{n.label}{said(n.id) ? `: ${said(n.id)}` : ""}</option>)}
+                {VOUCHER_NAMES.filter((n) => n.id !== "site" || info.sites || nameOn === "site").map((n) => <option key={n.id} value={n.id}>{n.label}{(n.id !== "own" || ownName.trim()) && said(n.id) ? `: ${said(n.id)}` : ""}</option>)}
               </select>
             </Field>
+            {nameOn === "own" && (
+              <Field label="Your custom name" wide>
+                <input data-testid="print-own-name" value={ownName} onChange={(e) => typeOwn(e.target.value)} maxLength={48} placeholder="Type the name to print" autoFocus={!ownName} className={CONTROL} />
+              </Field>
+            )}
             <Field label="Paper" wide>
               <select data-testid="print-paper" value={onPaper} onChange={(e) => choosePaper(e.target.value as PrintPaper)} className={CONTROL}>
-                {PRINT_PAPERS.filter((pp) => design !== "lined" || pp.id.startsWith("a4")).map((pp) => <option key={pp.id} value={pp.id}>{pp.label}{pp.hint ? ` (${pp.hint.toLowerCase()})` : ""}</option>)}
+                {PRINT_PAPERS.filter((pp) => design !== "lined" || pp.id.startsWith("a4")).map((pp) => <option key={pp.id} value={pp.id}>{pp.label}</option>)}
               </select>
             </Field>
             <Count label="Columns" testId="print-cols" value={grid.cols} most={onPaper === "roll80" ? 4 : onPaper === "roll58" ? 3 : 8} auto={layoutOf({ rows: grid.rows }).cols} onChange={(cols) => chooseGrid({ ...grid, cols })} />

@@ -121,7 +121,7 @@ export function ReprintVouchersModal({
               <select value={design} onChange={(event) => setDesign(event.target.value as PrintDesignId)} aria-label="Print template" className={selectClass}>
                 {PRINT_DESIGNS.map((option) => (
                   <option key={option.id} value={option.id}>
-                    {option.name} ({option.tags[0]})
+                    {option.name} ({option.tag.toLowerCase()})
                   </option>
                 ))}
               </select>

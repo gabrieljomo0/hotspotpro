@@ -18,7 +18,7 @@ export type PrintVoucher = { code: string; password: string | null; packageName:
 /** A card design, or the ruled sheet. */
 export type SheetDesign = PrintDesignId | "lined";
 /** What the vouchers are printed on. */
-export type PrintPaper = "a4" | "a4-more" | "roll80" | "roll58";
+export type PrintPaper = "a4" | "a4-big" | "roll80" | "roll58";
 /** How many columns and rows go on each sheet (or receipt slip). What is left out is worked out by itself. */
 export type PrintGrid = { cols?: number; rows?: number };
 
@@ -39,7 +39,8 @@ const HEAD_LINES = 4;
 const MAX_SCALE = 2.5;
 /** A line of text on a receipt slip. */
 const SLIP_LINE_MM = 3.2;
-const MORE_SCALE = 0.75;
+/** An A4 sheet holds as many vouchers as fit, down to this size: a code is then still over 7 pt. */
+const MIN_SCALE = 0.66;
 /** Receipt rolls: paper width and the width the printer head actually reaches. */
 const ROLLS = { roll80: { paper: 80, print: 72 }, roll58: { paper: 58, print: 48 } } as const;
 export const ROLL_MARGIN_MM = 2;
@@ -131,7 +132,7 @@ function PageFoot({ page, of, items }: { page: number; of: number; items: PrintV
 
 /** The ruled sheet: how many columns fit, by the longest code, and how many rows go down a page. */
 function linedLayout(items: PrintVoucher[], paper: PrintPaper, lines: number, grid: PrintGrid = {}) {
-  const more = paper !== "a4";
+  const more = paper !== "a4-big";
   const room = A4_H - FOOTER_MM - lines * HEAD_LINE_MM - 2;
   const letters = (list: string[]) => Math.max(4, ...list.map((s) => s.length)) * 0.6 * 0.3528;
   const code = letters(items.map((v) => v.code));
@@ -166,6 +167,11 @@ export function paperLayout(design: PrintDesignId, paper: PrintPaper, lines = 2,
   const height = A4_H - FOOTER_MM - lines * HEAD_LINE_MM;
   const across = (n: number) => width / (n * spec.widthMm + (n - 1) * gap);
   const down = (n: number) => (height - 0.5) / (n * spec.heightMm + (n - 1) * gap);
+  // Nothing picked: the most columns and rows that can still be read, filling the whole sheet.
+  if (paper === "a4" && !grid.cols && !grid.rows) {
+    const most = (room: number, one: number) => Math.max(1, Math.floor((room / MIN_SCALE + gap) / (one + gap)));
+    grid = { cols: most(width, spec.widthMm), rows: most(height - 0.5, spec.heightMm) };
+  }
   let scale: number, cols: number, rows: number;
   if (roll) {
     cols = grid.cols ?? 1;
@@ -175,8 +181,8 @@ export function paperLayout(design: PrintDesignId, paper: PrintPaper, lines = 2,
   } else {
     scale = grid.cols || grid.rows
       ? Math.min(MAX_SCALE, across(grid.cols ?? 1), grid.rows ? down(grid.rows) : MAX_SCALE)
-      : paper === "a4-more" ? MORE_SCALE : 1;
-    cols = grid.cols ?? (grid.rows || paper === "a4-more" ? Math.max(1, Math.floor((width / scale + gap) / (spec.widthMm + gap))) : spec.cols);
+      : 1;
+    cols = grid.cols ?? (grid.rows ? Math.max(1, Math.floor((width / scale + gap) / (spec.widthMm + gap))) : spec.cols);
     rows = grid.rows ?? Math.max(1, Math.floor((height / scale + gap) / (spec.heightMm + gap)));
   }
   // With a chosen number, every card grows to fill its place, so nothing of the sheet is wasted.

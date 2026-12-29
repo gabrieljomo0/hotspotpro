@@ -16,7 +16,7 @@ export function usePortalNames(router: RouterInfo, config: Pick<CaptivePortalCon
     ...(site && site !== own || from === "site" ? [{ id: "site", label: "Site name", name: site || own }] : []),
     ...(branding.businessName?.trim() || from === "business" ? [{ id: "business", label: "Business name", name: branding.businessName?.trim() || own }] : []),
     { id: "dns", label: "DNS name", name: loginDnsFromRouter(router.name, router.dnsName) },
-    { id: "own", label: "Another name", name: "" },
+    { id: "own", label: "Custom name", name: config.businessNameOverride.trim() },
   ];
   const shown = from === "own" ? config.businessNameOverride.trim() || config.logoText.trim() || own : choices.find((c) => c.id === from)?.name || own;
   return { from, choices, shown };

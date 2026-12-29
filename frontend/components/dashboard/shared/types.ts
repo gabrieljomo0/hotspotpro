@@ -336,7 +336,7 @@ export type VoucherBatch = {
 
 // --- Branding / Settings ---------------------------------------------------
 
-export type VoucherName = "router" | "site" | "business" | "none";
+export type VoucherName = "router" | "site" | "business" | "own" | "none";
 
 export type BrandingSettings = {
   businessName: string;
@@ -351,6 +351,8 @@ export type BrandingSettings = {
   showNameOnVouchers?: boolean;
   /** Which name printed vouchers carry. Unset: the router's (or none when showNameOnVouchers is off). */
   voucherName?: VoucherName;
+  /** The custom name for them, typed by the owner. */
+  voucherOwnName?: string;
   /** Show the support number, WhatsApp and email on the routers' login pages. Unset counts as on. */
   showContactOnPortal?: boolean;
 };

@@ -194,7 +194,11 @@ export function DesignTab({
           <div className="grid gap-5 2xl:grid-cols-2">
             <Field label="Name customers see" hint={names.from === "dns" ? "Change it under Settings on this router (DNS name)." : "At the top of the login page."}>
               <div className="grid gap-2">
-                <select data-testid="design-name-from" value={names.from} onChange={(e) => set("portalNameFrom", e.target.value as CaptivePortalConfig["portalNameFrom"])} className={inputClass}>
+                <select data-testid="design-name-from" value={names.from} onChange={(e) => {
+                  set("portalNameFrom", e.target.value as CaptivePortalConfig["portalNameFrom"]);
+                  // The custom name already in Settings is a good start.
+                  if (e.target.value === "own" && !form.businessNameOverride.trim() && branding.voucherOwnName) set("businessNameOverride", branding.voucherOwnName);
+                }} className={inputClass}>
                   {names.choices.map((c) => <option key={c.id} value={c.id}>{c.label}{c.name ? `: ${c.name}` : ""}</option>)}
                 </select>
                 {names.from === "own" && text("businessNameOverride", "e.g., Kasoa Branch WiFi", 48)}

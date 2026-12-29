@@ -24,6 +24,7 @@ export function BusinessDetailsCard() {
   const [form, setForm] = useState(pick);
   const showContact = branding.showContactOnPortal !== false;
   const voucherName: VoucherName = branding.voucherName ?? (branding.showNameOnVouchers === false ? "none" : "router");
+  const [ownName, setOwnName] = useState(branding.voucherOwnName ?? "");
   const saved = pick();
   const dirty = (Object.keys(form) as (keyof typeof form)[]).some((k) => (form[k] ?? "").trim() !== (saved[k] ?? "").trim());
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -84,7 +85,8 @@ export function BusinessDetailsCard() {
           <input type="email" value={form.supportEmail} onChange={(e) => set("supportEmail", e.target.value)} placeholder="help@yourwifi.com" className={input} />
         </label>
       </div>
-      <label className="mt-4 flex w-fit flex-wrap items-center gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+      <label className="flex w-fit flex-wrap items-center gap-3">
         <span className="flex items-center gap-1.5 text-sm font-semibold text-ink-2">
           Name on printed vouchers
           <InfoTip label="About the name on vouchers">
@@ -101,6 +103,14 @@ export function BusinessDetailsCard() {
           {VOUCHER_NAMES.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
         </select>
       </label>
+      {voucherName === "own" && (
+        <input data-testid="voucher-own-name" aria-label="Custom name on printed vouchers" value={ownName} maxLength={48} placeholder="Type the name to print"
+          onChange={(e) => setOwnName(e.target.value)}
+          onBlur={() => { if (ownName.trim() !== (branding.voucherOwnName ?? "")) updateBranding({ voucherOwnName: ownName.trim() }); }}
+          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+          className="h-10 w-64 max-w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus" />
+      )}
+      </div>
       <label className="mt-3 flex w-fit cursor-pointer items-center gap-3" data-testid="business-contact-on-portal">
         <button
           type="button"
