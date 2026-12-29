@@ -38,7 +38,7 @@ const own = { id: "x", number: "INV-0007", date: "2026-12-29", customer: "Ama", 
 const logo = { data: "\xff\xd8\xff\x00\xd9", width: 200, height: 100 };
 const invoice = Buffer.from(await invoicePdf(own, mine, logo).arrayBuffer()).toString("latin1");
 check("an own invoice: their name, both numbers, logo and the discount", sound(invoice) && ["(Kojo Networks)", "0240000001  /  0200000002".replace("  /  ", " / "), "(INV-0007)", "GHS 3,300.00", "GHS 3,200.00", "(MoMo 0240000001)", "/DCTDecode"].every((t) => invoice.includes(t)), invoice.slice(0, 1500));
-check("only the small line at the foot is ours", invoice.split("HotspotPro").length === 2 && invoice.includes("(Powered by HotspotPro - hotspotpro.jomolin.com)"));
+check("only the small line at the foot is ours", invoice.split("HotspotPro").length === 2 && ["(Powered by HotspotPro)", "(hotspotpro.jomolin.com)"].every((t) => invoice.includes(t)));
 const longOwn = Buffer.from(await invoicePdf({ ...own, lines: Array.from({ length: 60 }, (_, i) => ({ item: `Row ${i + 1}`, qty: 1, price: 1 })) }, mine).arrayBuffer()).toString("latin1");
 check("a long own invoice: every row, and the line on every page", sound(longOwn) && longOwn.includes("(Row 60)") && longOwn.split("Powered by").length - 1 === Number(/\/Count (\d+)/.exec(longOwn)[1]));
 check("the same in words for WhatsApp", ["*Kojo Networks*", "2 x MikroTik hAP ax2: GHS 3,000.00", "*Total: GHS 3,200.00*"].every((t) => invoiceText(own, mine).includes(t)));

@@ -10,7 +10,8 @@ export type OwnInvoice = {
   lines: InvoiceLine[]; discount: number; total: number; note: string;
 };
 
-export const POWERED_BY = "Powered by HotspotPro - hotspotpro.jomolin.com";
+/** Under every invoice: the system, and its address on the next line. */
+export const POWERED_BY = ["Powered by HotspotPro", "hotspotpro.jomolin.com"];
 export const invoiceCash = (n: number, currency: string) => `${currency} ${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function invoicePdf(inv: OwnInvoice, me: InvoiceProfile, logo?: PdfPicture | null): Blob {
@@ -59,7 +60,7 @@ export function invoicePdf(inv: OwnInvoice, me: InvoiceProfile, logo?: PdfPictur
   put("Total", 400, 12, { bold: true, right: true }); put(cash(inv.total), RIGHT, 14, { bold: true, right: true }); y -= 30;
   if (me.payTo) { room(34); put("HOW TO PAY", L, 8, { bold: true, grey: true }); y -= 15; para(me.payTo); y -= 8; }
   if (inv.note) { room(34); put("NOTE", L, 8, { bold: true, grey: true }); y -= 15; para(inv.note); }
-  doc.foot(POWERED_BY);
+  POWERED_BY.forEach((s, i) => doc.foot(s, 40 - i * 12));
   return doc.blob();
 }
 
@@ -83,6 +84,6 @@ export function invoiceText(inv: OwnInvoice, me: InvoiceProfile): string {
     `*${me.business}*`, `Invoice ${inv.number}, ${dayText(inv.date)}`, `For ${inv.customer}`, "",
     ...inv.lines.map((l) => `${l.qty} x ${l.item}: ${cash(Math.round(l.qty * l.price * 100) / 100)}`),
     ...(inv.discount > 0 ? [`Discount: -${cash(inv.discount)}`] : []), `*Total: ${cash(inv.total)}*`,
-    ...(me.payTo ? ["", `How to pay: ${me.payTo}`] : []), ...(inv.note ? ["", inv.note] : []), "", me.phones.join(" / "), POWERED_BY,
+    ...(me.payTo ? ["", `How to pay: ${me.payTo}`] : []), ...(inv.note ? ["", inv.note] : []), "", me.phones.join(" / "), "", ...POWERED_BY,
   ].join("\n");
 }

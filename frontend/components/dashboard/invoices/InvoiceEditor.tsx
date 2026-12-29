@@ -58,6 +58,14 @@ export function InvoiceEditor({ invoice, profile, onSaved, onCancel }: { invoice
   return (
     <form onSubmit={save} className="rounded-2xl border border-line bg-surface p-5 md:p-6" data-testid="invoice-editor">
       <h3 className="mb-5 text-lg font-bold">{invoice ? `Invoice ${invoice.number}` : "New invoice"}</h3>
+      <div className="mb-5 flex items-center gap-4 rounded-xl bg-soft p-4" data-testid="invoice-from">
+        {/* eslint-disable-next-line @next/next/no-img-element -- their own picture */}
+        {profile.logo && <img src={profile.logo} alt="" className="h-12 max-w-28 shrink-0 object-contain" />}
+        <div className="min-w-0 break-words text-sm">
+          <p className="font-bold">{profile.business}</p>
+          <p className="text-muted">{[profile.name === profile.business ? "" : profile.name, ...profile.phones, profile.email, profile.address].filter(Boolean).join(" · ")}</p>
+        </div>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Customer" required><input required maxLength={80} value={form.customer} onChange={(e) => set("customer", e.target.value)} className={inputClass} data-testid="invoice-customer" /></Field>
         <Field label="Phone"><input type="tel" maxLength={20} value={form.phone} onChange={(e) => set("phone", e.target.value)} className={inputClass} data-testid="invoice-phone" /></Field>

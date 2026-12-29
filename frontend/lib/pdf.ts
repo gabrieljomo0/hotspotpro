@@ -51,7 +51,7 @@ export function newPdf(landscape = false) {
     /** A picture with its lower left corner at x, y. */
     picture(pic: PdfPicture, x: number, y: number, width: number, height: number) { last().push({ pic, x, y, w: width, h: height }); },
     /** The same grey line at the foot of every page. */
-    foot(s: string) { for (const p of pages) { const text = plain(s); p.push({ text, x: (w - wide(text, 8)) / 2, y: 30, size: 8, bold: false, grey: true }); } },
+    foot(s: string, y = 30) { for (const p of pages) { const text = plain(s); p.push({ text, x: (w - wide(text, 8)) / 2, y, size: 8, bold: false, grey: true }); } },
     blob(): Blob {
       if (pages.length > 1) for (const [i, p] of pages.entries()) p.push({ text: `Page ${i + 1} of ${pages.length}`, x: w - 98, y: 30, size: 8, bold: false, grey: true });
       return build(pages, w, h);
