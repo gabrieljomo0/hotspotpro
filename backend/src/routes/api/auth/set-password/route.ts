@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ownPasswordChosen, readDefaultPassword } from "@/server/defaultLogin";
 import { tellPasswordChanged } from "@/server/ownerTexts";
 import { atLimit, clientIp, limited } from "@/server/limit";
 import { openAccount } from "@/server/openAccount";
@@ -73,6 +74,7 @@ export async function POST(request: Request) {
   let email = account.email, extra = account.extraEmails;
   // A business that was set up for them: the email their installer typed is dropped, and only their own is kept.
   if (account.passwordPending && allows === "password") {
+    if (password === readDefaultPassword(account)) return NextResponse.json({ message: "That is the default password. Choose a different one." }, { status: 400 });
     const wanted = String(body.email ?? "").trim().toLowerCase();
     if (wanted && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(wanted)) return NextResponse.json({ message: "Type a valid email address." }, { status: 400 });
     if (!wanted && !account.phone) return NextResponse.json({ message: "Type your email address." }, { status: 400 });
@@ -88,7 +90,9 @@ export async function POST(request: Request) {
     if (other && other.id !== account.id) return NextResponse.json({ message: "Another account already uses that email." }, { status: 409 });
     email = wanted;
   }
-  const { setupToken: _t, setupTokenExpiresMs: _e, passwordPending: _p, setupAllows: _a, resetAskedAt: _r, ...rest } = account;
+  const { setupToken: _t, setupTokenExpiresMs: _e, passwordPending: _p, setupAllows: _a, resetAskedAt: _r, defaultPassword: _d, ...rest } = account;
+  void _d;
+  ownPasswordChosen(account);
   void _t; void _e; void _p; void _a;
   // A new password signs every other browser out (to the second, like a sign-in's own time); this one gets a fresh sign-in below.
   const signedOutAt = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();

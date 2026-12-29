@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
+import { onDefaultLogin } from "@/server/defaultLogin";
 import { phoneFrom } from "@/server/openAccount";
 import { REGIONS } from "@/server/region";
 import { addAudit, currentTenantId, findAccountByEmail, findAccountByPhone, getState, getTenant, listAccounts, renameTenant, saveAccount, setState } from "@/server/store";
@@ -47,6 +48,8 @@ export async function PUT(request: Request) {
   const body = (await request.json().catch(() => ({}))) as Partial<Profile>;
   // The owner's name, email and phone are how they sign in and get a new password: never an installer's to change.
   if (session.via && !session.sup) { delete body.email; delete body.phone; delete body.name; }
+  // On the default password the email changes together with the password, so nobody leaves their own behind.
+  if (onDefaultLogin(session)) { delete body.email; delete body.phone; }
   const businessName = String(body.businessName ?? "").replace(/[<>]/g, "").trim().slice(0, 60);
   const country = String(body.country ?? "").trim();
   const location = String(body.location ?? "").replace(/[<>]/g, "").trim().slice(0, 120);

@@ -2,15 +2,16 @@
 
 // Client Sites: the WiFi businesses this account built for clients.
 //  - New client site: a business that belongs to the client, built here first.
-//  - Hand over: the client gets a link to choose their password; from then on they own it.
+//  - Hand over: the builder gets a link, username and default password to pass on, until the client changes it.
 //  - Afterwards it is locked for the person who built it. "Ask for access" sends the client a code: they
 //    pass it on (typed here) or press Confirm in their dashboard, and it opens for a day.
 
-import { HAND_OVER_LABEL, handOverWarning, linkNote } from "@/components/client-sites/handOverWarning";
+import { SignInDetails } from "@/components/client-sites/SignInDetails";
+import { HAND_OVER_LABEL, handOverWarning } from "@/components/client-sites/handOverWarning";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { Building2, ListChecks, Plus, Send, Lock, Unlock, ExternalLink, RefreshCw } from "lucide-react";
+import { Building2, KeyRound, ListChecks, Plus, Send, Lock, Unlock, ExternalLink, RefreshCw } from "lucide-react";
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
@@ -88,7 +89,7 @@ function StatusBadge({ c }: { c: Client }) {
     text = `Access open ${c.support.untilMs ? `until ${when(c.support.untilMs)}` : "until the client turns it off"} · ${c.support.mode === "view" ? "view only" : "can make changes"}`;
     tone = "bg-[#dcfce7] text-[#15803d]";
   } else if (!c.clientSignedIn) {
-    text = "Handed over · client has not signed in yet";
+    text = "Handed over · default password not changed yet";
     tone = "bg-amber-100 text-amber-700";
   } else {
     text = c.codeUntil ? "Locked · waiting for the client's code" : "Locked";
@@ -105,7 +106,9 @@ export function ClientSitesManager() {
   const params = useSearchParams(), handedName = params.get("handed");
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState(handedName ? `"${handedName}" was handed over. ${linkNote(params.get("unsent") !== "1", "the owner")}` : "");
+  const [notice, setNotice] = useState(handedName ? `"${handedName}" was handed over. Give the owner the sign-in details below.` : "");
+  /** The client whose sign-in details are open. */
+  const [login, setLogin] = useState(params.get("client") ?? "");
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState("");
   const [form, setForm] = useState({ clientName: "", clientPhone: "", clientEmail: "", businessName: "", off: [] as string[] });
@@ -174,14 +177,12 @@ export function ClientSitesManager() {
     window.location.assign(body.redirect ?? "/dashboards");
   }
 
-  async function handOver(c: Client, resend: boolean) {
-    const yes = resend
-      ? await askConfirm(`Send ${c.clientName} a new sign-in link? The old one stops working.`, "Send it", { calm: true })
-      : await askConfirm(handOverWarning(c.businessName, c.clientName), HAND_OVER_LABEL);
-    if (!yes) return;
+  async function handOver(c: Client) {
+    if (!(await askConfirm(handOverWarning(c.businessName, c.clientName), HAND_OVER_LABEL))) return;
     const body = await call(`hand:${c.id}`, `/api/installer/clients/${encodeURIComponent(c.id)}/dispatch`);
     if (!body) return;
-    setNotice(linkNote(body.sent, c.clientName));
+    setNotice(`"${c.businessName}" was handed over. Give ${c.clientName} the sign-in details below.`);
+    setLogin(c.id);
     await load();
   }
 
@@ -317,16 +318,19 @@ export function ClientSitesManager() {
                         <ListChecks size={13} /> What they can use
                       </button>
                       {c.handover === "setup" && (
-                        <button type="button" disabled={!!busy} onClick={() => handOver(c, false)} className={`${btn} border border-focus text-ink`} data-testid="hand-over">
+                        <button type="button" disabled={!!busy} onClick={() => handOver(c)} className={`${btn} border border-focus text-ink`} data-testid="hand-over">
                           <Send size={13} /> Hand over to client
                         </button>
                       )}
                       {c.handover === "done" && !c.clientSignedIn && (
-                        <button type="button" disabled={!!busy} onClick={() => handOver(c, true)} className={`${btn} border border-line text-ink-2`}>
-                          <Send size={13} /> Send link again
+                        <button type="button" disabled={!!busy} aria-expanded={login === c.id} onClick={() => setLogin(login === c.id ? "" : c.id)} className={`${btn} border border-line text-ink-2`} data-testid="sign-in-open">
+                          <KeyRound size={13} /> Sign-in details
                         </button>
                       )}
                     </div>
+                    {login === c.id && c.handover === "done" && !c.clientSignedIn && (
+                      <SignInDetails id={c.id} clientName={c.clientName} businessName={c.businessName} onGone={(message) => { setLogin(""); setNotice(message); void load(); }} />
+                    )}
                     {!canOpen && c.codeUntil && (
                       <form onSubmit={(e) => void enterCode(e, c)} className="flex w-full flex-wrap items-center gap-2 rounded-xl bg-soft p-3 text-sm" data-testid="enter-code">
                         <label className="flex flex-wrap items-center gap-2">

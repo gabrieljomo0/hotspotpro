@@ -48,6 +48,8 @@ export type AccountRecord = {
   resetAskedAt?: string;
   /** Set until the client has chosen their own password (an installer made the account). */
   passwordPending?: boolean;
+  /** The default password their installer may read, sealed (defaultLogin.ts). Gone once they choose their own. */
+  defaultPassword?: string;
   createdAt: string;
   lastLoginAt?: string;
   /** Sign-ins from before this moment no longer count (the super admin gave the account a new password). */

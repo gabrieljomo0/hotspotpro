@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 
+import { OwnPasswordButton } from "@/components/dashboard/layout/OwnPassword";
 import { isClientView, keptBack, moneyIsTheirs, noConfiguration, useMe } from "@/components/dashboard/shared/useMe";
 import { canUse, featureOfPath, isTesting, setOwnerPreview, useOwnerPreview } from "@/components/dashboard/shared/features";
 
@@ -61,6 +62,15 @@ export function ManagedGate({ children }: { children: ReactNode }) {
       </button>
     </div>
   );
+  if (me?.defaultLogin && OWNERS_ONLY.some((base) => under(path, base))) {
+    return (
+      <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-line bg-surface p-8 text-center" data-testid="own-password-first">
+        <p className="text-lg font-bold text-ink">Choose your own password first</p>
+        <p className="mb-5 mt-2 text-sm text-muted">The person who set up your business still knows your password. Change it, and then you can set where your money goes and who may sign in.</p>
+        <OwnPasswordButton className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary" />
+      </section>
+    );
+  }
   if (moneyIsTheirs(me) && OWNERS_ONLY.some((base) => under(path, base))) {
     return (
       <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-line bg-surface p-8 text-center" data-testid="owners-only">

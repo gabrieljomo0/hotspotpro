@@ -58,7 +58,7 @@ export function InstallerBar() {
         return;
       }
       purgeLocalCache();
-      window.location.assign(`${clientSites}?handed=${encodeURIComponent(view.name)}${data.sent ? "" : "&unsent=1"}`);
+      window.location.assign(`${clientSites}?handed=${encodeURIComponent(view.name)}&client=${encodeURIComponent(view.tenantId)}`);
     } finally {
       setBusy(false);
     }

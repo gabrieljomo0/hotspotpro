@@ -77,7 +77,7 @@ export function requestItems(now = Date.now()): RequestItem[] {
     out.push({
       key: `password:${a.id}`, kind: "password", id: a.id, at: a.resetAskedAt, from: t?.name || a.name || a.email, tenantId: a.tenantId,
       contact: person(a.name ?? "", a.phone, a.email, a.whatsapp || a.phone),
-      what: a.passwordPending ? "Got a business from their installer" : "Forgot their password", detail: a.passwordPending ? "The text could not be sent. Send them the link to choose their password" : "Send them a link to choose a new one", amount: null, waiting: true, state: "Waiting",
+      what: "Forgot their password", detail: "Send them a link to choose a new one", amount: null, waiting: true, state: "Waiting",
     });
   }
   for (const g of gatewayRequests(handled)) out.push({

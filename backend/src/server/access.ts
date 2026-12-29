@@ -8,7 +8,8 @@ import { dropUnpaidVouchers } from "./accessGate";
 import { hashPassword, type Session } from "./auth";
 import { findPackageByName, priceOf } from "./packages";
 import { addAudit, currentTenantId, getState, getTenant, setState, tenantData } from "./store";
-import { clientKeyLocked, installerKeyHidden, installerKeyLocked, isHandedOverClient } from "./installerAccess";
+import { onDefaultLogin } from "./defaultLogin";
+import { clientKeyLocked, defaultLoginLocked, installerKeyHidden, installerKeyLocked, isHandedOverClient } from "./installerAccess";
 import { loyaltyKey } from "./loyalty";
 import { keepSignIns } from "./agentSignIns";
 import { agentScope, filterByScope, filterForStaff, mergeByScope, mergeForStaff, staffCanRead, staffCanWrite, giveNewRoutersTo, staffConfigures, staffOf, staffRoleOf } from "./staff";
@@ -243,7 +244,7 @@ export function canRead(session: Session, key: string) {
 const SERVER_ONLY = new Set(["portalAds", "ownInvoices", "salesHistory", "loyaltyPoints", "networkMap", "devicePhotos", "stockAlertState", "freeTrials", "agentVoucherAlertLog", "unusedVouchers", "runningOut", "greetingSends", "greetingAuto", "portalWish", "offerOptOuts", "wifiReach", "ownerTexts", "subscriptionTexted"]);
 
 export function canWrite(session: Session, key: string) {
-  if (SERVER_ONLY.has(key) || installerKeyLocked(session, key)) return false;
+  if (SERVER_ONLY.has(key) || installerKeyLocked(session, key) || (defaultLoginLocked(key) && onDefaultLogin(session))) return false;
   // A business set up for its owner: Configuration, and what the installer kept back.
   if (session.role === "admin" && !session.via && !session.sup && clientKeyLocked(getTenant(session.tid ?? ""), key)) return false;
   if (session.st) {

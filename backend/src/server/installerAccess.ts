@@ -162,6 +162,14 @@ export function clientBlock(method: string, pathname: string, body?: unknown, of
 /** Where the client's money goes, and who may sign in: never the installer's to change, also while building. */
 const NEVER_KEYS = new Set(["paymentSettings", "paymentAccounts", "commissionSettings", "agentPayoutSchedule", "agentPayouts", "systemUsers", "rolePermissions", "subscription"]);
 const MONEY_PATHS = /^\/api\/(payouts|agents\/wallet|billing\/method|payments\/paystack-check|business\/referrals)(\/|$)/;
+/** Still on the default password, which the installer knows: these wait until the owner chooses their own. */
+export const DEFAULT_LOGIN_MESSAGE = "Choose your own password first (at the top of the page). The person who set up your business still knows this one.";
+export const defaultLoginLocked = (key: string) => NEVER_KEYS.has(key);
+export function defaultLoginBlock(method: string, pathname: string): string | null {
+  if (method === "GET" || method === "HEAD") return null;
+  const key = pathname.match(/^\/api\/state\/([^/]+)$/)?.[1];
+  return (key && NEVER_KEYS.has(decodeURIComponent(key))) || MONEY_PATHS.test(pathname) || /^\/api\/auth\/emails(\/|$)/.test(pathname) ? DEFAULT_LOGIN_MESSAGE : null;
+}
 type Inside = { via?: string; sup?: boolean };
 /** An installer (not the super admin) working in a client's business. */
 const installerInside = (s: Inside) => s.via === "installer" && !s.sup;

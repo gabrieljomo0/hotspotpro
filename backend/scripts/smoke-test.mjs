@@ -915,9 +915,43 @@ try {
   // Handover
   r = await send("POST", `/api/installer/clients/${client.id}/dispatch`, {}, inCookie);
   const handed = await json(r);
-  check("the installer hands the business over and never sees the password link", r.status === 200 && handed.client?.handover === "done" && handed.sent === false && !JSON.stringify(handed).includes("set-password"), JSON.stringify(handed));
-  const waitingLink = (await json(await send("GET", "/api/super/requests", undefined, superCookie))).items?.find((x) => x.kind === "password" && x.tenantId === client.id);
-  check("a link that could not be sent waits for the super admin", waitingLink?.waiting === true, JSON.stringify(waitingLink));
+  check("the installer hands the business over; the link to choose a password stays the owner's", r.status === 200 && handed.client?.handover === "done" && handed.sent === false && !JSON.stringify(handed).includes("set-password"), JSON.stringify(handed));
+  // The default sign-in the installer passes on, until the client changes it
+  const loginUrl = `/api/installer/clients/${client.id}/login`;
+  const given = await json(await send("GET", loginUrl, undefined, instCookie));
+  check("the installer gets a link, username and default password", /\/login$/.test(given.link) && given.phone.endsWith("551112233") && given.password.length >= 12, JSON.stringify({ ...given, password: given.password?.length }));
+  check("…the same each time, and nobody else does", (await json(await send("GET", loginUrl, undefined, instCookie))).password === given.password && (await send("GET", loginUrl, undefined, amaCookie)).status >= 401 && (await send("GET", loginUrl)).status === 401);
+  check("a default password that is too short or an email in use is refused", (await send("PUT", loginUrl, { password: "short" }, instCookie)).status === 400 && (await send("PUT", loginUrl, { email: "kwame.installer@wifi.test" }, instCookie)).status === 409);
+  const typed = await json(await send("PUT", loginUrl, { email: "abena.first@wifi.test", password: "Welcome-Abena" }, instCookie));
+  check("the installer can type the email and default password", typed.password === "Welcome-Abena" && typed.email === "abena.first@wifi.test");
+  check("the old default password stops", (await send("POST", "/api/auth/login", { email: "0551112233", password: given.password })).status === 401);
+  const firstIn = cookieOf(await send("POST", "/api/auth/login", { email: "abena.first@wifi.test", password: "Welcome-Abena" }));
+  const firstMe = await json(await send("GET", "/api/auth/me", undefined, firstIn));
+  check("the default details sign in, by email or phone", firstMe.managed === true && !!firstMe.defaultLogin && (await send("POST", "/api/auth/login", { email: "0551112233", password: "Welcome-Abena" })).status === 200);
+  check("money, staff and sign-in emails wait until the password is changed", (await Promise.all([
+    ...["paymentSettings", "paymentAccounts", "systemUsers", "agentPayoutSchedule"].map((k) => send("PUT", `/api/state/${k}`, { value: {} }, firstIn)),
+    send("POST", "/api/payouts", { agentId: "a", amount: 5, phone: "0240000000" }, firstIn), send("PUT", "/api/auth/emails", { emails: ["x@x.test"], currentPassword: "Welcome-Abena" }, firstIn),
+  ])).every((x) => x.status === 403));
+  check("the rest of the business works", (await send("PUT", "/api/state/packages", { value: [{ name: "Day", price: "5" }] }, firstIn)).status === 200);
+  check("the default password cannot be chosen again", (await send("POST", "/api/auth/password", { newPassword: "Welcome-Abena", email: "" }, firstIn)).status === 400);
+  // Another client changes theirs in the dashboard, with access open: the installer is out of everything.
+  const c2 = (await json(await send("POST", "/api/installer/clients", { clientName: "Yaa Client", businessName: "Yaa Net", clientPhone: "0551116677", clientEmail: "yaa.first@wifi.test" }, instCookie))).client;
+  const url2 = `/api/installer/clients/${c2.id}`;
+  check("no sign-in details before handing over", (await send("GET", `${url2}/login`, undefined, instCookie)).status === 409);
+  await send("POST", `${url2}/dispatch`, {}, instCookie);
+  const pass2 = (await json(await send("GET", `${url2}/login`, undefined, instCookie))).password;
+  const asInstaller = cookieOf(await send("POST", "/api/auth/login", { email: "0551116677", password: pass2 }));
+  check("asking for access still works on the default password", (await send("POST", `${url2}/request`, {}, instCookie)).status === 200 && (await send("PUT", "/api/business/installer-support", { mode: "edit" }, asInstaller)).status < 500);
+  await new Promise((done) => setTimeout(done, 1100));
+  const yaaIn = cookieOf(await send("POST", "/api/auth/login", { email: "0551116677", password: pass2 }));
+  await new Promise((done) => setTimeout(done, 1100));
+  check("the email must be confirmed with the new password", (await send("POST", "/api/auth/password", { newPassword: "Yaa-Own-Pass-1" }, yaaIn)).status === 409);
+  const yaaOwn = await send("POST", "/api/auth/password", { newPassword: "Yaa-Own-Pass-1", email: "yaa@wifi.test" }, yaaIn);
+  check("the client changes the password and email", yaaOwn.status === 200, String(yaaOwn.status));
+  check("then the installer is out: details, sign-in, open screens and access", (await send("GET", `${url2}/login`, undefined, instCookie)).status === 409 && (await send("PUT", `${url2}/login`, { password: "Again-And-Again" }, instCookie)).status === 409
+    && (await send("POST", "/api/auth/login", { email: "0551116677", password: pass2 })).status === 401 && (await send("GET", "/api/state", undefined, asInstaller)).status === 401
+    && (await send("POST", `${url2}/open`, {}, instCookie)).status === 403 && (await send("POST", "/api/auth/login", { email: "yaa.first@wifi.test", password: "Yaa-Own-Pass-1" })).status === 401);
+  check("and the client sets where the money goes", (await send("PUT", "/api/state/paymentSettings", { value: { gateway: "Hubtel" } }, cookieOf(yaaOwn))).status === 200);
   const ownerLink = async () => (await json(await send("POST", `/api/super/tenants/${client.id}/account`, { action: "send-link", allow: "password" }, superCookie))).link;
   handed.link = await ownerLink();
   check("after handover the installer is out at once", (await kwameRouter(inCookie)) === "Kwame Own Router");
@@ -1002,6 +1036,7 @@ try {
   check("…including setting up a router for the client", (await send("POST", "/api/provision", { token: "tok-abena-new-2", name: "Second" }, helpCookie)).status !== 403);
   check("…and the router console and settings", (await send("POST", "/api/routers/jobs", { ip: "10.9.0.1", script: "/ip address print" }, helpCookie)).status !== 403 && (await send("PUT", "/api/state/businessLocations", { value: [] }, helpCookie)).status === 200);
   const instList = await json(await send("GET", "/api/installer/clients", undefined, instCookie));
+  instList.clients = instList.clients?.filter((c) => c.id === client.id);
   check("the installer's list shows access is open", instList.clients?.[0]?.support?.mode === "edit" && instList.clients[0].support.untilMs === null && instList.clients[0].clientSignedIn === true, JSON.stringify(instList.clients?.[0]));
   await send("PUT", "/api/business/installer-support", { off: true }, abenaCookie);
   check("when the owner turns it off the installer is out at once", (await kwameRouter(helpCookie)) === "Kwame Own Router");
