@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 
+import { MoneyCode } from "@/components/dashboard/layout/MoneyCode";
 import { OwnPasswordButton } from "@/components/dashboard/layout/OwnPassword";
 import { isClientView, keptBack, moneyIsTheirs, noConfiguration, useMe } from "@/components/dashboard/shared/useMe";
 import { canUse, featureOfPath, isTesting, setOwnerPreview, useOwnerPreview } from "@/components/dashboard/shared/features";
@@ -71,6 +72,7 @@ export function ManagedGate({ children }: { children: ReactNode }) {
       </section>
     );
   }
+  if (me?.moneyLocked && !me.staff && under(path, "/dashboards/settings/payments")) return <MoneyCode />;
   if (moneyIsTheirs(me) && OWNERS_ONLY.some((base) => under(path, base))) {
     return (
       <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-line bg-surface p-8 text-center" data-testid="owners-only">

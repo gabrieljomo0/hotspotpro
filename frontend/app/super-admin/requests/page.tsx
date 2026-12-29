@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CreditCard, HandCoins, HardHat, KeyRound, ReceiptText, ShoppingBag, Star, Wifi, type LucideIcon } from "lucide-react";
+import { CreditCard, HandCoins, HardHat, KeyRound, ShieldCheck, ReceiptText, ShoppingBag, Star, Wifi, type LucideIcon } from "lucide-react";
 
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { newPeriod, selBounds, selLabel, within, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
@@ -15,7 +15,7 @@ import { ListBar } from "../ListBar";
 import { Badge, Card, ContactLinks, Loading, PageInfo, api, dangerButton, primaryButton, quietButton, useApi, when, type Owner } from "../ui";
 
 export type RequestItem = {
-  key: string; kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway" | "password" | "review"; id: string; reference?: string;
+  key: string; kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway" | "password" | "code" | "review"; id: string; reference?: string;
   at: string; from: string; tenantId?: string; contact: { name: string; phone: string; whatsapp: string; email: string };
   what: string; detail: string; amount: number | null; currency?: string; waiting: boolean; state: string;
 };
@@ -29,6 +29,7 @@ const KINDS: { id: RequestItem["kind"]; label: string; page: string; open: strin
   { id: "installer", label: "Installers", page: "/super-admin/installers", open: "Open application", icon: HardHat },
   { id: "review", label: "Device reviews", page: "/super-admin/reviews", open: "Open review", icon: Star },
   { id: "password", label: "Password links", page: "", open: "", icon: KeyRound },
+  { id: "code", label: "Payment codes", page: "", open: "", icon: ShieldCheck },
   { id: "gateway", label: "Payment gateways", page: "", open: "", icon: CreditCard },
 ];
 /** The page for one request. An order or an invoice opens that person's own one. */
@@ -81,18 +82,19 @@ export default function RequestsPage() {
   /** A new "choose your password" link, opened in WhatsApp to the number on their account; without a number it is shown to copy. */
   async function sendPasswordLink(r: RequestItem) {
     const number = r.contact.whatsapp || r.contact.phone;
-    if (!(await askConfirm(`Make a link for ${r.from} to choose a new password? It works once, for 3 days. ${number ? `WhatsApp opens with the message ready for ${number}, the number on their account.` : "They have no phone number saved, so you get the link to copy. Send it to their own email only."}`, "Make the link"))) return;
+    const code = r.kind === "code";
+    if (code ? !(await askConfirm(`Send ${r.from} their payment code? ${number ? `WhatsApp opens with the message ready for ${number}.` : "They have no phone number saved, so you get the message to copy."} Whoever has it can set where the money goes: be sure it is the owner's own number.`, "Get the code")) : !(await askConfirm(`Make a link for ${r.from} to choose a new password? It works once, for 3 days. ${number ? `WhatsApp opens with the message ready for ${number}, the number on their account.` : "They have no phone number saved, so you get the link to copy. Send it to their own email only."}`, "Make the link"))) return;
     // Opened now, while the click still counts: a phone blocks windows opened later.
     const chat = number ? window.open("", "_blank") : null;
     setBusy(r.key);
     setMsg(null);
     setLink("");
     try {
-      const made = await api<{ link: string; whatsappUrl: string | null }>(`/api/super/tenants/${r.tenantId}/account`, { method: "POST", body: JSON.stringify({ action: "send-link", allow: "password", whatsapp: number || undefined }) });
+      const made = await api<{ link: string; whatsappUrl: string | null }>(`/api/super/tenants/${r.tenantId}/account`, { method: "POST", body: JSON.stringify(code ? { action: "money-code" } : { action: "send-link", allow: "password", whatsapp: number || undefined }) });
       if (made.whatsappUrl && chat) chat.location.href = made.whatsappUrl;
       else chat?.close();
       setLink(made.link);
-      setMsg({ ok: true, text: `The link for ${r.from} is ready.${made.whatsappUrl && chat ? " Press send in WhatsApp." : " Copy it and send it to them."}` });
+      setMsg({ ok: true, text: `The ${code ? "code" : "link"} for ${r.from} is ready.${made.whatsappUrl && chat ? " Press send in WhatsApp." : " Copy it and send it to them."}` });
       await reload();
     } catch (e) {
       chat?.close();
@@ -124,6 +126,7 @@ export default function RequestsPage() {
       </>;
       case "isp": return main("I paid the bill", async () => { if (await askConfirm(`Have you paid ${cash} to the provider for ${r.from}? They get an SMS that it is paid.`, "Yes, I paid it")) void run(r, "/api/super/isp", "POST", { action: "forwarded", subId: r.id, reference: r.reference }, `Marked as paid. ${r.from} is told by SMS.`); });
       case "password": return main("Send link", () => void sendPasswordLink(r));
+      case "code": return main("Send code", () => void sendPasswordLink(r));
       default: return main("Done", () => void tick(r, true));
     }
   }
@@ -143,8 +146,8 @@ export default function RequestsPage() {
       {msg && <p className={`mb-4 rounded-lg px-4 py-2 text-sm font-semibold ${msg.ok ? "bg-soft text-ink" : "bg-red-50 text-red-700"}`} data-testid="requests-message">{msg.text}</p>}
       {link && (
         <p className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-          <input readOnly value={link} aria-label="Password link" onFocus={(e) => e.target.select()} className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3" data-testid="password-link" />
-          <button type="button" className={`${quietButton} ${small}`} onClick={() => void navigator.clipboard.writeText(link).then(() => setMsg({ ok: true, text: "Link copied." }))}>Copy link</button>
+          <input readOnly value={link} aria-label="Message to send" onFocus={(e) => e.target.select()} className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3" data-testid="password-link" />
+          <button type="button" className={`${quietButton} ${small}`} onClick={() => void navigator.clipboard.writeText(link).then(() => setMsg({ ok: true, text: "Copied." }))}>Copy</button>
         </p>
       )}
       {elsewhere > 0 && show === "waiting" && (

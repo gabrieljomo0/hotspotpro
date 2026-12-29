@@ -541,7 +541,7 @@ export const DOCUMENTATION: DocCategory[] = [
           "To work on it again, press Ask for access. The client gets a 6-digit code by text and at the top of their dashboard. Type the code they give you, or wait until they press Confirm.",
           "It then stays open for 24 hours, or until the client turns it off in Settings → Support access.",
           "After handing over, open Sign-in details to copy the link, username and default password, or to make a new one. They work until the client changes the password.",
-          "Until then the client's payment settings stay closed. After it you can only ask for access. Only the client sets the Mobile Money or bank details that receive the money; an installer never can.",
+          "Until then the client's payment settings stay closed. The first time, the client also types a code sent to their phone. After the password is changed you can only ask for access. Only the client sets the Mobile Money or bank details that receive the money; an installer never can.",
         ],
       },
     ],

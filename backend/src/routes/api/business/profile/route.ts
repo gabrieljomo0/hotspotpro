@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { onDefaultLogin } from "@/server/defaultLogin";
+import { moneyLocked } from "@/server/moneyCode";
 import { phoneFrom } from "@/server/openAccount";
 import { REGIONS } from "@/server/region";
 import { addAudit, currentTenantId, findAccountByEmail, findAccountByPhone, getState, getTenant, listAccounts, renameTenant, saveAccount, setState } from "@/server/store";
@@ -50,6 +51,8 @@ export async function PUT(request: Request) {
   if (session.via && !session.sup) { delete body.email; delete body.phone; delete body.name; }
   // On the default password the email changes together with the password, so nobody leaves their own behind.
   if (onDefaultLogin(session)) { delete body.email; delete body.phone; }
+  // The code goes to the phone on the account, so it is not theirs to fill in before that.
+  if (!session.sup && moneyLocked(session.tid)) delete body.phone;
   const businessName = String(body.businessName ?? "").replace(/[<>]/g, "").trim().slice(0, 60);
   const country = String(body.country ?? "").trim();
   const location = String(body.location ?? "").replace(/[<>]/g, "").trim().slice(0, 120);

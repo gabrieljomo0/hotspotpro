@@ -5,13 +5,14 @@ import { listReviews } from "./deviceReviews";
 import { listEstimates } from "./hotspotPlan";
 import { superIsp } from "./ispSubscriptions";
 import { listOrders } from "./shop";
+import { waitingMoneyCode } from "./moneyCode";
 import { listAccounts, listTenants, platformSettings } from "./store";
 import { gatewayRequests, ownerOf } from "./superStats";
 
 export type RequestItem = {
   /** Unique, and what a tick-off is remembered by (estimates and gateways). */
   key: string;
-  kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway" | "password" | "review";
+  kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway" | "password" | "code" | "review";
   /** The record itself, for the action buttons. */
   id: string; reference?: string;
   at: string;
@@ -78,6 +79,15 @@ export function requestItems(now = Date.now()): RequestItem[] {
       key: `password:${a.id}`, kind: "password", id: a.id, at: a.resetAskedAt, from: t?.name || a.name || a.email, tenantId: a.tenantId,
       contact: person(a.name ?? "", a.phone, a.email, a.whatsapp || a.phone),
       what: "Forgot their password", detail: "Send them a link to choose a new one", amount: null, waiting: true, state: "Waiting",
+    });
+  }
+  // A client who wants to set where the money goes, and whose code could not go by SMS.
+  for (const a of listAccounts()) {
+    const code = waitingMoneyCode(a, now);
+    if (code && !code.sent) out.push({
+      key: `code:${a.id}`, kind: "code", id: a.id, at: code.askedAt, from: listTenants().find((x) => x.id === a.tenantId)?.name || a.name || a.email, tenantId: a.tenantId,
+      contact: person(a.name ?? "", a.phone, a.email, a.phone),
+      what: "Wants to set up payments", detail: "Make sure the number is the owner's, not the installer's, then send them the code", amount: null, waiting: true, state: "Waiting",
     });
   }
   for (const g of gatewayRequests(handled)) out.push({

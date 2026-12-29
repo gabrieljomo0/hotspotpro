@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isDenied, requireSuper } from "@/server/superGuard";
+import { markMoneyCodeSent, moneyCodeText, waitingMoneyCode } from "@/server/moneyCode";
 import { newSetupToken, siteUrl } from "@/server/installers";
 import { sendMail } from "@/server/mail";
 import { addAudit, findAccountByEmail, getTenant, listAccounts, saveAccount } from "@/server/store";
@@ -7,6 +8,7 @@ import { addAudit, findAccountByEmail, getTenant, listAccounts, saveAccount } fr
 // Super admin: help a business owner with their sign-in details. They always choose their own password.
 //   { action: "change-email", email }                       -> email changed now, a "choose your password" link
 //                                                              is emailed to the new address
+//   { action: "money-code" }                               -> the code to confirm payment details, ready for WhatsApp
 //   { action: "send-link", allow, email?, whatsapp? }       -> a link to change their password, email or both,
 //                                                              emailed and/or ready to send on WhatsApp
 // The link works for 3 days and only once. It is also returned so the super admin can copy it.
@@ -43,6 +45,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     addAudit({ type: "owner-email-changed", text: `${guard.email} changed the sign-in email of "${tenant.name}" from ${old || "(none)"} to ${email}; password link ${sent ? "emailed" : "not emailed"}`, tenantId: id, actor: guard.email });
     const text = `Hello ${first}, HotspotPro support changed your sign-in email to ${email}. Choose your own password here (works for 3 days): ${link}`;
     return NextResponse.json({ email, link, emailed: sent, whatsappUrl: account.whatsapp || account.phone ? waUrl(account.whatsapp || account.phone || "", text) : null });
+  }
+
+  // The code a client needs before they set where the money goes, when it could not go by SMS.
+  if (body.action === "money-code") {
+    const wait = waitingMoneyCode(account);
+    if (!wait) return NextResponse.json({ message: "That code no longer works. They can ask for a new one." }, { status: 409 });
+    markMoneyCodeSent(id, true);
+    addAudit({ type: "money-code", text: `${guard.email} opened the payment code of "${tenant.name}" to send it`, tenantId: id, actor: guard.email });
+    const text = moneyCodeText(tenant.name, wait.code);
+    return NextResponse.json({ link: text, whatsappUrl: account.phone ? waUrl(account.phone, text) : null });
   }
 
   if (body.action === "send-link") {

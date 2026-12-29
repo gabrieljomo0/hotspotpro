@@ -9,6 +9,7 @@ import { hashPassword, type Session } from "./auth";
 import { findPackageByName, priceOf } from "./packages";
 import { addAudit, currentTenantId, getState, getTenant, setState, tenantData } from "./store";
 import { onDefaultLogin } from "./defaultLogin";
+import { moneyKeyLocked } from "./moneyCode";
 import { clientKeyLocked, defaultLoginLocked, installerKeyHidden, installerKeyLocked, isHandedOverClient } from "./installerAccess";
 import { loyaltyKey } from "./loyalty";
 import { keepSignIns } from "./agentSignIns";
@@ -244,7 +245,7 @@ export function canRead(session: Session, key: string) {
 const SERVER_ONLY = new Set(["portalAds", "ownInvoices", "salesHistory", "loyaltyPoints", "networkMap", "devicePhotos", "stockAlertState", "freeTrials", "agentVoucherAlertLog", "unusedVouchers", "runningOut", "greetingSends", "greetingAuto", "portalWish", "offerOptOuts", "wifiReach", "ownerTexts", "subscriptionTexted"]);
 
 export function canWrite(session: Session, key: string) {
-  if (SERVER_ONLY.has(key) || installerKeyLocked(session, key) || (defaultLoginLocked(key) && onDefaultLogin(session))) return false;
+  if (SERVER_ONLY.has(key) || installerKeyLocked(session, key) || moneyKeyLocked(session, key) || (defaultLoginLocked(key) && onDefaultLogin(session))) return false;
   // A business set up for its owner: Configuration, and what the installer kept back.
   if (session.role === "admin" && !session.via && !session.sup && clientKeyLocked(getTenant(session.tid ?? ""), key)) return false;
   if (session.st) {

@@ -96,7 +96,8 @@ export async function POST(request: Request) {
   void _t; void _e; void _p; void _a;
   // A new password signs every other browser out (to the second, like a sign-in's own time); this one gets a fresh sign-in below.
   const signedOutAt = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();
-  saveAccount({ ...rest, email, extraEmails: extra, ...(password ? { passwordHash: hashPassword(password), signedOutAt } : {}), lastLoginAt: new Date().toISOString() });
+  // A first password link only ever goes to their phone (or by the super admin), so it says who they are.
+  saveAccount({ ...rest, ...(account.passwordPending ? { moneyOk: true, moneyCode: undefined } : {}), email, extraEmails: extra, ...(password ? { passwordHash: hashPassword(password), signedOutAt } : {}), lastLoginAt: new Date().toISOString() });
   const changed = [email !== account.email ? `email to ${email}` : "", password ? "password" : ""].filter(Boolean).join(" and ");
   addAudit({ type: "owner-password-set", text: `${account.phone || email} ${changed ? `changed their ${changed}` : "used their link"} and signed in`, tenantId: account.tenantId, actor: account.phone || email });
   if (password && !account.passwordPending) tellPasswordChanged(account.tenantId);

@@ -951,7 +951,22 @@ try {
   check("then the installer is out: details, sign-in, open screens and access", (await send("GET", `${url2}/login`, undefined, instCookie)).status === 409 && (await send("PUT", `${url2}/login`, { password: "Again-And-Again" }, instCookie)).status === 409
     && (await send("POST", "/api/auth/login", { email: "0551116677", password: pass2 })).status === 401 && (await send("GET", "/api/state", undefined, asInstaller)).status === 401
     && (await send("POST", `${url2}/open`, {}, instCookie)).status === 403 && (await send("POST", "/api/auth/login", { email: "yaa.first@wifi.test", password: "Yaa-Own-Pass-1" })).status === 401);
-  check("and the client sets where the money goes", (await send("PUT", "/api/state/paymentSettings", { value: { gateway: "Hubtel" } }, cookieOf(yaaOwn))).status === 200);
+  // Where the money goes: only with the code sent to their phone.
+  const yaa = cookieOf(yaaOwn), codeUrl = "/api/business/money-code";
+  const setPay = async () => (await send("PUT", "/api/state/paymentSettings", { value: { gateway: "Hubtel" } }, yaa)).status;
+  check("money waits for the phone code", (await setPay()) === 403 && (await send("PUT", "/api/state/paymentAccounts", { value: {} }, yaa)).status === 403 && (await send("POST", "/api/payouts", { agentId: "a", amount: 5, phone: "0240000000" }, yaa)).status === 403 && (await send("POST", "/api/business/referrals/withdraw", { amount: 1 }, yaa)).status === 403);
+  check("staff are theirs to add already", (await send("PUT", "/api/state/systemUsers", { value: [] }, yaa)).status !== 403);
+  const askedCode = await send("POST", codeUrl, {}, yaa), askedCodeText = await askedCode.text();
+  const codeRow = async () => (await json(await send("GET", "/api/super/requests", undefined, superCookie))).items?.find((x) => x.kind === "code" && x.tenantId === c2.id);
+  check("the client asks for it, and it waits for the super admin when SMS is off", askedCode.status === 200 && JSON.parse(askedCodeText).waiting === true && (await codeRow())?.waiting === true);
+  const toSend = await json(await send("POST", `/api/super/tenants/${c2.id}/account`, { action: "money-code" }, superCookie));
+  const phoneCode = toSend.link?.match(/\b\d{6}\b/)?.[0] ?? "";
+  check("the super admin gets the message to send, for the phone on the account", phoneCode.length === 6 && /wa\.me\/\d*551116677/.test(toSend.whatsappUrl ?? "") && !(await codeRow()));
+  check("the code is in nothing the client's or installer's screens get", !askedCodeText.includes(phoneCode) && !(await (await send("GET", codeUrl, undefined, yaa)).text()).includes(phoneCode) && !(await (await send("GET", "/api/auth/me", undefined, yaa)).text()).includes(phoneCode) && !(await (await send("GET", "/api/installer/clients", undefined, instCookie)).text()).includes(phoneCode));
+  check("others cannot ask for it", (await send("POST", `/api/super/tenants/${c2.id}/account`, { action: "money-code" }, yaa)).status === 403 && (await send("GET", codeUrl)).status === 403);
+  check("a wrong code is refused", (await send("PUT", codeUrl, { code: phoneCode === "111111" ? "222222" : "111111" }, yaa)).status === 400 && (await setPay()) === 403);
+  check("the right code opens it, once and for all", (await json(await send("PUT", codeUrl, { code: phoneCode }, yaa))).locked === false && (await setPay()) === 200);
+  check("a normal owner never needs one", (await json(await send("GET", "/api/auth/me", undefined, amaCookie))).moneyLocked === false);
   const ownerLink = async () => (await json(await send("POST", `/api/super/tenants/${client.id}/account`, { action: "send-link", allow: "password" }, superCookie))).link;
   handed.link = await ownerLink();
   check("after handover the installer is out at once", (await kwameRouter(inCookie)) === "Kwame Own Router");

@@ -8,6 +8,7 @@ import { routeTable, type RouteEntry } from "./routeTable";
 import { sessionFromRequest } from "../server/auth";
 import { tenantForRequest } from "../server/tenancy";
 import { onDefaultLogin } from "../server/defaultLogin";
+import { moneyCodeBlock } from "../server/moneyCode";
 import { clientBlock, clientOffOf, defaultLoginBlock, installerBlock, isHandedOverClient } from "../server/installerAccess";
 import { actorOf, noteAction } from "../server/activity";
 import { getTenant, withActor, withTenant } from "../server/store";
@@ -149,7 +150,7 @@ export async function handleHttp(req: IncomingMessage, res: ServerResponse): Pro
       session?.via === "installer"
         ? installerBlock(session.ro ? "view" : "edit", method, url.pathname, session.sup)
         : session?.role === "admin" && !session.sup && session.tid && isHandedOverClient(getTenant(session.tid))
-          ? (onDefaultLogin(session) ? defaultLoginBlock(method, url.pathname) : null) ?? clientBlock(method, url.pathname, url.pathname === "/api/routers/jobs" && body ? safeJson(body) : undefined, clientOffOf(getTenant(session.tid))) // the owner of a business that was set up for them
+          ? (onDefaultLogin(session) ? defaultLoginBlock(method, url.pathname) : null) ?? moneyCodeBlock(session.tid, method, url.pathname) ?? clientBlock(method, url.pathname, url.pathname === "/api/routers/jobs" && body ? safeJson(body) : undefined, clientOffOf(getTenant(session.tid))) // the owner of a business that was set up for them
           : null;
     if (installerRefusal) {
       response = Response.json({ message: installerRefusal, installer: true }, { status: 403 });

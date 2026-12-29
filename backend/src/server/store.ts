@@ -50,6 +50,9 @@ export type AccountRecord = {
   passwordPending?: boolean;
   /** The default password their installer may read, sealed (defaultLogin.ts). Gone once they choose their own. */
   defaultPassword?: string;
+  /** A client of an installer confirmed with a code sent to their phone: they may set where the money goes (moneyCode.ts). */
+  moneyOk?: boolean;
+  moneyCode?: { code: string; untilMs: number; tries: number; askedAt: string; sent: boolean };
   createdAt: string;
   lastLoginAt?: string;
   /** Sign-ins from before this moment no longer count (the super admin gave the account a new password). */
