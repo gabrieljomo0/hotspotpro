@@ -326,6 +326,7 @@ export default function LandingPage() {
               </p>
             )}
             <h1 className="mt-5 text-4xl font-black leading-[1.08] tracking-tight sm:text-5xl xl:text-6xl">
+              <span className="mb-3 block text-lg font-bold tracking-normal text-muted sm:text-xl">Hotspot Pro by Jomolin</span>
               Run your WiFi business <span className="bg-[linear-gradient(transparent_62%,var(--hp-primary)_62%)]">the simple way.</span>
             </h1>
             <p className="mx-auto mt-5 max-w-md text-lg text-muted lg:mx-0">

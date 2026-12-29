@@ -1,8 +1,8 @@
 // The website's own address, for Google, shared links and the sitemap.
 export const SITE_URL = "https://hotspotpro.jomolin.com";
-export const SITE_TITLE = "HotspotPro | WiFi Hotspot Billing System";
+export const SITE_TITLE = "Hotspot Pro (HotspotPro) | WiFi Hotspot Billing System";
 export const SITE_ABOUT =
-  "HotspotPro (Hotspot Pro) by Jomolin is a WiFi hotspot billing system. Sell WiFi vouchers, get paid by Mobile Money or card, and manage your MikroTik routers from your phone.";
+  "Hotspot Pro by Jomolin is a WiFi hotspot billing system for WiFi businesses. Sell WiFi vouchers, get paid by Mobile Money or card, and manage your MikroTik routers from your phone.";
 
 const BACKEND = (process.env.HOTSPOTPRO_BACKEND_URL || "http://127.0.0.1:4000").replace(/\/+$/, "");
 
