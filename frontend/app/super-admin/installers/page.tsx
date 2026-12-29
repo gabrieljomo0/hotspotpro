@@ -52,7 +52,7 @@ export default function InstallersPage() {
 
   return (
     <>
-    <PageInfo>Applications from the Certified Installers page (/installers). Approve someone to list them publicly and let them build businesses for clients (Client Sites). Client businesses shows what installers built: open one to see or change it, or give it back to an installer to work on. Switch the page on or off under Super admin → Landing page.</PageInfo>
+    <PageInfo>Applications from the Certified Installers page (/installers). Approve someone to list them publicly and let them build businesses for clients (Client Sites). Client businesses shows what installers built: open one to see or change it, or give it back to an installer to work on. Switch the page on or off under Super admin → Landing page. Own MoMo setup, on a client business: when it is on, the client sets up their own Mobile Money or payment gateway; when it is off, only you can, and what is already set keeps working.</PageInfo>
     <ListBar
       query={query} onQuery={setQuery} placeholder={tab === "clients" ? "Search by business, client or installer" : "Search by name, phone or place"} testId="installers" value={tab} onPick={(id) => { setMessage(null); setTab(id); }}
       pills={TABS.map(([id, label]) => ({ id, label, count: id === "clients" ? built.data?.clients.length ?? 0 : all.filter((a) => a.status === id).length }))}

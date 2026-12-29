@@ -7,11 +7,14 @@ import { useMemo, useState } from "react";
 
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { openDashboard } from "../openDashboard";
+import { Toggle } from "../Toggle";
 import { Badge, Card, Loading, Table, Td, ago, api, inputClass, primaryButton, quietButton, when } from "../ui";
 
 type Client = {
   id: string; businessName: string; clientName: string; clientPhone: string; createdAt: string; handover: "setup" | "done"; handedOverAt: string | null;
   clientSignedIn: boolean; support: { mode: "view" | "edit"; untilMs: number | null } | null; codeUntil: number | null;
+  /** The client may set up their own MoMo or payment gateway. */
+  ownPayments: boolean;
   installer: { id: string; name: string; phone: string; approved: boolean };
 };
 export type ClientList = { clients: Client[]; installers: { id: string; name: string; business: string }[] };
@@ -60,7 +63,7 @@ export function ClientBusinesses({ list, error, query, reload, say }: {
   const small = `${quietButton} py-1.5!`;
   return (
     <Card flush>
-      <Table head={["Business", "Client", "Built by", "Handed over", "Now", ""]} empty={shown.length ? undefined : query ? "Nothing matches." : "Installers have not built any client business yet."}>
+      <Table head={["Business", "Client", "Built by", "Handed over", "Now", "Own MoMo setup", ""]} empty={shown.length ? undefined : query ? "Nothing matches." : "Installers have not built any client business yet."}>
         {shown.map((c) => (
           <tr key={c.id} className="align-top" data-testid="client-business">
             <Td><Link href={`/super-admin/businesses/${encodeURIComponent(c.id)}`} className="font-semibold text-ink hover:underline">{c.businessName}</Link></Td>
@@ -68,6 +71,14 @@ export function ClientBusinesses({ list, error, query, reload, say }: {
             <Td>{c.installer.name}<span className="block text-xs text-muted">{c.installer.approved ? c.installer.phone : "Not an approved installer"}</span></Td>
             <Td className="whitespace-nowrap">{c.handedOverAt ? ago(c.handedOverAt) : "—"}</Td>
             <Td><State c={c} /></Td>
+            <Td>
+              <Toggle
+                on={c.ownPayments}
+                label={`${c.businessName}: client sets up their own MoMo`}
+                testId="client-payments"
+                onChange={(on) => { if (!busy) void run(() => post({ id: c.id, action: "payments", on }), on ? `${c.clientName} can set up their own MoMo now.` : `Only you can change the payment settings of ${c.businessName} now.`); }}
+              />
+            </Td>
             <Td>
               <span className="flex flex-wrap items-center justify-end gap-2">
                 {giving?.id === c.id ? (

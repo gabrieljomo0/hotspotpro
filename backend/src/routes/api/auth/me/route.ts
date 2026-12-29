@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { endedIdle, sessionFromRequest, viewTenantFromRequest } from "@/server/auth";
 import { findAccountByLogin, getTenant, listAccounts } from "@/server/store";
 import { onDefaultLogin } from "@/server/defaultLogin";
-import { moneyLocked } from "@/server/moneyCode";
+import { moneyLocked, payOffFor } from "@/server/moneyCode";
 import { clientOffOf, isHandedOverClient, mayInstall } from "@/server/installerAccess";
 import { staffRoleName, scopeOf, staffOf, staffPerms, staffRoleOf } from "@/server/staff";
 import { featuresFor, testingFor } from "@/server/features";
@@ -82,6 +82,8 @@ export async function GET(request: Request) {
     suspended: tenant?.status === "suspended",
     // A business set up for its owner by someone else: no Client Sites or Configuration for the owner.
     managed: session.role === "admin" && !session.via && !isSuper && isHandedOverClient(tenant),
+    // The super admin looks after this client's online payments.
+    payOff: session.role === "admin" && !session.via && !isSuper && payOffFor(session.tid),
     // Where the money goes waits for the code sent to their phone.
     moneyLocked: session.role === "admin" && !session.via && !isSuper && moneyLocked(session.tid),
     // Their installer still knows the password.

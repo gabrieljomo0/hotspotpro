@@ -11,6 +11,15 @@ const KEYS = new Set(["paymentSettings", "paymentAccounts", "agentPayoutSchedule
 const PATHS = /^\/api\/(payouts|payments\/paystack-check|business\/referrals\/withdraw)(\/|$)/;
 export const MONEY_CODE_MESSAGE = "Confirm with the code sent to your phone first: open Settings, Payments.";
 
+export const PAY_OFF_MESSAGE = "HotspotPro looks after the payment settings of this business. Contact HotspotPro under Help & Support.";
+/** Which online payment account the business uses: what the super admin's switch is about. */
+const PAY_KEYS = new Set(["paymentSettings", "paymentAccounts"]);
+/** The super admin keeps this client from setting up their own online payments. On (not kept back) unless switched off. */
+export function payOffFor(tenantId: string | null | undefined): boolean {
+  const t = getTenant(tenantId ?? "");
+  return isHandedOverClient(t) && t?.payOff === true;
+}
+
 export const moneyOwner = (tenantId: string | null | undefined) => {
   const t = getTenant(tenantId ?? "");
   return t ? listAccounts().find((a) => a.id === t.ownerAccountId) ?? null : null;
@@ -19,10 +28,11 @@ export const moneyOwner = (tenantId: string | null | undefined) => {
 export function moneyLocked(tenantId: string | null | undefined): boolean {
   return isHandedOverClient(getTenant(tenantId ?? "")) && moneyOwner(tenantId)?.moneyOk !== true;
 }
-export const moneyKeyLocked = (s: { tid?: string; via?: string; sup?: boolean }, key: string) => !s.via && !s.sup && KEYS.has(key) && moneyLocked(s.tid);
+export const moneyKeyLocked = (s: { tid?: string; via?: string; sup?: boolean }, key: string) => !s.via && !s.sup && KEYS.has(key) && ((PAY_KEYS.has(key) && payOffFor(s.tid)) || moneyLocked(s.tid));
 export function moneyCodeBlock(tenantId: string, method: string, pathname: string): string | null {
   if (method === "GET" || method === "HEAD") return null;
   const key = pathname.match(/^\/api\/state\/([^/]+)$/)?.[1];
+  if (((key && PAY_KEYS.has(decodeURIComponent(key))) || pathname === "/api/payments/paystack-check") && payOffFor(tenantId)) return PAY_OFF_MESSAGE;
   return ((key && KEYS.has(decodeURIComponent(key))) || PATHS.test(pathname)) && moneyLocked(tenantId) ? MONEY_CODE_MESSAGE : null;
 }
 

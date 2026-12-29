@@ -966,6 +966,16 @@ try {
   check("others cannot ask for it", (await send("POST", `/api/super/tenants/${c2.id}/account`, { action: "money-code" }, yaa)).status === 403 && (await send("GET", codeUrl)).status === 403);
   check("a wrong code is refused", (await send("PUT", codeUrl, { code: phoneCode === "111111" ? "222222" : "111111" }, yaa)).status === 400 && (await setPay()) === 403);
   check("the right code opens it, once and for all", (await json(await send("PUT", codeUrl, { code: phoneCode }, yaa))).locked === false && (await setPay()) === 200);
+  // The super admin's switch: the client's own MoMo set-up, on at first.
+  const listed = async () => (await json(await send("GET", "/api/super/installer-clients", undefined, superCookie))).clients?.find((x) => x.id === c2.id);
+  const setSwitch = (on, cookie = superCookie) => send("POST", "/api/super/installer-clients", { id: c2.id, action: "payments", on }, cookie);
+  check("own payments are on at first, and only the super admin switches them", (await listed())?.ownPayments === true && (await setSwitch(false, yaa)).status === 403 && (await setSwitch(false, instCookie)).status === 403);
+  await setSwitch(false);
+  const yaaView = `${superCookie}; ${cookieOf(await send("POST", "/api/super/view", { tenantId: c2.id }, superCookie))}`;
+  check("switched off: the client cannot change them, the super admin can", (await listed())?.ownPayments === false && (await setPay()) === 403 && (await send("PUT", "/api/state/paymentAccounts", { value: {} }, yaa)).status === 403 && (await json(await send("GET", "/api/auth/me", undefined, yaa))).payOff === true
+    && (await send("PUT", "/api/state/paymentSettings", { value: { gateway: "Hubtel" } }, yaaView)).status === 200 && (await send("PUT", "/api/state/packages", { value: [] }, yaa)).status === 200);
+  await setSwitch(true);
+  check("switched on again: the client can", (await setPay()) === 200 && (await json(await send("GET", "/api/auth/me", undefined, yaa))).payOff === false);
   check("a normal owner never needs one", (await json(await send("GET", "/api/auth/me", undefined, amaCookie))).moneyLocked === false);
   const ownerLink = async () => (await json(await send("POST", `/api/super/tenants/${client.id}/account`, { action: "send-link", allow: "password" }, superCookie))).link;
   handed.link = await ownerLink();

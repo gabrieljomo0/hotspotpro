@@ -63,6 +63,15 @@ export function ManagedGate({ children }: { children: ReactNode }) {
       </button>
     </div>
   );
+  if (me?.payOff && under(path, "/dashboards/settings/payments")) {
+    return (
+      <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-line bg-surface p-8 text-center" data-testid="pay-off">
+        <p className="text-lg font-bold text-ink">HotspotPro looks after your payments</p>
+        <p className="mt-2 text-sm text-muted">The Mobile Money and payment gateway details of this business are set by HotspotPro. Contact us if they need changing.</p>
+        <Link href="/dashboards/support" className="mt-5 inline-block rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary">Contact HotspotPro</Link>
+      </section>
+    );
+  }
   if (me?.defaultLogin && OWNERS_ONLY.some((base) => under(path, base))) {
     return (
       <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-line bg-surface p-8 text-center" data-testid="own-password-first">

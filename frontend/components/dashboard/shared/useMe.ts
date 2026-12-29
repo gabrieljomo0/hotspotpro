@@ -17,6 +17,8 @@ export type Me = {
   greets?: boolean;
   /** A business that someone set up and handed over to this owner: no Client Sites or Configuration. */
   managed?: boolean;
+  /** The super admin looks after this client's online payments: they cannot change them. */
+  payOff?: boolean;
   /** Where the money goes waits for a code sent to their phone. */
   moneyLocked?: boolean;
   /** Still on the default password their installer gave them: money and staff wait until they choose their own. */
