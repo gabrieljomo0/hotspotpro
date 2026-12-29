@@ -5,7 +5,7 @@ import type { CaptivePortalConfig } from "../shared/types";
 
 export const PORTAL_KEYS = [
   "template", "primaryColorOverride", "secondaryColorOverride", "logoSizePx", "portalFont", "portalLanguage",
-  "businessNameOverride", "logoText", "logoImageDataUrl", "backgroundImageDataUrl",
+  "portalNameFrom", "businessNameOverride", "logoText", "logoImageDataUrl", "backgroundImageDataUrl",
   "headerColorOverride", "textColorOverride", "cornerStyle", "portalTagline", "welcomeTitle", "welcomeMessage",
   "loginButtonText", "announcementText", "footerText", "supportPhone", "whatsappNumber", "supportEmail",
   "businessAddress", "websiteUrl", "facebookUrl", "instagramUrl", "tiktokUrl", "showSupportButton", "showPoweredBy", "poweredByName",

@@ -21,6 +21,8 @@ import { LandingShop } from "@/app/shop/LandingShop";
 import { LandingTeam, type Builder } from "./LandingTeam";
 import { LandingPlans } from "@/app/hotspot-plan/LandingPlans";
 import { LandingIsp } from "@/app/isp/LandingIsp";
+import { LandingInstallers } from "@/app/installers/InstallerFinder";
+import { LandingReviews } from "@/app/reviews/LandingReviews";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { SIGNED_OUT_FLAG } from "@/lib/signOut";
 import { BUSINESS_LOCATION } from "@/lib/siteContact";
@@ -93,7 +95,7 @@ export default function LandingPage() {
   // ISP subscription (Super admin → ISP subscriptions): its menu item and section, when switched on.
   const [isp, setIsp] = useState<{ landing: boolean; feePercent: number } | null>(null);
   // Before the settings load, items that start switched off stay hidden (no flash).
-  const show = (key: string) => site.nav[key] ?? !["plan", "shop", "installers", "faq", "devices"].includes(key);
+  const show = (key: string) => site.nav[key] ?? !["plan", "shop", "installers", "reviews", "faq", "devices"].includes(key);
   const { percent = null, monthlyFee: fee = null } = site.pricing;
   const freeMonths = site.pricing.freeMonths;
 
@@ -121,7 +123,7 @@ export default function LandingPage() {
     // The HotspotPro Shop (/shop), unless the super admin points Shop at another site.
     { key: "shop", label: "Shop", href: site.shopUrl || "/shop" },
     { key: "plan", label: "Hotspot Plan", href: "/hotspot-plan" },
-    { key: "installers", label: "Installers", href: "/installers" },
+    { key: "installers", label: "Installers", href: "#installers" },
   ].filter((m) => show(m.key));
   // The contacts from Super admin → Support team, unless they are switched off for this page.
   const { whatsapp, phone, email } = show("contacts") ? withSiteContacts(site.support) : { whatsapp: "", phone: "", email: "" };
@@ -151,6 +153,7 @@ export default function LandingPage() {
       { label: "ISP subscription", href: "/isp", on: !!isp?.landing },
     ] },
     { title: show("shop") ? "Shop" : "Account", links: [
+      { label: "Device ratings", href: "/reviews", on: show("reviews") },
       { label: "Networking gadgets", href: site.shopUrl || "/shop", on: show("shop") },
       { label: "Your cart", href: "/shop/cart", on: show("shop") && !site.shopUrl },
       { label: "Sign in", href: "/login" },
@@ -469,6 +472,8 @@ export default function LandingPage() {
       {show("plan") && <LandingPlans />}
       {isp?.landing && <LandingIsp feePercent={isp.feePercent} />}
       {show("shop") && <LandingShop planOn={show("plan")} shopHref={site.shopUrl || "/shop"} />}
+      {show("reviews") && <LandingReviews />}
+      {show("installers") && <LandingInstallers />}
 
       {(site.faq?.length ?? 0) > 0 && (
         <section id="faq" hidden={!show("faq")} className="bg-soft py-16">

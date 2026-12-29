@@ -479,7 +479,7 @@ function ProfilePage({
                     label="Business name"
                     value={businessName}
                     placeholder="Shown on your login page"
-                    onSave={(value) => updateCaptivePortalConfig(router.ip, { businessNameOverride: value })}
+                    onSave={(value) => updateCaptivePortalConfig(router.ip, { businessNameOverride: value, portalNameFrom: value.trim() ? "own" : "" })}
                   />
                 ) : (
                   <div>

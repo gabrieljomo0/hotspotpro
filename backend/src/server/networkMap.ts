@@ -13,7 +13,7 @@ import { type IspLink, linePorts, type LineState } from "./multiWan";
 import { findVoucher } from "./packages";
 import { OPEN_WINDOW_MS } from "./radius";
 import { limitOf } from "./speedNow";
-import { bandOf, noteNames, noteOnAir, notePlaces, noteSignals } from "./wifiSignal";
+import { bandOf, noteDevices, noteNames, noteOnAir, notePlaces, noteSignals } from "./wifiSignal";
 import { reaches } from "./wifiReach";
 import { isFree } from "./saleRecords";
 import { allSessions, beatOf, currentTenantId, forEachTenant, getState, setState } from "./store";
@@ -27,7 +27,7 @@ const OFF_CONFIRM_MS = 3 * 60_000; // off this long before it is written down
 const QUIET_KEEP_MS = 10 * 60_000; // a device found by its maker must stay this long before it is remembered
 const MAX_LINES = 6000;
 
-type G = { /** Router → when its customers were last put on their access points. */ placed?: Map<string, number>; live: Map<string, LiveTable>; devices: Map<string, Map<string, DeviceReport>>; keys: Map<string, { tenantId: string; token: string }>; keysAt: number; offSince: Map<string, number>; /** Quiet devices: on since, and last seen on. */ quiet: Map<string, { since: number; last: number }> };
+type G = { /** Router → when its customers were last put on their access points. */ placed?: Map<string, number>; /** Router → when its devices were last remembered. */ noted?: Map<string, number>; live: Map<string, LiveTable>; devices: Map<string, Map<string, DeviceReport>>; keys: Map<string, { tenantId: string; token: string }>; keysAt: number; offSince: Map<string, number>; /** Quiet devices: on since, and last seen on. */ quiet: Map<string, { since: number; last: number }> };
 const g = globalThis as unknown as { __hpNetMap?: G };
 const mem = (): G => (g.__hpNetMap ??= { live: new Map(), devices: new Map(), keys: new Map(), keysAt: 0, offSince: new Map(), quiet: new Map() });
 
@@ -136,6 +136,7 @@ export function recordLive(token: string, body: string, now = Date.now()) {
   noteNames(live.hot.flatMap((h) => { const host = live.leases.get(h.mac)?.host; return h.user && host ? [{ mac: h.mac, user: h.user, host }] : []; }), now);
   if (live.wifi) keepSignals(token, "", live.wifi);
   keepPlaces(token);
+  keepDevices(token, live, now);
 }
 
 /** A router that lists who is signed in without their names: the open cloud logins say which voucher each phone is on. */
@@ -158,6 +159,29 @@ export function flowNow(mac: string, now = Date.now()): (Flow & { at: number }) 
     if (s) return { down: s.out, up: s.in, at: live.at };
   }
   return null;
+}
+
+/** Who is on this router's network in a report: the devices on its ports and on its hotspot, not the router itself. */
+function devicesIn(live: LiveTable) {
+  const own = new Set(live.self), hot = new Map(live.hot.map((h) => [h.mac, h]));
+  return [...new Set([...hot.keys(), ...live.hosts.keys()])].filter((mac) => !own.has(mac)).map((mac) => {
+    const lease = live.leases.get(mac);
+    return { mac, ip: hot.get(mac)?.ip || lease?.ip || "", host: lease?.host ?? "", user: hot.get(mac)?.user ?? "" };
+  });
+}
+/** Every five minutes: remember what is on the network, for the IP Binding page. */
+function keepDevices(token: string, live: LiveTable, now: number) {
+  const at = (mem().noted ??= new Map());
+  if (now - (at.get(slot(token)) ?? 0) < 5 * 60_000) return;
+  const router = routerList().find((r) => r.provisioningToken === token);
+  if (!router?.ip) return;
+  at.set(slot(token), now);
+  noteDevices(router.ip, devicesIn(live), now);
+}
+/** On the network of this router now, by its latest report. */
+export function devicesNow(token: string | undefined, now = Date.now()) {
+  const live = token ? mem().live.get(slot(token)) : undefined;
+  return live && now - live.at <= REPORT_FRESH_MS ? devicesIn(live) : [];
 }
 
 /** Once a minute: which access point each customer is on, whatever its make. */

@@ -237,6 +237,7 @@ export const DOCUMENTATION: DocCategory[] = [
           "Configuration → IP Binding lets a device such as a printer, a TV or the office computer go online without a voucher, or blocks one.",
         points: [
           "Pick the device from those on the network, or type its MAC or IP address, and set an end date if you want.",
+          "Auto binding: tick several devices at once, also ones that are not connected now. Each is bound by itself when it joins again.",
         ],
       },
     ],

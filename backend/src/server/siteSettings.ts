@@ -37,7 +37,8 @@ export const LANDING_PARTS: { key: string; label: string; about: string; group: 
   { key: "contact", label: "Contact", about: "Ready to start? and Talk to us", group: "part" },
   { key: "builders", label: "Our team", about: "The people who build the system, at the bottom", group: "part" },
   { key: "schoolghana", label: "Learn", about: "Link to the courses page", group: "page" },
-  { key: "installers", label: "Certified installers", about: "Link, list and applications", group: "page" },
+  { key: "installers", label: "Certified installers", about: "Find an installer near you, the list and applications", group: "part" },
+  { key: "reviews", label: "Device ratings", about: "Stars and reviews installers gave the equipment they use", group: "part" },
   { key: "team", label: "Team & support", about: "Link at the bottom and its page", group: "page" },
   { key: "announcements", label: "Announcements", about: "Your notices for the website", group: "small" },
   { key: "free", label: "Free for now label", about: "Shows only while nobody is charged", group: "small" },
@@ -51,7 +52,7 @@ const OFF_BY_DEFAULT = new Set<string>(["plan"]);
  * Parts kept in site.sections: shown until switched off there. Some of them have an old value in site.nav from before
  * they had a switch; that one is not read, so nothing disappears by itself.
  */
-const SECTION_KEYS = ["home", "features", "about", "pricing", "contact", "faq", "devices", "campus", "builders", "announcements", "free", "contacts", "install"];
+const SECTION_KEYS = ["home", "features", "about", "pricing", "contact", "faq", "devices", "campus", "builders", "announcements", "free", "contacts", "install", "reviews"];
 
 /** Example prices (GH₵) for the Hotspot Plan estimator; the super admin replaces them. */
 export const DEFAULT_PLAN_PRICES: PlanPrices = {
@@ -101,10 +102,11 @@ function current(): SiteSettings {
   const settings = platformSettings();
   // One time, when the HotspotPro Shop and the setup estimate launched: switch both on in the landing
   // menu (the owner asked for them on). After this the super admin's own choice under Landing page stands.
-  if (!settings.shopLaunched) {
+  // The same, once, for the certified installers when they got their place on the landing page.
+  if (!settings.shopLaunched || !settings.installersLaunched) {
     const site = settings.site ?? {};
-    const next = { ...site, nav: { ...(site.nav ?? {}), shop: true, plan: true } };
-    setPlatformSettings({ site: next, shopLaunched: true });
+    const next = { ...site, nav: { ...(site.nav ?? {}), ...(settings.shopLaunched ? {} : { shop: true, plan: true }), installers: true } };
+    setPlatformSettings({ site: next, shopLaunched: true, installersLaunched: true });
     return next;
   }
   return settings.site ?? {};

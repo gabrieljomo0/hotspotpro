@@ -641,6 +641,12 @@ export type InstallerApplicationRecord = {
   status: "pending" | "approved" | "rejected"; createdAt: string; decidedAt?: string;
 };
 
+/** A rating of one device, written by a signed-in account and shown once the super admin approves it. */
+export type DeviceReviewRecord = {
+  id: string; accountId: string; name: string; device: string; stars: number; text: string;
+  status: "pending" | "approved" | "rejected"; createdAt: string; decidedAt?: string;
+};
+
 /** Someone who subscribed to updates on the public Subscribe page. */
 export type SubscriberRecord = { id: string; name: string; email?: string; phone?: string; topics: string[]; createdAt: string; updatedAt?: string };
 
@@ -784,6 +790,8 @@ type Root = {
     site?: SiteSettings;
     /** Applications to be a certified installer; approved ones are listed publicly. */
     installerApps?: InstallerApplicationRecord[];
+    /** What installers say about the equipment they use (deviceReviews.ts). */
+    deviceReviews?: DeviceReviewRecord[];
     /** Invoices (estimates) from the public Hotspot Plan page. */
     estimates?: EstimateRecord[];
     estimateSeq?: number;
@@ -807,6 +815,8 @@ type Root = {
     ispSubs?: IspSubscriptionRecord[];
     /** Set once the Shop and Hotspot Plan were switched on at launch (siteSettings.current). */
     shopLaunched?: boolean;
+    /** Certified installers were switched on once, when they got their place on the landing page. */
+    installersLaunched?: boolean;
     /** Ready-made setups on the Hotspot Plan page; unset = the default Community standard setups. */
     planPackages?: PlanPackageRecord[];
     /** The people who build the system (Super admin → Our team). */

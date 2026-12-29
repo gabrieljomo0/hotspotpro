@@ -1,6 +1,7 @@
 // Super admin → Requests: everything that waits on the super admin, from every page, in one list.
 
 import { listInstallerApps } from "./certifiedInstallers";
+import { listReviews } from "./deviceReviews";
 import { listEstimates } from "./hotspotPlan";
 import { superIsp } from "./ispSubscriptions";
 import { listOrders } from "./shop";
@@ -10,7 +11,7 @@ import { gatewayRequests, ownerOf } from "./superStats";
 export type RequestItem = {
   /** Unique, and what a tick-off is remembered by (estimates and gateways). */
   key: string;
-  kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway" | "password";
+  kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway" | "password" | "review";
   /** The record itself, for the action buttons. */
   id: string; reference?: string;
   at: string;
@@ -58,6 +59,13 @@ export function requestItems(now = Date.now()): RequestItem[] {
     what: "Wants to be a certified installer", detail: [a.business, [a.town, a.region].filter(Boolean).join(", "), a.brands.join(", ")].filter(Boolean).join(" · "), amount: null,
     waiting: a.status === "pending", state: a.status === "pending" ? "Waiting" : cap(a.status),
   });
+  for (const r of listReviews()) {
+    const a = listAccounts().find((x) => x.id === r.accountId);
+    out.push({
+      key: `review:${r.id}`, kind: "review", id: r.id, at: r.createdAt, from: r.name, contact: person(r.name, a?.phone, a?.email, a?.whatsapp || a?.phone),
+      what: `Rated ${r.device} · ${r.stars} of 5`, detail: r.text, amount: null, waiting: r.status === "pending", state: r.status === "pending" ? "Waiting" : cap(r.status),
+    });
+  }
   for (const s of superIsp().subs) for (const p of s.allPayments) out.push({
     key: `isp:${p.reference}`, kind: "isp", id: s.id, reference: p.reference, at: p.at, from: s.name, tenantId: s.tenantId ?? undefined, contact: person(s.name, s.phone, s.email),
     what: `Paid you for ${s.provider}`, detail: `Pay the provider for account ${s.accountNumber}`, amount: p.bill,

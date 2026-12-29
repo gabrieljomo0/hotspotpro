@@ -8,7 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, UsersRound, BadgeCheck, BookUser, Building2, Calculator, ChevronDown, CloudUpload, CreditCard, Eraser, FlaskConical, Gift, Globe2, GraduationCap, Headset, Inbox, Landmark,
-  LayoutDashboard, LifeBuoy, Mail, Megaphone, MessageSquareText, MessagesSquare, Network, PanelTop, Plug, Router, Satellite, Search, Settings, ShoppingBag,
+  LayoutDashboard, LifeBuoy, Mail, Megaphone, MessageSquareText, MessagesSquare, Network, PanelTop, Plug, Router, Satellite, Search, Settings, ShoppingBag, Star,
   Users, Wallet, Wifi, X,
 } from "lucide-react";
 
@@ -28,6 +28,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     { href: "/super-admin/network", label: "Network", icon: Network, find: "map access points ap clients devices off down red point to point ports fault" },
     { href: "/super-admin/clear", label: "Clear accounts", icon: Eraser, find: "delete remove format reset empty wipe clean businesses examples demo test" },
     { href: "/super-admin/installers", label: "Installers", icon: BadgeCheck, find: "certified applications approve reject" },
+    { href: "/super-admin/reviews", label: "Device reviews", icon: Star, find: "ratings stars equipment approve reject" },
   ] },
   { title: "Money", items: [
     { href: "/super-admin/receive-payments", label: "Receive payments", icon: Landmark, find: "connect paystack account secret key receiving accounts which account gets the money split collect money subscription price bank momo webhook" },

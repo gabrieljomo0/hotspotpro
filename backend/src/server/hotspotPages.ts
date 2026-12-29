@@ -6,7 +6,7 @@
 
 import { findRouterByToken, portalOrigin, publicOrigin, routerForToken } from "./provision";
 import { getState, currentPoweredByOverride, currentTenantIsPro } from "./store";
-import { optionalRos } from "./routeros";
+import { loginDnsFromName, optionalRos } from "./routeros";
 import { SITE_ADDRESS } from "./siteAddress";
 import { lockedContact, portalContact } from "./supportContact";
 
@@ -83,11 +83,27 @@ export function portalConfigFor(token: string | null, routerIp: string | null): 
   return configs?.[router?.siteId || router?.ip || ""] ?? {};
 }
 
+/** Which name heads the login page (Captive Portal -> Design). Nothing chosen: the typed name, else the router's. */
+export const PORTAL_NAMES = ["router", "site", "business", "dns", "own"];
+function nameOnPortal(config: Record<string, unknown>, router: { name?: string; siteId?: string | null; dnsName?: string } | null): string {
+  const own = plainText(router?.name?.split(" (")[0], "WiFi");
+  switch (config.portalNameFrom) {
+    case "router": return own;
+    case "site": {
+      const sites = getState("businessLocations")?.value;
+      return plainText((Array.isArray(sites) ? (sites as { id?: string; name?: string }[]) : []).find((s) => s?.id && s.id === router?.siteId)?.name, own);
+    }
+    case "business": return plainText((getState("branding")?.value as { businessName?: string } | undefined)?.businessName, own);
+    case "dns": return loginDnsFromName(router?.name ?? "", router?.dnsName).slice(0, 48);
+    default: return plainText(config.businessNameOverride || config.logoText, plainText(router?.name, "WiFi"));
+  }
+}
+
 /** The captive portal design saved for this router's site. */
 export function portalDesign(token: string | null, routerIp: string | null) {
   const configs = getState("captivePortalConfigs")?.value as Record<string, Record<string, unknown>> | undefined;
   const routers = getState("routers")?.value;
-  const rows = Array.isArray(routers) ? (routers as { ip?: string; siteId?: string | null; name?: string; provisioningToken?: string }[]) : [];
+  const rows = Array.isArray(routers) ? (routers as { ip?: string; siteId?: string | null; name?: string; dnsName?: string; provisioningToken?: string }[]) : [];
   const router = (token && rows.find((r) => r?.provisioningToken === token)) || (routerIp && rows.find((r) => r?.ip === routerIp)) || null;
   const key = router?.siteId || router?.ip || "";
   const own = key && configs ? configs[key] : undefined;
@@ -113,7 +129,7 @@ export function portalDesign(token: string | null, routerIp: string | null) {
     header: color(config.headerColorOverride),
     ink: color(config.textColorOverride),
     corner,
-    businessName: words(config.businessNameOverride, 48) || plainText(config.logoText, (router?.name || "").replace(/[&<>"']/g, "") || "WiFi"),
+    businessName: !PORTAL_NAMES.includes(String(config.portalNameFrom)) || config.portalNameFrom === "own" ? words(config.businessNameOverride, 48) || nameOnPortal(config, router) : nameOnPortal(config, router),
     font,
     logoText: words(config.logoText, 4),
     logoImage: image(config.logoImageDataUrl),
@@ -162,14 +178,13 @@ export function portalDesign(token: string | null, routerIp: string | null) {
 /** Colors, title and login boxes saved on the captive portal page for this router. */
 export function portalLook(token: string): PortalLook {
   const configs = getState("captivePortalConfigs")?.value as Record<string, Record<string, unknown>> | undefined;
-  const router = findRouterByToken(token) as { ip?: string; siteId?: string | null; name?: string } | null;
+  const router = findRouterByToken(token) as { ip?: string; siteId?: string | null; name?: string; dnsName?: string } | null;
   const key = router?.siteId || router?.ip || "";
   const own = key && configs ? configs[key] : undefined;
   const config = own ?? {};
-  const fallback = (router?.name || "WiFi").replace(/[&<>"']/g, "");
   return {
     pin: config.authMethod === "PIN Only",
-    title: plainText(config.businessNameOverride || config.logoText, fallback),
+    title: nameOnPortal(config, router),
     // The template's colours, unless the owner set their own on the Design tab.
     button: hexColor(String(config.primaryColorOverride ?? "").toLowerCase() === "#2563eb" ? "" : config.primaryColorOverride, TEMPLATE_COLORS[String(config.template)]?.button ?? "#2563eb"),
     page: hexColor(String(config.secondaryColorOverride ?? "").toLowerCase() === "#eff6ff" ? "" : config.secondaryColorOverride, TEMPLATE_COLORS[String(config.template)]?.page ?? "#eff6ff"),

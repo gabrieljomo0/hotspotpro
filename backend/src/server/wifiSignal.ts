@@ -33,7 +33,9 @@ type Drops = Record<string, Record<string, number[]>>;
 type Person = { u: string; d: Record<string, Record<string, Series>>; n?: Record<string, DeviceName>; b?: Drops; /** Times the login page opened: phone → flat, two numbers each: second of the day, 1 when the phone opened it by itself. */ o?: Record<string, number[]>; /** Which access point it was on, of any make: phone → "router ip|access point" → minutes, and the last one (minute of the day). */ p?: Record<string, Record<string, [number, number]>> };
 /** What a phone calls itself on the network (host), and what its browser says it is (model). */
 export type DeviceName = { host?: string; model?: string };
-type DayDoc = { v: Record<string, Person> };
+/** Anything seen on a router's network, signed in or not: "address|router ip" → what it calls itself, its address, the last minute of the day. */
+type Seen = { h?: string; i?: string; t: number };
+type DayDoc = { v: Record<string, Person>; k?: Record<string, Seen> };
 type Open = { tenantId: string; day: string; doc: DayDoc; loaded: boolean; dirty: boolean };
 /** Who was on the Wi-Fi of one router and its access points, to notice who falls off and comes back. */
 type Air = { phones: Map<string, { at: number; src: string; user: string; signal: number; missed: boolean }>; heard: Map<string, number> };
@@ -180,6 +182,50 @@ export function noteNames(on: ({ mac: string; user: string } & DeviceName)[], no
   start();
 }
 
+const MAX_DEVICES = 3000; // per business per day
+/** Everything on a router's network now, so a device can be picked later when it is no longer there. */
+export function noteDevices(routerIp: string, on: { mac: string; ip: string; host: string }[], now = Date.now()) {
+  const tenantId = currentTenantId();
+  if (!tenantId || !routerIp || !on.length) return;
+  const o = openDay(tenantId, dayOf(now));
+  const all = (o.doc.k ??= {});
+  let many = Object.keys(all).length;
+  for (const d of on) {
+    const key = `${d.mac}|${routerIp}`, was = all[key];
+    if (!was && (many += 1) > MAX_DEVICES) break;
+    all[key] = { ...was, ...(d.host ? { h: d.host } : {}), ...(d.ip ? { i: d.ip } : {}), t: Math.floor((now % DAY) / MINUTE) };
+  }
+  o.dirty = true;
+  start();
+}
+
+export type KnownDevice = { mac: string; ip: string; name: string; last: number };
+/** Every device seen on one router in the last KEEP_DAYS, latest first: also phones that only signed in with a voucher. */
+export async function devicesSeen(tenantId: string, routerIp: string, now = Date.now()): Promise<KnownDevice[]> {
+  const out = new Map<string, KnownDevice & { model: string }>();
+  const at = (mac: string, last: number) => {
+    const d = out.get(mac) ?? { mac, ip: "", name: "", model: "", last: 0 };
+    d.last = Math.max(d.last, last);
+    out.set(mac, d);
+    return d;
+  };
+  for (const { day, people, known } of await daysOf(tenantId, now - KEEP_DAYS * DAY, now)) {
+    const from = Date.parse(day);
+    for (const [, p] of people) for (const [mac, srcs] of Object.entries(p.d)) {
+      for (const [src, s] of Object.entries(srcs)) if (src.split("|")[0] === routerIp && s.length) at(mac, from + s[s.length - 5] * SLOT);
+      const d = out.get(mac), n = p.n?.[mac];
+      if (d && n) { d.name = n.host || d.name; d.model = n.model || d.model; }
+    }
+    for (const [key, s] of Object.entries(known)) {
+      const cut = key.indexOf("|");
+      if (key.slice(cut + 1) !== routerIp) continue;
+      const d = at(key.slice(0, cut), from + s.t * MINUTE);
+      d.name = s.h || d.name; d.ip = s.i || d.ip;
+    }
+  }
+  return [...out.values()].map(({ model, ...d }) => ({ ...d, name: d.name || model })).sort((a, b) => b.last - a.last);
+}
+
 const MAX_OPENED = 50; // per phone per day
 /** The login page opened on a phone; `user`: the last voucher it had. */
 export function noteOpened(mac: string, user: string, popUp: boolean, now = Date.now()) {
@@ -235,6 +281,7 @@ function add(of: Record<string, Series>, src: string, [slot, sum, n, low, high]:
 
 /** What was saved before a restart, added to what came in since. */
 function merge(into: DayDoc, from: DayDoc) {
+  for (const [key, s] of Object.entries(from.k ?? {})) { const cur = (into.k ??= {})[key]; into.k[key] = { ...s, ...cur, t: Math.max(s.t, cur?.t ?? 0) }; }
   for (const [key, p] of Object.entries(from.v ?? {})) {
     const cur = (into.v[key] ??= { u: p.u, d: {} });
     for (const [mac, srcs] of Object.entries(p.d)) for (const [src, s] of Object.entries(srcs)) for (let i = 0; i < s.length; i += 5) add((cur.d[mac] ??= {}), src, s.slice(i, i + 5));
@@ -340,7 +387,7 @@ export async function forgetSignals(tenantId: string) {
 // --- Reading back ---
 
 /** Days of a business since a time, saved and not yet saved. `only`: one voucher, so little is read. */
-async function daysOf(tenantId: string, since: number, now: number, only?: string): Promise<{ day: string; people: [string, Person][] }[]> {
+async function daysOf(tenantId: string, since: number, now: number, only?: string): Promise<{ day: string; people: [string, Person][]; known: Record<string, Seen> }[]> {
   const out = new Map<string, DayDoc>();
   const from = Math.max(since, now - KEEP_DAYS * DAY);
   const days: string[] = [];
@@ -362,7 +409,7 @@ async function daysOf(tenantId: string, since: number, now: number, only?: strin
   }
   return days.filter((d) => out.has(d)).map((day) => {
     const v = out.get(day)!.v;
-    return { day, people: only ? (v[only] ? [[only, v[only]]] : []) : Object.entries(v) };
+    return { day, people: only ? (v[only] ? [[only, v[only]]] : []) : Object.entries(v), known: out.get(day)!.k ?? {} };
   });
 }
 

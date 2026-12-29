@@ -121,7 +121,7 @@ export function LivePreview({
     corner: config.cornerStyle,
   });
   const { packages, vouchers } = useDashboard();
-  const displayName = config.businessNameOverride.trim() || businessName;
+  const displayName = businessName;
   const displayLogo = config.logoText.trim() || displayName.slice(0, 2).toUpperCase();
   const visiblePackages = packages.filter((p) => p.status === "Active").slice(0, 3);
   const shownPackages = visiblePackages.length > 0 ? visiblePackages : packages.slice(0, 3);

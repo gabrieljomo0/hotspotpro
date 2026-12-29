@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CreditCard, HandCoins, HardHat, KeyRound, ReceiptText, ShoppingBag, Wifi, type LucideIcon } from "lucide-react";
+import { CreditCard, HandCoins, HardHat, KeyRound, ReceiptText, ShoppingBag, Star, Wifi, type LucideIcon } from "lucide-react";
 
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { newPeriod, selBounds, selLabel, within, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
@@ -15,7 +15,7 @@ import { ListBar } from "../ListBar";
 import { Badge, Card, ContactLinks, Loading, PageInfo, api, dangerButton, primaryButton, quietButton, useApi, when, type Owner } from "../ui";
 
 export type RequestItem = {
-  key: string; kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway" | "password"; id: string; reference?: string;
+  key: string; kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway" | "password" | "review"; id: string; reference?: string;
   at: string; from: string; tenantId?: string; contact: { name: string; phone: string; whatsapp: string; email: string };
   what: string; detail: string; amount: number | null; currency?: string; waiting: boolean; state: string;
 };
@@ -27,6 +27,7 @@ const KINDS: { id: RequestItem["kind"]; label: string; page: string; open: strin
   { id: "withdrawal", label: "Withdrawals", page: "/super-admin/referrals", open: "Open referrals", icon: HandCoins },
   { id: "isp", label: "ISP bills", page: "/super-admin/isp", open: "Open ISP bills", icon: ReceiptText },
   { id: "installer", label: "Installers", page: "/super-admin/installers", open: "Open application", icon: HardHat },
+  { id: "review", label: "Device reviews", page: "/super-admin/reviews", open: "Open review", icon: Star },
   { id: "password", label: "Forgotten passwords", page: "", open: "", icon: KeyRound },
   { id: "gateway", label: "Payment gateways", page: "", open: "", icon: CreditCard },
 ];
@@ -116,6 +117,10 @@ export default function RequestsPage() {
       case "installer": return <>
         {main("Approve", () => void run(r, "/api/super/installer-apps", "POST", { action: "approve", id: r.id }, `${r.from} is now listed as a certified installer.`))}
         {no("Reject", async () => { if (await askConfirm(`Reject ${r.from}? They are not listed as a certified installer.`, "Reject")) void run(r, "/api/super/installer-apps", "POST", { action: "reject", id: r.id }, "Rejected."); })}
+      </>;
+      case "review": return <>
+        {main("Approve", () => void run(r, "/api/super/reviews", "POST", { action: "approve", id: r.id }, "The review is on the website now."))}
+        {no("Reject", () => void run(r, "/api/super/reviews", "POST", { action: "reject", id: r.id }, "Rejected. It is not shown."))}
       </>;
       case "isp": return main("I paid the bill", async () => { if (await askConfirm(`Have you paid ${cash} to the provider for ${r.from}? They get an SMS that it is paid.`, "Yes, I paid it")) void run(r, "/api/super/isp", "POST", { action: "forwarded", subId: r.id, reference: r.reference }, `Marked as paid. ${r.from} is told by SMS.`); });
       case "password": return main("Send link", () => void sendPasswordLink(r));

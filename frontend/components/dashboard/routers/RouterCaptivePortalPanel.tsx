@@ -19,6 +19,7 @@ import { CustomerExperienceTab } from "./captive-portal/CustomerExperienceTab";
 import { AdsFreeTrialTab } from "./captive-portal/AdsFreeTrialTab";
 import { CleanupTab } from "./captive-portal/CleanupTab";
 import { CopyDesignCard } from "./CopyDesignCard";
+import { usePortalNames } from "./captive-portal/portalNames";
 
 type SubTab = "Network" | "Template" | "Design" | "Customer Experience" | "Ads & Free Trial" | "Clean-up";
 const HOTSPOT_SUB_TABS: SubTab[] = ["Network", "Clean-up"];
@@ -93,6 +94,7 @@ export function RouterCaptivePortalPanel({
     );
   }
 
+  const portalName = usePortalNames(router, form).shown;
   const businessName = businessLocations.find((s) => s.id === router.siteId)?.name ?? router.name.split(" (")[0];
 
   return (
@@ -175,7 +177,7 @@ export function RouterCaptivePortalPanel({
           <p className="mb-2 text-center text-xs font-bold uppercase tracking-wide text-faint">
             Live Preview
           </p>
-          <LivePreview config={form} businessName={businessName} />
+          <LivePreview config={form} businessName={portalName} />
         </div>
         )}
       </div>

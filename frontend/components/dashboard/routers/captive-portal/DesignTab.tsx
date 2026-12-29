@@ -15,6 +15,7 @@ import { portalTheme } from "@/lib/portalThemes";
 import { useAccess } from "@/components/dashboard/shared/useAccess";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { FONTS, LANGUAGES } from "./constants";
+import { usePortalNames } from "./portalNames";
 
 type SetFn = <K extends keyof CaptivePortalConfig>(key: K, value: CaptivePortalConfig[K]) => void;
 
@@ -132,7 +133,7 @@ export function DesignTab({
   set,
   onImageUpload,
 }: {
-  router: Pick<RouterInfo, "name">;
+  router: RouterInfo;
   form: CaptivePortalConfig;
   set: SetFn;
   onImageUpload: (event: ChangeEvent<HTMLInputElement>, field: "logoImageDataUrl" | "backgroundImageDataUrl") => void;
@@ -144,6 +145,7 @@ export function DesignTab({
   const isPro = !!access?.ownBrand;
   const sold = access?.extras?.brand === "buy";
   const site = router.name.split(" (")[0];
+  const names = usePortalNames(router, form);
   const text = (key: keyof CaptivePortalConfig, placeholder: string, max = 80, testId?: string) => (
     <input
       data-testid={testId ?? `design-${String(key)}`}
@@ -190,8 +192,13 @@ export function DesignTab({
 
         <Section title="Name, logo and background" hint="Who customers see they are connecting to.">
           <div className="grid gap-5 2xl:grid-cols-2">
-            <Field label="Business name" hint="Shown at the top of the page. Empty = the router name.">
-              {text("businessNameOverride", "e.g., Kasoa Branch WiFi", 48)}
+            <Field label="Name customers see" hint={names.from === "dns" ? "Change it under Settings on this router (DNS name)." : "At the top of the login page."}>
+              <div className="grid gap-2">
+                <select data-testid="design-name-from" value={names.from} onChange={(e) => set("portalNameFrom", e.target.value as CaptivePortalConfig["portalNameFrom"])} className={inputClass}>
+                  {names.choices.map((c) => <option key={c.id} value={c.id}>{c.label}{c.name ? `: ${c.name}` : ""}</option>)}
+                </select>
+                {names.from === "own" && text("businessNameOverride", "e.g., Kasoa Branch WiFi", 48)}
+              </div>
             </Field>
             <Field label="Tagline" hint="The line under your name.">
               {text("portalTagline", DEFAULT_TAGLINE, 80)}

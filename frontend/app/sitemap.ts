@@ -20,6 +20,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(on("plan") ? [page("/hotspot-plan", 0.8)] : []),
     ...(on("schoolghana") ? [page("/learn", 0.6)] : []),
     ...(on("installers") ? [page("/installers", 0.6)] : []),
+    ...(on("reviews") ? [page("/reviews", 0.7)] : []),
     ...(on("team") ? [page("/team", 0.5)] : []),
     ...(isp?.landing ? [page("/isp", 0.6)] : []),
     page("/privacy", 0.2),

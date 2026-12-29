@@ -733,6 +733,8 @@ export type CaptivePortalConfig = {
   logoSizePx: number | null;
   portalFont: string;
   portalLanguage: string;
+  /** Which name heads the login page. Empty: the typed one, else the router's. */
+  portalNameFrom?: "" | "router" | "site" | "business" | "dns" | "own";
   businessNameOverride: string;
   logoText: string;
   logoImageDataUrl: string;

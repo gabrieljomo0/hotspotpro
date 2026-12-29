@@ -180,6 +180,10 @@ function photoOf(p: ShopProductRecord) {
   return p.photoUrl || STARTER_PRODUCTS.find((s) => s.id === p.id)?.photoUrl || "";
 }
 
+/** Every item's name, for the device reviews: also while the Shop is closed. */
+export const shopNames = () => products().filter((p) => p.show);
+export const publicPhotoOf = (p: ShopProductRecord) => photoOf(p) || undefined;
+
 /** What visitors see: shown items only, without the stock count itself. */
 export function publicShop() {
   if (!shopOpen()) return { open: false, categories: [], products: [] };
