@@ -9,6 +9,7 @@ import { DEFAULT_FORM } from "../packages/PackageForm";
 import type { Package, PackageDurationUnit, PackageInput, VoucherCountFrom, VoucherLimitBy } from "../shared/types";
 import { useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, RefreshCw, Smartphone, Users } from "lucide-react";
+import { durationLabel, endsBy } from "../packages/duration";
 import { HoverNote } from "../packages/formBits";
 import { FREE_VOUCHER_MAX } from "./voucherQuantity";
 
@@ -161,10 +162,10 @@ export function VoucherSourceToggle({ mode, onMode }: { mode: VoucherSourceMode;
 /** What a package gives, in one line (shown under the package picker). */
 export function PackageLimitsSummary({ pkg }: { pkg: Package | undefined }) {
   if (!pkg) return null;
-  const limitBy = pkg.limitBy ?? "both";
-  const time = `${pkg.durationValue} ${pkg.durationValue === 1 ? pkg.durationUnit.replace(/s$/, "") : pkg.durationUnit}`;
+  const limitBy = endsBy(pkg);
+  const time = durationLabel(pkg.durationValue, pkg.durationUnit);
   const data = pkg.fupValue ? `${pkg.fupValue} ${pkg.fupUnit}` : "unlimited data";
-  const uses = limitBy === "days" ? time : limitBy === "data" ? data : `${time} or ${data}, whichever ends first`;
+  const uses = limitBy === "days" ? `${time}, unlimited data` : limitBy === "data" ? `${data}, unlimited time` : `${time} or ${data}, whichever ends first`;
   const counts = limitBy === "data" ? "" : (pkg.countFrom ?? "signin") === "usage" ? " · time counts only while online" : " · time runs from first sign-in";
   const devices =
     pkg.devices > 1 ? `${pkg.devices} devices at once` : pkg.deviceMode === "switch" ? "one device at a time" : "one device only";
@@ -205,6 +206,11 @@ export function CustomLimitsFields({ value, onChange }: { value: CustomLimits; o
         />
       </Row>
 
+      {!usesTime && (
+        <Row label="How long">
+          <span className="text-sm font-semibold text-ink">Unlimited time</span>
+        </Row>
+      )}
       {usesTime && (
         <Row label="How long">
           <input
@@ -226,6 +232,11 @@ export function CustomLimitsFields({ value, onChange }: { value: CustomLimits; o
         </Row>
       )}
 
+      {!usesData && (
+        <Row label="How much data">
+          <span className="text-sm font-semibold text-ink">Unlimited data</span>
+        </Row>
+      )}
       {usesData && (
         <Row label="How much data">
           <select
@@ -403,5 +414,26 @@ export function CustomLimitsFields({ value, onChange }: { value: CustomLimits; o
         {!value.free && !customPriceOk(value) && <span className="text-xs font-semibold text-red-600">Enter a price.</span>}
       </Row>
     </div>
+  );
+}
+
+/** The batch's name, beside "How many" so it is easy to see and change. */
+export function BatchNameField({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+  return (
+    <label className="block min-w-0">
+      <span className="mb-3 flex h-6 items-center gap-2">
+        <span className="text-base font-bold text-ink">Batch name</span>
+        <span className="text-xs text-muted">optional</span>
+      </span>
+      <input
+        aria-label="Batch name"
+        data-testid="voucher-batch-name"
+        maxLength={60}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="Made for you if empty"
+        className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink outline-none focus:border-focus"
+      />
+    </label>
   );
 }

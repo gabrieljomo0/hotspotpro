@@ -937,6 +937,7 @@ function ConnectedContent({
   const password = paymentResult?.voucherPassword ?? "";
   const failed = !deviceMac && !connecting && !!loginNote;
   const expiry = useMemo(() => {
+    if (selectedPackage?.noTimeLimit) return "The data is used up";
     const date = new Date();
 
     if (selectedPackage?.validityHours) {

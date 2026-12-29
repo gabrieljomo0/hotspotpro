@@ -2,10 +2,11 @@
 
 import type { HotspotPolicySettings, VoucherCodeFormat } from "../shared/types";
 
-/** Voucher codes are 4 to 8 characters long. */
-export const CODE_LENGTH_MIN = 4;
+/** Voucher codes are 5 to 8 characters long; 6 unless changed. */
+export const CODE_LENGTH_MIN = 5;
+export const CODE_LENGTH_DEFAULT = 6;
 export const CODE_LENGTH_MAX = 8;
-export const CODE_LENGTHS = [4, 5, 6, 7, 8];
+export const CODE_LENGTHS = [5, 6, 7, 8];
 
 /** Code characters, in the order shown everywhere: numbers, then small letters, then capitals. */
 export const CODE_FORMATS: { value: VoucherCodeFormat; label: string }[] = [
@@ -16,6 +17,9 @@ export const CODE_FORMATS: { value: VoucherCodeFormat; label: string }[] = [
   { value: "letters-upper", label: "Capital letters only (A-Z)" },
   { value: "mixed", label: "Small + capital letters + numbers" },
 ];
+
+/** A length the choices have: an older, shorter one becomes the shortest. */
+export const codeLengthOf = (n: number | undefined) => Math.max(CODE_LENGTH_MIN, Math.min(CODE_LENGTH_MAX, Math.floor(Number(n) || CODE_LENGTH_DEFAULT)));
 
 export function codeDefaults(policy: Partial<HotspotPolicySettings> | null | undefined): {
   codeLength: number;
@@ -29,6 +33,5 @@ export function codeDefaults(policy: Partial<HotspotPolicySettings> | null | und
         ? "letters-upper"
         : "lowercase"; // small letters + numbers
 
-  const length = Math.max(CODE_LENGTH_MIN, Math.min(CODE_LENGTH_MAX, Math.floor(Number(policy?.printedVoucherDefaultLength) || 6)));
-  return { codeLength: length, codeFormat: format, prefix: (policy?.voucherCodePrefix ?? "").slice(0, 1) };
+  return { codeLength: codeLengthOf(policy?.voucherCodeLength), codeFormat: format, prefix: (policy?.voucherCodePrefix ?? "").slice(0, 1) };
 }

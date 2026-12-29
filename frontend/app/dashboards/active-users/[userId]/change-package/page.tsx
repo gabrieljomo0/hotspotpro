@@ -1,5 +1,6 @@
 "use client";
 
+import { packageLimitText } from "@/components/dashboard/packages/duration";
 import { getUserId } from "@/components/dashboard/active-users/userLinks";
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -67,7 +68,7 @@ export default function ChangePackagePage({
               <span>
                 {pkg.name}
                 <span className="ml-2 text-xs font-medium text-muted">
-                  {localizeAmountString(pkg.price)} · {pkg.validity}
+                  {localizeAmountString(pkg.price)} · {packageLimitText(pkg)}
                 </span>
               </span>
               {selected === pkg.name && <span aria-hidden="true">✓</span>}

@@ -5,6 +5,7 @@
 // next to that router's own settings. Changes are a draft until Save; Discard puts them back.
 // Settings tagged "Live on routers" reach every router on its next check-in (~10 seconds).
 
+import { CODE_LENGTHS, codeLengthOf } from "../vouchers/codeDefaults";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CommissionSettingsPanel } from "./CommissionSettingsPanel";
 import { Hourglass, Copy, RotateCcw, Save, ShieldAlert, Smartphone, Star, Ticket, Trash2, Users } from "lucide-react";
@@ -143,17 +144,17 @@ export function MainHotspotSettings({ only, title = "Main hotspot settings", abo
           {section === "vouchers" && (
             <div>
               <Row title="Printed voucher length" help="Starting length on Create Vouchers. You can still change it per batch.">
-                <select className={select} value={form.printedVoucherDefaultLength} onChange={(e) => set("printedVoucherDefaultLength", Number(e.target.value))}>
-                  {[4, 5, 6, 8, 10].map((n) => (
+                <select className={select} data-testid="setting-code-length" value={codeLengthOf(form.voucherCodeLength)} onChange={(e) => set("voucherCodeLength", Number(e.target.value))}>
+                  {CODE_LENGTHS.map((n) => (
                     <option key={n} value={n}>{n} characters</option>
                   ))}
                 </select>
               </Row>
               <Row title="Printed voucher characters" help="Starting character set on Create Vouchers.">
                 <select className={select} value={form.printedVoucherDefaultFormat} onChange={(e) => set("printedVoucherDefaultFormat", e.target.value as HotspotPolicySettings["printedVoucherDefaultFormat"])}>
-                  <option>Alphanumeric (A-Z, 0-9)</option>
-                  <option>Numeric (0-9)</option>
-                  <option>Letters (A-Z)</option>
+                  <option value="Alphanumeric (A-Z, 0-9)">Small letters + numbers (a-z, 0-9)</option>
+                  <option value="Numeric (0-9)">Numbers only (0-9)</option>
+                  <option value="Letters (A-Z)">Capital letters only (A-Z)</option>
                 </select>
               </Row>
               <Row title="Code prefix" help="Optional single letter put in front of every new code (A → A3K7N).">

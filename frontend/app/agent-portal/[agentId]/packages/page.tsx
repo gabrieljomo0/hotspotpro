@@ -1,5 +1,6 @@
 "use client";
 
+import { packageLimitText } from "@/components/dashboard/packages/duration";
 import { customersPerPackage } from "@/components/dashboard/packages/packageCustomers";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { use, useState } from "react";
@@ -161,7 +162,7 @@ export default function AgentPackagesPage({
                             </div>
                           </td>
                           {canViewPricing && <td className="px-3 py-3.5 font-black text-ink">{localizeAmountString(pkg.price)}</td>}
-                          <td className="px-3 py-3.5 text-ink-2">{pkg.validity || "—"}</td>
+                          <td className="px-3 py-3.5 text-ink-2">{packageLimitText(pkg)}</td>
                           <td className="px-3 py-3.5 text-ink-2">
                             {pkg.download || pkg.upload ? (
                               <>

@@ -43,11 +43,17 @@ export function durationLabel(value: number, unit: PackageDurationUnit): string 
   return `${part(days, "Day")} ${part(time, timeUnit === "Hours" ? "Hour" : "Minute")}`;
 }
 
+/** What ends a package: its time, its data, or whichever comes first. Time only means unlimited data, whatever amount is still saved on it. */
+export function endsBy(pkg: { limitBy?: "days" | "data" | "both"; fupValue: number | null }): "days" | "data" | "both" {
+  const by = pkg.limitBy ?? "both";
+  return by === "both" && !pkg.fupValue ? "days" : by;
+}
+
 /** Time and data of a package, each by itself, for printed sheets: "1 Day" and "1 GB". */
 export function packageGives(pkg: Parameters<typeof packageLimitText>[0]): { time: string; data: string } {
   return {
-    time: pkg.limitBy === "data" ? "No time limit" : durationLabel(pkg.durationValue, pkg.durationUnit),
-    data: pkg.fupValue ? `${pkg.fupValue} ${pkg.fupUnit}${pkg.limitBy === "both" && pkg.slowAfterMbps ? ", then slower" : ""}` : "Unlimited",
+    time: endsBy(pkg) === "data" ? "Unlimited" : durationLabel(pkg.durationValue, pkg.durationUnit),
+    data: endsBy(pkg) !== "days" && pkg.fupValue ? `${pkg.fupValue} ${pkg.fupUnit}${endsBy(pkg) === "both" && pkg.slowAfterMbps ? ", then slower" : ""}` : "Unlimited",
   };
 }
 
@@ -62,7 +68,7 @@ export function packageLimitText(pkg: {
 }): string {
   const time = durationLabel(pkg.durationValue, pkg.durationUnit);
   const data = pkg.fupValue ? `${pkg.fupValue} ${pkg.fupUnit}` : "Unlimited data";
-  const by = pkg.limitBy ?? "days";
+  const by = endsBy(pkg);
   if (by === "data") return data;
   if (by === "both" && pkg.fupValue && pkg.slowAfterMbps) return `${time}, slower after ${data}`;
   if (by === "both" && pkg.fupValue) return `${time} or ${data}`;

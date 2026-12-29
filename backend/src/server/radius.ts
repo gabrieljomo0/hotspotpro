@@ -24,7 +24,7 @@ import {
   addUsage, allSessions, getSession, nasKeyOf, noteNas, saveSession, secretFor, sessionsFor,
 } from "./store";
 import {
-  type Pkg, type Vch, deviceRule, normalizeMac, rosRate, findPackageByName, findVoucher, list, packageSeconds, voucherBytes, voucherSeconds, HOLD_MESSAGE, updateVoucher, voucherLimitBy, voucherUsesCalendar, slowSpeed, voucherStopBytes, packageIsOff, PACKAGE_OFF_MESSAGE,
+  type Pkg, type Vch, deviceRule, normalizeMac, rosRate, findPackageByName, findVoucher, list, packageSeconds, voucherBytes, voucherDataCap, voucherSeconds, HOLD_MESSAGE, updateVoucher, voucherLimitBy, voucherUsesCalendar, slowSpeed, voucherStopBytes, packageIsOff, PACKAGE_OFF_MESSAGE,
   businessPhone,
 } from "./packages";
 import { currentTenantId, forEachTenant, getState, getTenant, listTenants, setState, tenantsForVoucher, withTenant } from "./store";
@@ -371,7 +371,8 @@ function syncActiveUser(session: RadiusSession, online: boolean) {
     return;
   }
   const pkg = voucher ? findPackageByName(voucher.packageName) : null;
-  const cap = pkg && voucher ? voucherBytes(voucher, pkg) : null;
+  const cap = voucher ? voucherDataCap(voucher, pkg) : null;
+  const noTime = !!voucher && voucherLimitBy(voucher) === "data";
   const used = usedBytes(session.username);
   // RADIUS: Acct-Output-Octets = sent TO the customer (download), Acct-Input-Octets = FROM them (upload).
   const all = sessionsFor(session.username);
@@ -385,9 +386,9 @@ function syncActiveUser(session: RadiusSession, online: boolean) {
     accessType: "Hotspot",
     voucherUsername: session.username,
     voucherPassword: voucher?.password ?? "",
-    duration: pkg ? fmtDuration(packageSeconds(pkg)) : "—",
+    duration: noTime ? "Unlimited time" : pkg ? fmtDuration(packageSeconds(pkg)) : "—",
     timeSpent: fmtDuration(session.seconds),
-    timeLeft: fmtDuration(left),
+    timeLeft: noTime ? "Unlimited time" : fmtDuration(left),
     dataUsed: dataText(used),
     dataLeft: cap === null ? "Unlimited" : dataText(Math.max(0, cap - used)),
     expiresAt: voucher?.expiresAtMs ? new Date(voucher.expiresAtMs).toISOString().slice(0, 16).replace("T", " ") : "—",

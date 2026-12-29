@@ -11,7 +11,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Building2, Plus } from "lucide-react";
 import { GroupBox, SectionHead } from "@/components/dashboard/packages/formBits";
-import { CODE_LENGTHS } from "@/components/dashboard/vouchers/codeDefaults";
+import { CODE_LENGTHS, codeLengthOf } from "@/components/dashboard/vouchers/codeDefaults";
 
 import { PresetPicker } from "@/components/dashboard/vouchers/PresetPicker";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -19,6 +19,7 @@ import { ConnectedAgentBanner } from "@/components/dashboard/agents/ConnectedAge
 import type { VoucherCodeFormat, VoucherCountFrom, VoucherLimitBy } from "@/components/dashboard/shared/types";
 import {
   CustomLimitsFields,
+  BatchNameField,
   DEFAULT_CUSTOM,
   PackageLimitsSummary,
   VoucherSourceToggle,
@@ -185,7 +186,7 @@ export default function CreateVoucherPage() {
     applyPackageDefaults(preset.packageName);
     setQuantity(preset.quantity);
     setCodeFormat(preset.codeFormat);
-    setCodeLength(preset.codeLength);
+    setCodeLength(codeLengthOf(preset.codeLength));
     setPrefix(preset.prefix);
     setLimitBy(preset.limitBy ?? "both");
     setCountFrom(preset.countFrom ?? "signin");
@@ -435,6 +436,8 @@ export default function CreateVoucherPage() {
           </section>
 
           <section className="py-4">
+            <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+            <div>
             <SectionHead step={2} must title="How many" />
             <div className="flex flex-wrap items-center gap-2">
               <input
@@ -455,6 +458,9 @@ export default function CreateVoucherPage() {
               <span className="text-sm text-muted">
                 {trialLeft !== null ? `Free trial: ${trialLeft} of 5 left` : freeCap ? `Free: up to ${FREE_VOUCHER_MAX}` : `vouchers · up to ${VOUCHER_BATCH_MAX}`}
               </span>
+            </div>
+            </div>
+            <BatchNameField value={reference} onChange={setReference} />
             </div>
           </section>
 
@@ -626,17 +632,8 @@ export default function CreateVoucherPage() {
           )}
 
           <section className="space-y-3 py-4" data-testid="batch-extras">
-            <SectionHead step={source === "package" && packageName ? 6 : 5} must={false} title="Batch" />
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Row label="Batch name">
-                <input
-                  aria-label="Batch name" maxLength={60}
-                  value={reference}
-                  onChange={(event) => setReference(event.target.value)}
-                  placeholder="Made for you if empty"
-                  className={`${smallInput} w-full max-w-xs`}
-                />
-              </Row>
+            <SectionHead step={source === "package" && packageName ? 6 : 5} must={false} title="Giveaway and SMS" />
+            <div className="grid gap-3 sm:grid-cols-2">
               <Row label="Giveaway">
                 <Toggle on={isGiveaway} onClick={() => setIsGiveaway((current) => !current)} label="Mark as giveaway" testId="voucher-giveaway" />
                 <span className="text-xs text-muted">Not counted as sales</span>

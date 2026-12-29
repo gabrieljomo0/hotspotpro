@@ -2,7 +2,7 @@
 // The owner can always choose it. Whether the address opens a public page is the super admin's switch
 // (Super admin -> Settings -> Public business pages), off until switched on.
 
-import { oneDay } from "./packages";
+import { type Pkg, packageText } from "./packages";
 import { toInternational } from "./sms";
 import { getState, listAccounts, listTenants, platformSettings, withTenant, type TenantRecord } from "./store";
 
@@ -56,7 +56,7 @@ export function publicBusiness(tenant: TenantRecord) {
     const packages = (Array.isArray(pkgs) ? (pkgs as Record<string, unknown>[]) : [])
       .filter((p) => (p.status ?? "Active") === "Active")
       .slice(0, 30)
-      .map((p) => ({ name: String(p.name ?? ""), price: String(p.price ?? ""), duration: oneDay([p.durationValue, p.durationUnit].filter(Boolean).join(" ")) }));
+      .map((p) => ({ name: String(p.name ?? ""), price: String(p.price ?? ""), duration: p.durationValue || p.limitBy === "data" ? packageText(p as unknown as Pkg) : "" }));
     const number = String(b.supportNumber ?? "");
     // With the country code, so the Call and WhatsApp buttons work from any phone.
     const intl = (p: string) => (/\d/.test(p) ? `+${toInternational(p)}` : "");

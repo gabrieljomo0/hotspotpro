@@ -15,7 +15,7 @@ import { ArrowDown, ArrowUp, Lock, RefreshCw, Smartphone, Users } from "lucide-r
 import Link from "next/link";
 import { InfoTip } from "../shared/InfoTip";
 import { GroupBox, HoverNote, SectionHead } from "./formBits";
-import { joinDuration, splitDuration, type DurationParts, type ValidityMode, type TimeUnit } from "./duration";
+import { endsBy, joinDuration, splitDuration, type DurationParts, type ValidityMode, type TimeUnit } from "./duration";
 
 import type {
   PackageInput,
@@ -257,7 +257,7 @@ export function PackageForm({
       ...(initialValues?.price ? { price: priceText(initialValues.price) } : {}),
     };
     // "Days and data" with no data amount works exactly like time only: show it that way.
-    if (merged.limitBy === undefined || (merged.limitBy === "both" && merged.fupValue === null)) merged.limitBy = "days";
+    merged.limitBy = endsBy(merged);
     return merged;
   });
 
@@ -747,6 +747,11 @@ export function PackageForm({
             />
           </Row>
 
+          {!usesTime && (
+            <Row label="How long" testId="time-unlimited">
+              <span className="text-sm font-semibold text-ink">Unlimited time</span>
+            </Row>
+          )}
           {usesTime && (
             <Row label="How long" testId="time-fields">
               <select
@@ -801,6 +806,11 @@ export function PackageForm({
             </Row>
           )}
 
+          {!usesData && (
+            <Row label="How much data" testId="data-unlimited">
+              <span className="text-sm font-semibold text-ink">Unlimited data</span>
+            </Row>
+          )}
           {usesData && (
             <Row label="How much data" testId="data-policy">
               <select

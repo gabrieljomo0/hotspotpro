@@ -28,7 +28,7 @@ import { allowedMacs } from "./networkMap";
 import { gatewayInUse, isLoginGateway } from "./cloudGateway";
 import { forgetLocalUsers, localUserLines, packageProfileLines, portalPushCodes, portalPushLines } from "./localUsers";
 import { earnLoyalty } from "./loyalty";
-import { businessPhone, findPackageByName, findVoucher, list, noteLiveVouchers, packageSeconds } from "./packages";
+import { businessPhone, findPackageByName, findVoucher, list, noteLiveVouchers, packageSeconds, voucherLimitBy } from "./packages";
 import { applyHtmlDirectoryRos, stampComment, removeForeignPageRos } from "./hotspotPages";
 import { autoLoginCleanupLine, autoLoginFetchLines, latestTicketForToken, openTicketsForToken } from "./portalLogin";
 import { everybodyLine, isAway, markServed } from "./fastPush";
@@ -796,15 +796,16 @@ function syncActiveUsersFromRouter(routerIp: string, users: string[] | null | un
     const existing = next.findIndex((row) => String(row.voucherUsername || "").toLowerCase() === username.toLowerCase());
     const voucher = findVoucher(username);
     const pkg = voucher ? findPackageByName(voucher.packageName) : null;
+    const noTime = !!voucher && voucherLimitBy(voucher) === "data";
     const base: ActiveDashRow = {
       phone: businessPhone(voucher) ?? "—",
       package: voucher?.packageName ?? "Unknown",
       accessType: "Hotspot",
       voucherUsername: username,
       voucherPassword: voucher?.password ?? "",
-      duration: pkg ? `${Math.round(packageSeconds(pkg) / 60)}m` : "—",
+      duration: noTime ? "Unlimited time" : pkg ? `${Math.round(packageSeconds(pkg) / 60)}m` : "—",
       timeSpent: "—",
-      timeLeft: voucher?.expiresAtMs ? `${Math.max(0, Math.floor((voucher.expiresAtMs - now) / 60000))}m` : "—",
+      timeLeft: noTime ? "Unlimited time" : voucher?.expiresAtMs ? `${Math.max(0, Math.floor((voucher.expiresAtMs - now) / 60000))}m` : "—",
       dataUsed: "—",
       dataLeft: "—",
       expiresAt: voucher?.expiresAtMs ? new Date(voucher.expiresAtMs).toISOString().slice(0, 16).replace("T", " ") : "—",

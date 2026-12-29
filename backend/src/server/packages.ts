@@ -159,6 +159,14 @@ export function voucherBytes(voucher: { extraBytes?: number }, pkg: Pkg): number
   const cap = packageBytes(pkg);
   return cap === null ? null : cap + Math.max(0, Number(voucher.extraBytes) || 0);
 }
+/** The data this voucher may use, or null for unlimited. A package that ends by time gives unlimited data, whatever amount is still saved on it. */
+export const voucherDataCap = (voucher: Vch, pkg: Pkg | null | undefined) => (!pkg || voucherLimitBy(voucher) === "days" ? null : voucherBytes(voucher, pkg));
+/** What a package gives, in a few words: "1 Day", "5 GB", "1 Day or 5 GB". Data only: the data, no time. */
+export function packageText(pkg: Pkg): string {
+  const time = oneDay(pkg.validity || `${pkg.durationValue} ${pkg.durationUnit}`), by = pkg.limitBy ?? "both";
+  const data = by !== "days" && pkg.fupValue ? `${pkg.fupValue} ${pkg.fupUnit}` : "";
+  return by === "data" ? data || "Unlimited data" : data && !(Number(pkg.slowAfterMbps) > 0) ? `${time} or ${data}` : time;
+}
 /** The speed after the data is used up, or null when the internet stops then. Only with a time limit too: it would never end otherwise. */
 export function slowSpeed(voucher: { limitBy?: string; packageName?: string }, pkg: Pkg | null | undefined): { up: number; down: number } | null {
   const slow = Number(pkg?.slowAfterMbps);

@@ -89,6 +89,14 @@ function balanced(line: string) {
     const code = LOGOUT_ON_EVENT.slice(1, -1).replace(/\\(.)/g, "$1");
     check("at the data limit the router moves it to the slow profile and keeps the phone's sign-in", balanced(code) && /limit-bytes-total\];.*\. " hpslow"\); :if \(\[\/ip hotspot user get \$u limit-uptime\] > 0s && .*set \$u profile=\$sp limit-bytes-total=0 \} else=\{ :set hpDone true \}/.test(code), code);
 
+    // What a package gives: time only is unlimited data, whatever amount is still saved on it; data only has no time.
+    const { packageText, voucherDataCap } = await import("../src/server/packages");
+    const byId = (id: string) => list<never>("packages").find((x: { id: string }) => x.id === id)!;
+    const v = (code: string) => list<never>("vouchers").find((x: { code: string }) => x.code === code)!;
+    check("time only: unlimited data", voucherDataCap(v("DAYS1"), byId("p5")) === null && packageText(byId("p5")) === "1 Day", packageText(byId("p5")));
+    check("data only: the data and no time", voucherDataCap(v("DATA1"), byId("p3")) === 100 * MB && packageText(byId("p3")) === "100 MB", packageText(byId("p3")));
+    check("time and data: both", voucherDataCap(v("STOP1"), byId("p2")) === 100 * MB && packageText(byId("p2")) === "1 Day or 100 MB", packageText(byId("p2")));
+
     // Switched back to stop: the voucher is sent again with its limit, and the slow profile is no longer kept.
     store.setState("packages", list<{ id: string }>("packages").map((x) => (x.id === "p1" ? { ...x, slowAfterMbps: 0 } : x)), "test");
     const after = localUserLines(TOKEN, "10.0.0.1"), again = after.find((l) => l.includes('user add name="SLOW1"')) ?? "";

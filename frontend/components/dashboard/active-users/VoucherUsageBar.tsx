@@ -5,7 +5,8 @@
 // A second bar shows the data allowance used. Online times come from the server's voucher
 // presence log (the router's 2s ping); data from the voucher's recorded usage.
 
-import { dataText as fmtBytes, MB, packageDataBytes } from "@/lib/dataSize";
+import { voucherDataCap, voucherParts } from "@/components/dashboard/vouchers/voucherLeft";
+import { dataText as fmtBytes, MB } from "@/lib/dataSize";
 import { useEffect, useMemo, useState } from "react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -19,11 +20,6 @@ const COLOR = { on: "#16a34a", off: "#dc2626", ahead: "#e5e5e5" };
 function packageMs(pkg: Package | undefined) {
   if (!pkg) return 86400000;
   return Math.round((pkg.durationValue || 1) * (UNIT_SECONDS[pkg.durationUnit] ?? 86400)) * 1000;
-}
-
-function packageBytes(pkg: Package | undefined) {
-  if (!pkg?.fupValue) return null;
-  return packageDataBytes(pkg.fupValue, pkg.fupUnit);
 }
 
 
@@ -73,7 +69,9 @@ export function VoucherUsageBar({ code, dataUsedMb }: { code: string; dataUsedMb
   const view = useMemo(() => {
     const start = voucher?.activatedAtMs;
     if (!start || !now) return null;
-    const end = voucher?.expiresAtMs ?? start + packageMs(pkg);
+    // Data only: no end to draw, so the bar runs up to now.
+    const noTime = !voucherParts(voucher, pkg).time;
+    const end = noTime ? Math.max(now, start + 1) : voucher.expiresAtMs ?? start + packageMs(pkg);
     const span = Math.max(1, end - start);
     const nowIn = Math.min(Math.max(now, start), end);
     // An interval still open ends where its router last checked in, if the router went quiet.
@@ -100,9 +98,9 @@ export function VoucherUsageBar({ code, dataUsedMb }: { code: string; dataUsedMb
     if (nowIn - cursor > (online.length ? 60_000 : 0)) segs.push({ kind: "off", from: cursor, to: nowIn });
     if (end > nowIn) segs.push({ kind: "ahead", from: nowIn, to: end });
     const onMs = online.reduce((n, o) => n + (o.to - o.from), 0);
-    const cap = packageBytes(pkg);
+    const cap = voucherDataCap(voucher, pkg);
     const used = typeof voucher?.bytesUsed === "number" ? voucher.bytesUsed : (dataUsedMb ?? 0) * MB;
-    return { start, end, span, segs, onMs, timePct: Math.round(((nowIn - start) / span) * 100), cap, used, expired: now >= end };
+    return { start, end, span, segs, onMs, timePct: Math.round(((nowIn - start) / span) * 100), cap, used, noTime, expired: noTime ? voucher.status === "Expired" : now >= end };
   }, [voucher, pkg, intervals, now, routers, dataUsedMb]);
 
   // The same live answer as everywhere else (Active Users, Vouchers), so two labels never disagree.
@@ -126,11 +124,11 @@ export function VoucherUsageBar({ code, dataUsedMb }: { code: string; dataUsedMb
           {view.expired ? "Finished" : isOnline ? "Online now" : "Offline now"}
         </span>
         <span className="ml-auto text-xs text-muted">
-          {pkg?.name ?? voucher.packageName} · {fmtLength(view.span)} bought
+          {pkg?.name ?? voucher.packageName} · {view.noTime ? "Unlimited time" : `${fmtLength(view.span)} bought`}
         </span>
       </div>
 
-      <p className="mt-4 text-xs font-semibold text-ink-2">Time ({view.timePct}% gone)</p>
+      <p className="mt-4 text-xs font-semibold text-ink-2">Time {view.noTime ? "(unlimited)" : `(${view.timePct}% gone)`}</p>
       <div className="mt-1 flex h-8 w-full overflow-hidden rounded-md" role="img" aria-label="Online and offline over the voucher's time">
         {view.segs.map((s) => (
           <div
@@ -142,7 +140,7 @@ export function VoucherUsageBar({ code, dataUsedMb }: { code: string; dataUsedMb
       </div>
       <div className="mt-1 flex justify-between text-[11px] text-faint">
         <span>First login {fmtWhen(view.start)}</span>
-        <span>Ends {fmtWhen(view.end)}</span>
+        <span>{view.noTime ? "Now" : `Ends ${fmtWhen(view.end)}`}</span>
       </div>
       <div className="mt-2 flex flex-wrap gap-4 text-xs text-ink-2">
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COLOR.on }} />Online {fmtLength(view.onMs)}</span>

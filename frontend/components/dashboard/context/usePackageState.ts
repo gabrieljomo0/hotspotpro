@@ -76,6 +76,9 @@ export function usePackageState(
     return { validity, download, upload };
   }
 
+  /** A new package that ends by time only keeps no data amount: its data is unlimited. */
+  const timeOnlyClean = <T extends PackageInput>(input: T): T => (input.limitBy === "days" ? { ...input, fupValue: null, slowAfterMbps: 0 } : input);
+
   function addPackage(input: PackageInput) {
     if (!canAct("create")) {
       refuse("create");
@@ -88,7 +91,7 @@ export function usePackageState(
       customers: 0,
       agentId: currentAgentId,
       pushedToAgentIds: [],
-      ...input,
+      ...timeOnlyClean(input),
       name: freePackageName(input.name, [...packages, ...trashNames]),
       ...derivePackageDisplayFields(input),
       ...(byAgent ? { status: "Hidden" as const, pendingApproval: true } : {}),
@@ -179,7 +182,7 @@ export function usePackageState(
     }
 
     const copy: Package = {
-      ...source,
+      ...timeOnlyClean(source),
       id: `pkg-${Date.now()}`,
       name: freePackageName(`${source.name} (Copy)`, [...packages, ...trashNames]),
       customers: 0,

@@ -1,6 +1,7 @@
 // Read-only numbers about every business, for the super admin. Reads each business's data
 // directly (no business context is selected, so nothing can be changed from here).
 
+import { packageText, type Pkg } from "./packages";
 import { sellerFinder } from "./voucherSide";
 import { isSale, priceMap, saleValue, withPastSales } from "./saleRecords";
 import { billFor, billTotal, EXTRAS, MIN_BILL, monthlyWorth, planOf } from "./pricing";
@@ -592,7 +593,7 @@ export function businessPicture(tenantId: string) {
   const packages = slice(tenantId, "packages").map((p) => ({
     name: str(p.name),
     price: str(p.price),
-    validity: str(p.validity),
+    validity: p.durationValue ? packageText(p as unknown as Pkg) : str(p.validity),
     speed: [str(p.download), str(p.upload)].filter(Boolean).join(" / "),
     status: str(p.status) || "Active",
   }));

@@ -450,7 +450,8 @@ export type LoyaltySettings = {
 
 export type HotspotPolicySettings = {
   mobileMoneyVoucherCodeLength: number;
-  printedVoucherDefaultLength: number;
+  /** Starting length on Create vouchers. Not set: 6. (printedVoucherDefaultLength held the old starting 5 and is no longer read.) */
+  voucherCodeLength?: number;
   printedVoucherDefaultFormat: "Alphanumeric (A-Z, 0-9)" | "Numeric (0-9)" | "Letters (A-Z)";
   voucherGenerationStyle: "Voucher Studio (new)" | "Classic";
   voucherCodePrefix: string;

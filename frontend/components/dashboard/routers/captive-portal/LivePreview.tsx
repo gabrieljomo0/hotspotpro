@@ -11,6 +11,7 @@
 // It is a sandbox: nothing here uses up a real voucher or saves any data.
 // "Reset" puts the page back to a fresh device.
 
+import { packageLimitText } from "@/components/dashboard/packages/duration";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -217,7 +218,7 @@ export function LivePreview({
     const pkg = packages.find((p) => p.name === packageName);
     setSession({
       packageName,
-      validity: pkg?.validity ?? "",
+      validity: pkg ? packageLimitText(pkg) : "",
       down: pkg?.download ?? "",
       up: pkg?.upload ?? "",
       devices: pkg?.devices ?? 1,
@@ -306,7 +307,7 @@ export function LivePreview({
     const pkg = trialPackage;
     setSession({
       packageName: pkg ? pkg.name : "Free Trial",
-      validity: pkg ? pkg.validity : "10 minutes",
+      validity: pkg ? packageLimitText(pkg) : "10 minutes",
       down: pkg?.download ?? "2 Mbps",
       up: pkg?.upload ?? "1 Mbps",
       devices: 1,
@@ -565,7 +566,7 @@ export function LivePreview({
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-link">
                             {pkg.name}
-                            {config.showPackageTime && <span className="ml-1 font-normal text-faint">· {pkg.validity}</span>}
+                            {config.showPackageTime && <span className="ml-1 font-normal text-faint">· {packageLimitText(pkg)}</span>}
                           </span>
                           <span className="flex items-center gap-1.5">
                             <span className="font-bold text-link">{localizeAmountString(pkg.price)}</span>
@@ -700,7 +701,7 @@ export function LivePreview({
               <div className="rounded-lg bg-soft-2 px-3 py-2 text-xs">
                 <p className="font-bold text-link">{buyPackage.name}</p>
                 <p className="text-muted">
-                  {buyPackage.validity} · {localizeAmountString(buyPackage.price)}
+                  {packageLimitText(buyPackage)} · {localizeAmountString(buyPackage.price)}
                 </p>
               </div>
               <div className={fieldClass}>

@@ -736,7 +736,6 @@ const NO_POINTS: Record<string, LoyaltyRow> = {};
 
 const initialHotspotPolicySettings: HotspotPolicySettings = {
   mobileMoneyVoucherCodeLength: 8,
-  printedVoucherDefaultLength: 5,
   printedVoucherDefaultFormat: "Alphanumeric (A-Z, 0-9)",
   voucherGenerationStyle: "Voucher Studio (new)",
   voucherCodePrefix: "",

@@ -28,6 +28,8 @@ export type PackagePlan = {
   validity: string;
   validityDays: number;
   validityHours?: number;
+  /** Data only: it ends when the data is used up, never by time. */
+  noTimeLimit?: boolean;
   price: number;
   /** Marked "Feature it" on the Packages page. */
   popular?: boolean;

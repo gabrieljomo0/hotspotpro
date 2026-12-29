@@ -3,7 +3,7 @@ import { region } from "@/server/region";
 import { NextResponse } from "next/server";
 import { lockedContact } from "@/server/supportContact";
 import { portalConfigFor, portalDesign, voucherOnlyLogin } from "@/server/hotspotPages";
-import { deviceRule, type Pkg, list, oneDay, priceOf, slowSpeed, soldOnLoginPage } from "@/server/packages";
+import { deviceRule, type Pkg, list, packageText, priceOf, slowSpeed, soldOnLoginPage } from "@/server/packages";
 import { payCountry, paymentMode } from "@/server/payments";
 import { currentTenantId, getProvision, getState, tenantOfToken } from "@/server/store";
 import { trialSettings } from "@/server/freeTrial";
@@ -58,7 +58,8 @@ export async function GET(request: Request) {
       id: p.id,
       name: p.name,
       speed: speedText(p),
-      validity: oneDay(p.validity || `${p.durationValue} ${p.durationUnit}`),
+      validity: packageText(p),
+      ...(p.limitBy === "data" ? { noTimeLimit: true } : {}),
       validityDays: p.durationUnit === "Days" ? p.durationValue : p.durationUnit === "Weeks" ? p.durationValue * 7 : p.durationUnit === "Months" ? p.durationValue * 30 : 0,
       validityHours: p.durationUnit === "Hours" ? p.durationValue : p.durationUnit === "Minutes" ? Math.max(1, Math.round(p.durationValue / 60)) : undefined,
       price: priceOf(p),

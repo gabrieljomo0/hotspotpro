@@ -23,13 +23,14 @@ import { X, Sparkles, Wallet, Building2, Plus } from "lucide-react";
 
 import { GroupBox, SectionHead } from "../packages/formBits";
 import { CodeFormatOptions } from "./CodeFormatOptions";
-import { CODE_LENGTHS } from "./codeDefaults";
+import { CODE_LENGTHS, codeLengthOf } from "./codeDefaults";
 
 import { PresetPicker } from "@/components/dashboard/vouchers/PresetPicker";
 import { useDashboard } from "../context/DashboardContext";
 import type { VoucherCodeFormat, VoucherCountFrom, VoucherLimitBy } from "../shared/types";
 import {
   CustomLimitsFields,
+  BatchNameField,
   DEFAULT_CUSTOM,
   PackageLimitsSummary,
   VoucherSourceToggle,
@@ -168,7 +169,7 @@ export function GenerateVouchersModal({
     setPackageName(preset.packageName);
     setQuantity(preset.quantity);
     setCodeFormat(preset.codeFormat);
-    setCodeLength(preset.codeLength);
+    setCodeLength(codeLengthOf(preset.codeLength));
     setPrefix(preset.prefix);
     setLimitBy(preset.limitBy ?? "both");
     setCountFrom(preset.countFrom ?? "signin");
@@ -434,6 +435,8 @@ export function GenerateVouchersModal({
             </section>
 
             <section className="py-4" data-testid="batch-basics">
+              <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+              <div>
               <SectionHead step={2} must title="How many" />
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -458,6 +461,9 @@ export function GenerateVouchersModal({
                       ? `Free: up to ${FREE_VOUCHER_MAX}`
                       : `vouchers · up to ${VOUCHER_BATCH_MAX}`}
                 </span>
+              </div>
+              </div>
+              {!appendToBatchId && <BatchNameField value={reference} onChange={setReference} />}
               </div>
             </section>
 
@@ -590,17 +596,8 @@ export function GenerateVouchersModal({
 
               {!isAgentMode && (
                 <section className="space-y-3 py-4" data-testid="voucher-batch-step">
-                  <SectionHead step={5} must={false} title="Batch" />
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <Row label="Batch name">
-                      <input
-                        aria-label="Batch name" maxLength={60}
-                        value={reference}
-                        onChange={(event) => setReference(event.target.value)}
-                        placeholder="Made for you if empty"
-                        className="h-9 w-full max-w-xs rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
-                      />
-                    </Row>
+                  <SectionHead step={5} must={false} title="Note and giveaway" />
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <Row label="Note">
                       <input
                         aria-label="Batch note"

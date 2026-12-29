@@ -18,7 +18,7 @@ import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { GroupBox, SectionHead } from "@/components/dashboard/packages/formBits";
 import { DeletePresetDialog } from "@/components/dashboard/vouchers/DeletePresetDialog";
 import { CodeFormatOptions } from "@/components/dashboard/vouchers/CodeFormatOptions";
-import { CODE_FORMATS, CODE_LENGTHS, codeDefaults } from "@/components/dashboard/vouchers/codeDefaults";
+import { CODE_FORMATS, CODE_LENGTHS, codeDefaults, codeLengthOf } from "@/components/dashboard/vouchers/codeDefaults";
 import { loginMethodForRouterIps, portalLoginLabel } from "@/components/dashboard/vouchers/voucherLoginFromPortal";
 import { VOUCHER_BATCH_DEFAULT, VOUCHER_BATCH_MAX } from "@/components/dashboard/vouchers/voucherQuantity";
 import { defaultRouterIpsForPackage, lockedRoutersFor, pickableRoutersForPackage } from "@/components/dashboard/vouchers/voucherRouterScope";
@@ -194,7 +194,7 @@ export default function VoucherPresetsPage() {
                     packageName: preset.packageName,
                     quantity: preset.quantity,
                     codeFormat: preset.codeFormat,
-                    codeLength: preset.codeLength,
+                    codeLength: codeLengthOf(preset.codeLength),
                     prefix: preset.prefix,
                     isGiveaway: preset.isGiveaway,
                     routerIps: preset.routerIps,

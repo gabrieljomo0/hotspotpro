@@ -3,20 +3,13 @@ import { staffMaySeeVoucher, staffOf } from "@/server/staff";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { limited } from "@/server/limit";
-import { findPackageByName, findVoucher, oneDay, packageBytes, updateVoucher } from "@/server/packages";
+import { findPackageByName, findVoucher, packageText, updateVoucher, voucherLimitBy } from "@/server/packages";
 import { sendSms } from "@/server/sms";
 import { senderNameFor } from "@/server/senderName";
 import { getState } from "@/server/store";
 import { policyForAgent } from "@/server/access";
 
 type Policy = { agentResellingEnabled?: boolean; smsVoucherSalesEnabled?: boolean };
-
-function describe(pkg: { durationValue?: number; durationUnit?: string; fupValue?: number | null; fupUnit?: string } | null) {
-  if (!pkg) return "";
-  const time = pkg.durationValue ? oneDay(`${pkg.durationValue} ${String(pkg.durationUnit ?? "").toLowerCase()}`) : "";
-  const data = pkg.fupValue ? `${pkg.fupValue} ${pkg.fupUnit ?? "GB"}` : "";
-  return [time, data].filter(Boolean).join(", ");
-}
 
 // Send a voucher to a customer's phone through the SMS gateway (Settings → SMS).
 //   POST { code, phone }
@@ -53,7 +46,7 @@ export async function POST(request: Request) {
   if (v.status === "Expired") return NextResponse.json({ ok: false, message: "That voucher has expired." }, { status: 409 });
 
   const pkg = findPackageByName(v.packageName);
-  const what = describe(pkg ? { ...pkg, fupValue: packageBytes(pkg) ? pkg.fupValue : null } : null);
+  const what = pkg ? packageText(voucherLimitBy(v) === (pkg.limitBy ?? "both") ? pkg : { ...pkg, limitBy: voucherLimitBy(v) }) : "";
   const business = senderNameFor((v as { routerIp?: string | null }).routerIp);
   const pass = v.password ? ` Password: ${v.password}.` : "";
   const message = `${business}: your WiFi voucher for ${v.packageName}${what ? ` (${what})` : ""} is ${v.code}.${pass} Join the WiFi and enter it on the login page.`;

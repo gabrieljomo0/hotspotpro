@@ -60,7 +60,7 @@ export function AgentGenerateVouchersModal({
   const [limitBy, setLimitBy] = useState<VoucherLimitBy>("both");
   const [countFrom, setCountFrom] = useState<VoucherCountFrom>("signin");
   const [quantity, setQuantity] = useState<number | "">(VOUCHER_BATCH_DEFAULT);
-  const [codeFormat, setCodeFormat] = useState<VoucherCodeFormat>("uppercase");
+  const [codeFormat, setCodeFormat] = useState<VoucherCodeFormat>("lowercase");
   // Optional, and only for a single voucher — see "canCustomize" below.
   const [customCode, setCustomCode] = useState("");
   const [customPassword, setCustomPassword] = useState("");
@@ -275,6 +275,7 @@ export function AgentGenerateVouchersModal({
 
 <PackageLimitsSummary pkg={selected} />
 
+          <div className="grid items-start gap-3 sm:grid-cols-2">
           <label className="block">
             <span className="mb-2 block text-sm font-semibold text-ink-2">
               Quantity <span className="text-red-500">*</span>
@@ -303,11 +304,12 @@ export function AgentGenerateVouchersModal({
               value={batchName}
               maxLength={BATCH_NAME_MAX}
               onChange={(event) => setBatchName(event.target.value)}
-              placeholder="Leave empty for an automatic name"
+              placeholder="Made for you if empty"
               data-testid="agent-batch-name"
               className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus"
             />
           </label>
+          </div>
 
           <label className="block">
             <span className="mb-2 block text-sm font-semibold text-ink-2">
