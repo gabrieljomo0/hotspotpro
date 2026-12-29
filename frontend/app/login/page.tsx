@@ -66,6 +66,12 @@ function LoginForm() {
 
   const registerMode =
     searchParams.get("mode") === "register";
+  /** To the other form, still going where they were going afterwards. */
+  const signLink = (register: boolean) => {
+    const next = searchParams.get("next");
+    const q = [register ? "mode=register" : "", next ? `next=${encodeURIComponent(next)}` : ""].filter(Boolean).join("&");
+    return `/login${q ? `?${q}` : ""}`;
+  };
 
   // A referral link (/login?mode=register&ref=CODE): remembered on this device so it still counts
   // if they look around first, and sent with the sign-up.
@@ -384,7 +390,7 @@ function LoginForm() {
         {!registerMode && !agentLinkMode && setup?.firstAccount && (
           <div className="mb-5 rounded-lg border border-line-strong bg-soft-2 p-3 text-sm text-ink-2">
             No account exists yet.{" "}
-            <Link href="/login?mode=register" className="font-semibold text-ink hover:underline">
+            <Link href={signLink(true)} className="font-semibold text-ink hover:underline">
               Create your account
             </Link>{" "}
             to get started.
@@ -579,7 +585,7 @@ function LoginForm() {
           {!agentLinkMode && (registerMode || setup?.signupOpen !== false) && (
             <p className="text-center text-sm text-muted">
               {registerMode ? "Have an account? " : "New here? "}
-              <Link href={registerMode ? "/login" : "/login?mode=register"} className="font-semibold text-ink hover:underline">
+              <Link href={signLink(!registerMode)} className="font-semibold text-ink hover:underline">
                 {registerMode ? "Sign in" : "Create account"}
               </Link>
             </p>

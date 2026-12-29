@@ -17,6 +17,7 @@ import { SmsSettingsPanel } from "@/components/dashboard/settings/SmsSettingsPan
 import { SenderNamesCard } from "@/components/dashboard/settings/SenderNamesCard";
 import { WhatsAppGroupsCard } from "@/components/community/Community";
 import { SiteBlockingOverview } from "@/components/dashboard/settings/SiteBlockingPanel";
+import { AdvertsPanel } from "@/components/dashboard/settings/AdvertsPanel";
 import { InstallerSupportPanel } from "@/components/dashboard/settings/InstallerSupportPanel";
 
 
@@ -57,6 +58,8 @@ export default function SettingsTabPage({
         />
       ) : tab === "site-blocking" ? (
         <SiteBlockingOverview />
+      ) : tab === "adverts" ? (
+        <AdvertsPanel />
       ) : tab === "support-access" ? (
         <InstallerSupportPanel />
       ) : tab === "voucher-cleanup" ? (

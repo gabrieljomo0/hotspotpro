@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { canRead, readOnlyKeys, redactForRead, stateScope } from "@/server/access";
-import { currentTenantId, deleteAllState, getAllState } from "@/server/store";
+import { isHandedOverClient } from "@/server/installerAccess";
+import { currentTenantId, deleteAllState, getAllState, getTenant } from "@/server/store";
 import { waitForChange } from "@/server/changeWait";
 import { onlySmallSince } from "@/server/smallChange";
 
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
   // "scope" says whose data this is (business + who is signed in); the browser clears its own cached copy when it changes.
   const scope = stateScope(session);
   // System users, agents and installers: lists they may not change, so their dashboard doesn't try (and get refused).
-  const readOnly = (session.st || session.role !== "admin") && !since ? readOnlyKeys(session, Object.keys(docs)) : undefined;
+  const readOnly = (session.st || session.role !== "admin" || (!session.via && !session.sup && isHandedOverClient(getTenant(session.tid ?? "")))) && !since ? readOnlyKeys(session, Object.keys(docs)) : undefined;
   return NextResponse.json({ seq, docs: visible, scope, readOnly, waited }, { headers: { "Cache-Control": "no-store" } });
 }
 

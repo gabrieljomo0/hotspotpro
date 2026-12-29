@@ -50,6 +50,8 @@ export type PortalBranding = {
   voucherPlace?: string;
   showFeedback?: boolean;
   advert?: { text: string; image: string } | null;
+  /** The business's own adverts for this router (Settings → Adverts). */
+  adverts?: { id: string; text: string; image: string }[];
   /** The owner's words on the "go online" button after login, and where it goes. */
   browseText?: string;
   browseUrl?: string;

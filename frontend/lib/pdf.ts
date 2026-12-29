@@ -29,7 +29,9 @@ export function wrap(s: string, size: number, max: number): string[] {
   return out;
 }
 
-type Mark = { text: string; x: number; y: number; size: number; bold: boolean; grey: boolean } | { x: number; y: number; to: number };
+/** A picture on the page: the JPEG itself (one character a byte), and the loaded image for pages that are drawn. */
+export type PdfPicture = { data: string; width: number; height: number; image?: CanvasImageSource };
+type Mark = { text: string; x: number; y: number; size: number; bold: boolean; grey: boolean } | { x: number; y: number; to: number } | { pic: PdfPicture; x: number; y: number; w: number; h: number };
 export type PutOptions = { bold?: boolean; right?: boolean; grey?: boolean };
 
 /** Pages to write on. y counts from the bottom of the page, in points. */
@@ -46,6 +48,10 @@ export function newPdf(landscape = false) {
       if (text) last().push({ text, x: o.right ? x - wide(text, size) * (o.bold && /[a-z]/.test(text) ? 1.07 : 1) : x, y, size, bold: !!o.bold, grey: !!o.grey });
     },
     rule(x: number, to: number, y: number) { last().push({ x, y, to }); },
+    /** A picture with its lower left corner at x, y. */
+    picture(pic: PdfPicture, x: number, y: number, width: number, height: number) { last().push({ pic, x, y, w: width, h: height }); },
+    /** The same grey line at the foot of every page. */
+    foot(s: string) { for (const p of pages) { const text = plain(s); p.push({ text, x: (w - wide(text, 8)) / 2, y: 30, size: 8, bold: false, grey: true }); } },
     blob(): Blob {
       if (pages.length > 1) for (const [i, p] of pages.entries()) p.push({ text: `Page ${i + 1} of ${pages.length}`, x: w - 98, y: 30, size: 8, bold: false, grey: true });
       return build(pages, w, h);
@@ -63,6 +69,7 @@ function picture(p: Mark[], w: number, h: number) {
   g.fillStyle = "#fff"; g.fillRect(0, 0, canvas.width, canvas.height); g.scale(k, k);
   for (const m of p) {
     if ("text" in m) { g.fillStyle = m.grey ? "#666" : "#1a1a1a"; g.font = `${m.bold ? "bold " : ""}${m.size}px Helvetica, Arial, sans-serif`; g.fillText(m.text, m.x, h - m.y); }
+    else if ("pic" in m) { if (m.pic.image) g.drawImage(m.pic.image, m.x, h - m.y - m.h, m.w, m.h); }
     else { g.fillStyle = "#d9d9d9"; g.fillRect(m.x, h - m.y, m.to - m.x, 0.7); }
   }
   return { data: atob(canvas.toDataURL("image/jpeg", 0.9).split(",")[1]!), width: canvas.width, height: canvas.height };
@@ -75,9 +82,16 @@ function build(pages: Mark[][], w: number, h: number): Blob {
   for (const p of pages) {
     let body: string, extra = "";
     if (western(p)) {
-      body = p.map((m) => "text" in m
+      const names: string[] = [];
+      const place = (m: { pic: PdfPicture; x: number; y: number; w: number; h: number }) => {
+        objs.push(`<< /Type /XObject /Subtype /Image /Width ${m.pic.width} /Height ${m.pic.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${m.pic.data.length} >>\nstream\n${m.pic.data}\nendstream`);
+        names.push(`/I${objs.length} ${objs.length} 0 R`);
+        return `q ${m.w.toFixed(1)} 0 0 ${m.h.toFixed(1)} ${m.x.toFixed(1)} ${m.y.toFixed(1)} cm /I${objs.length} Do Q`;
+      };
+      body = p.map((m) => "pic" in m ? place(m) : "text" in m
         ? `${m.grey ? "0.4" : "0.1"} g BT /F${m.bold ? 2 : 1} ${m.size} Tf ${m.x.toFixed(1)} ${m.y.toFixed(1)} Td (${esc(m.text)}) Tj ET`
         : `0.85 G 0.7 w ${m.x} ${m.y.toFixed(1)} m ${m.to} ${m.y.toFixed(1)} l S`).join("\n");
+      if (names.length) extra = ` /XObject << ${names.join(" ")} >>`;
     } else {
       const pic = picture(p, w, h);
       objs.push(`<< /Type /XObject /Subtype /Image /Width ${pic.width} /Height ${pic.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pic.data.length} >>\nstream\n${pic.data}\nendstream`);

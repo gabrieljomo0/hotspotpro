@@ -117,6 +117,8 @@ export type TenantRecord = {
   handedOverAt?: string;
   /** Help access the owner gave their installer. untilMs null = until the owner turns it off. */
   support?: { mode: "view" | "edit"; untilMs: number | null; grantedAt: string } | null;
+  /** Parts of the dashboard the installer keeps away from the owner (installerAccess.ts). Configuration always is. */
+  clientOff?: import("./installerAccess").ClientPerm[];
   /** When the installer last asked the owner for help access. */
   supportRequestedAt?: string;
 

@@ -3,19 +3,20 @@
 import Link from "next/link";
 
 import { quickActions } from "../data/dashboard-data";
-import { isClientView, staffMenu, useMe } from "../shared/useMe";
+import { keptBack, noConfiguration, staffMenu, useMe } from "../shared/useMe";
 
 export function QuickActionsGrid() {
   // The owner of a business that was set up for them does not add routers (the person who set it up does).
   const me = useMe();
   // A system user without router work (no Configuration menu) does not get "Add Router" either.
-  const noRouters = isClientView(me) || staffMenu(me).hide.has("Configuration");
+  const noRouters = noConfiguration(me) || staffMenu(me).hide.has("Configuration");
   const perms = me?.staff?.perms;
   const noAgents = !!me?.staff && me.staff.role !== "administrator" && perms?.agents !== true;
   // The sales report is money: a system user without money access does not get "Report".
   const noMoney = staffMenu(me).hide.has("Revenue");
   const actions = quickActions.filter(
     (a) =>
+      !keptBack(me, a.href) &&
       !(noRouters && a.href?.startsWith("/dashboards/configuration")) &&
       !(noAgents && a.href?.startsWith("/dashboards/agents")) &&
       !(noMoney && a.href?.startsWith("/dashboards/revenue")),

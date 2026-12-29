@@ -7,7 +7,7 @@ import type { Me } from "./useMe";
 /** One thing to try yourself on the live site before releasing. */
 export type TestStep = { id: string; text: string; href?: string };
 
-export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps" | "ip-binding" | "rewards" | "voucher-move" | "running-out" | "device-page" | "slow-down" | "more-sms" | "buy-sms";
+export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps" | "ip-binding" | "rewards" | "voucher-move" | "running-out" | "device-page" | "slow-down" | "more-sms" | "buy-sms" | "invoices" | "portal-ads";
 
 export type Feature = {
   key: FeatureKey;
@@ -87,6 +87,30 @@ export const FEATURES: Feature[] = [
     sections: ["Client Sites"],
     paths: ["/dashboards/client-sites"],
     steps: LOOK_STEPS,
+  },
+  {
+    key: "invoices",
+    name: "Invoices",
+    about: "Invoices: installers and businesses make invoices for their own customers, with their own name, logo and phone numbers, and items picked from the Shop. Releasing it also puts Create invoice on the landing page.",
+    tryHref: "/dashboards/invoices",
+    paths: ["/dashboards/invoices"],
+    steps: [
+      { id: "details", text: "Fill in your own details, with a logo.", href: "/dashboards/invoices" },
+      { id: "make", text: "Make an invoice: pick two items from the Shop, type one of your own, and give a discount." },
+      { id: "send", text: "Download the PDF, print it, and send it to yourself on WhatsApp." },
+      { id: "phone", text: "Do the same on your phone." },
+    ],
+  },
+  {
+    key: "portal-ads",
+    name: "Adverts on the captive portal",
+    about: "Settings → Adverts: a business shows its own adverts on its login pages, on all routers or some. HotspotPro's adverts show there only when the owner accepts them.",
+    tryHref: "/dashboards/settings/adverts",
+    paths: ["/dashboards/settings/adverts"],
+    steps: [
+      { id: "own", text: "Add an advert with a picture, then open the login page on a phone.", href: "/dashboards/settings/adverts" },
+      { id: "accept", text: "Post an advert to the captive portals. It must not show until you accept HotspotPro adverts on that page.", href: "/super-admin/announcements" },
+    ],
   },
   {
     key: "isp-subscription",
@@ -328,6 +352,8 @@ const under = (path: string, base: string) => path === base || path.startsWith(`
 /** The feature a page belongs to, if any. Data Usage is already released on its own. */
 export function featureOfPath(path: string): Feature | null {
   if (under(path, "/dashboards/analytics/data-usage")) return null;
+  // Where people apply as a certified installer: the public site sends them there.
+  if (under(path, "/dashboards/client-sites/certified")) return null;
   return FEATURES.find((f) => f.paths.some((base) => under(path, base))) ?? null;
 }
 export const featureOfSection = (title: string) => FEATURES.find((f) => f.sections?.includes(title)) ?? null;

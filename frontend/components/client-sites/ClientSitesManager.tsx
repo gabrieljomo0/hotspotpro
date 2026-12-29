@@ -10,8 +10,9 @@ import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { BadgeCheck, Building2, Plus, Send, Lock, Unlock, ExternalLink, RefreshCw } from "lucide-react";
+import { BadgeCheck, Building2, ListChecks, Plus, Send, Lock, Unlock, ExternalLink, RefreshCw } from "lucide-react";
 
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 import { TowerLoading } from "@/components/TowerLoader";
 
@@ -28,7 +29,46 @@ type Client = {
   clientSignedIn: boolean;
   support: { mode: "view" | "edit"; untilMs: number | null } | null;
   supportRequestedAt: string | null;
+  /** Parts the client does not have. */
+  off: string[];
 };
+
+/** What the installer may give. Configuration is not one of them: it is never the client's. */
+const PARTS = [
+  { key: "vouchers", label: "Vouchers" },
+  { key: "packages", label: "Packages and prices" },
+  { key: "customers", label: "Active users" },
+  { key: "agents", label: "Agents" },
+  { key: "money", label: "Revenue and reports" },
+  { key: "network", label: "Routers and passwords" },
+];
+/** Like an agent's dashboard: sell vouchers and see who is online. */
+const SIMPLE_OFF = ["packages", "agents", "money", "network"];
+
+function PartsPicker({ off, onChange }: { off: string[]; onChange: (off: string[]) => void }) {
+  const same = (list: string[]) => list.length === off.length && list.every((k) => off.includes(k));
+  const pill = (on: boolean) => `rounded-lg border px-3 py-1.5 text-xs font-bold ${on ? "border-primary bg-primary text-on-primary" : "border-line text-ink-2 hover:bg-soft"}`;
+  return (
+    <fieldset data-testid="client-parts">
+      <legend className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-ink-2">
+        What the client can use
+        <InfoTip>Configuration (router setup, the login page, sites) always stays with you. Their payments, subscription and support access always stay with them.</InfoTip>
+      </legend>
+      <div className="mb-3 flex flex-wrap gap-2">
+        <button type="button" aria-pressed={same([])} onClick={() => onChange([])} className={pill(same([]))} data-testid="parts-full">Full business</button>
+        <button type="button" aria-pressed={same(SIMPLE_OFF)} onClick={() => onChange(SIMPLE_OFF)} className={pill(same(SIMPLE_OFF))} data-testid="parts-simple">Simple, like an agent</button>
+      </div>
+      <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+        {PARTS.map((p) => (
+          <label key={p.key} className="flex items-center gap-2">
+            <input type="checkbox" data-testid={`part-${p.key}`} checked={!off.includes(p.key)} onChange={(e) => onChange(e.target.checked ? off.filter((k) => k !== p.key) : [...off, p.key])} /> {p.label}
+          </label>
+        ))}
+        <span className="flex items-center gap-1.5 text-muted"><Lock size={13} /> No Configuration</span>
+      </div>
+    </fieldset>
+  );
+}
 type Data = { installer: { id: string; name: string; phone: string; email: string }; clients: Client[] };
 
 const input = "h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus";
@@ -68,7 +108,9 @@ export function ClientSitesManager() {
   const [link, setLink] = useState<{ name: string; url: string } | null>(null);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState("");
-  const [form, setForm] = useState({ clientName: "", clientPhone: "", clientEmail: "", businessName: "" });
+  const [form, setForm] = useState({ clientName: "", clientPhone: "", clientEmail: "", businessName: "", off: [] as string[] });
+  /** The client whose parts are open, and what is ticked there. */
+  const [parts, setParts] = useState<{ id: string; off: string[] } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -117,7 +159,7 @@ export function ClientSitesManager() {
     event.preventDefault();
     const body = await call("new", "/api/installer/clients", { body: JSON.stringify(form) });
     if (!body) return;
-    setForm({ clientName: "", clientPhone: "", clientEmail: "", businessName: "" });
+    setForm({ clientName: "", clientPhone: "", clientEmail: "", businessName: "", off: [] });
     setAdding(false);
     await load();
     await open(body.client);
@@ -139,6 +181,15 @@ export function ClientSitesManager() {
     if (!body) return;
     if (body.link) setLink({ name: c.clientName, url: body.link });
     else setNotice(`Sent. ${c.clientName} got a text with the link to choose their password.`);
+    await load();
+  }
+
+  async function saveParts(c: Client) {
+    if (!parts) return;
+    const body = await call(`parts:${c.id}`, `/api/installer/clients/${encodeURIComponent(c.id)}/permissions`, { method: "PUT", body: JSON.stringify({ off: parts.off }) });
+    if (!body) return;
+    setParts(null);
+    setNotice(`Saved what ${c.clientName} can use.`);
     await load();
   }
 
@@ -216,6 +267,7 @@ export function ClientSitesManager() {
                 <span className="mb-1 block text-xs font-semibold text-ink-2">Client&apos;s email (optional)</span>
                 <input type="email" value={form.clientEmail} onChange={(e) => setForm({ ...form, clientEmail: e.target.value })} className={input} />
               </label>
+              <div className="sm:col-span-2"><PartsPicker off={form.off} onChange={(off) => setForm({ ...form, off })} /></div>
               <div className="flex gap-2 sm:col-span-2">
                 <button type="submit" disabled={busy === "new"} className={`${btn} bg-primary text-on-primary`}>
                   {busy === "new" ? "Creating…" : "Create and start building"}
@@ -267,6 +319,9 @@ export function ClientSitesManager() {
                           <Unlock size={13} /> {busy === `req:${c.id}` ? "Asking…" : "Request support access"}
                         </button>
                       )}
+                      <button type="button" disabled={!!busy} aria-expanded={parts?.id === c.id} onClick={() => setParts(parts?.id === c.id ? null : { id: c.id, off: c.off })} className={`${btn} border border-line text-ink-2`} data-testid="client-can-use">
+                        <ListChecks size={13} /> What they can use
+                      </button>
                       {c.handover === "setup" && (
                         <button type="button" disabled={!!busy} onClick={() => handOver(c, false)} className={`${btn} border border-focus text-ink`} data-testid="hand-over">
                           <Send size={13} /> Hand over to client
@@ -278,6 +333,14 @@ export function ClientSitesManager() {
                         </button>
                       )}
                     </div>
+                    {parts?.id === c.id && (
+                      <div className="w-full rounded-xl bg-soft p-4">
+                        <PartsPicker off={parts.off} onChange={(off) => setParts({ id: c.id, off })} />
+                        <button type="button" disabled={!!busy} onClick={() => void saveParts(c)} className={`${btn} mt-4 bg-primary text-on-primary`} data-testid="parts-save">
+                          {busy === `parts:${c.id}` ? "Saving…" : "Save"}
+                        </button>
+                      </div>
+                    )}
                   </li>
                 );
               })}

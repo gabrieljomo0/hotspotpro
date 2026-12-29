@@ -10,18 +10,22 @@ export type Installer = { id: string; name: string; business?: string; phone: st
 
 /** Where an installer applies, inside their HotspotPro account. */
 export const APPLY_PATH = "/dashboards/client-sites/certified";
+/** Where an installer makes invoices, inside their account: they make one (or sign in) first. */
+export const INVOICE_HREF = `/login?mode=register&next=${encodeURIComponent("/dashboards/invoices?new=1")}`;
 export const REGISTER_HREF = `/login?mode=register&next=${encodeURIComponent(APPLY_PATH)}`;
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
 const waNumber = (n: string) => { const d = n.replace(/[^0-9]/g, ""); return d.startsWith("0") ? `233${d.slice(1)}` : d; };
 
-export function useInstallers(): Installer[] | null {
-  const [list, setList] = useState<Installer[] | null>(null);
+type Found = { installers: Installer[]; invoices?: boolean };
+export const useInstallers = (): Installer[] | null => useInstallerPage()?.installers ?? null;
+function useInstallerPage(): Found | null {
+  const [list, setList] = useState<Found | null>(null);
   useEffect(() => {
     let live = true;
     fetch("/api/installers", { cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<{ installers: Installer[] }>) : { installers: [] }))
+      .then((r) => (r.ok ? (r.json() as Promise<Found>) : { installers: [] }))
       .catch(() => ({ installers: [] }))
-      .then((d) => { if (live) setList(d.installers); });
+      .then((d) => { if (live) setList(d); });
     return () => { live = false; };
   }, []);
   return list;
@@ -81,8 +85,9 @@ export function InstallerFinder({ list, most }: { list: Installer[]; most?: numb
 
 /** The landing page's part: find one near you, or apply to be listed. */
 export function LandingInstallers() {
-  const list = useInstallers();
-  if (!list) return null;
+  const page = useInstallerPage();
+  if (!page) return null;
+  const list = page.installers;
   return (
     <section id="installers" className="scroll-mt-20 bg-surface py-16" data-testid="landing-installers">
       <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
@@ -91,7 +96,10 @@ export function LandingInstallers() {
             <h2 className="text-3xl font-black tracking-tight md:text-4xl">{list.length ? "Find an installer near you" : "Are you an installer?"}</h2>
             <p className="mt-2 max-w-2xl text-muted">{list.length ? "Checked by our team. Call one to set up your WiFi." : "Apply to be listed here. Once our team has checked you, people near you can call you to set up their WiFi."}</p>
           </div>
-          <Link href={REGISTER_HREF} className="inline-flex items-center rounded-lg border border-line-strong bg-surface px-5 py-3 text-sm font-bold hover:bg-soft" data-testid="landing-installer-apply">Apply as an installer</Link>
+          <div className="flex flex-wrap gap-3">
+            {page.invoices && <Link href={INVOICE_HREF} className="inline-flex items-center rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover" data-testid="landing-invoice">Create invoice</Link>}
+            <Link href={REGISTER_HREF} className="inline-flex items-center rounded-lg border border-line-strong bg-surface px-5 py-3 text-sm font-bold hover:bg-soft" data-testid="landing-installer-apply">Apply as an installer</Link>
+          </div>
         </div>
         <InstallerFinder list={list} most={6} />
       </div>

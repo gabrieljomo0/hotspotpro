@@ -10,7 +10,7 @@ import { useDashboardScope } from "./useDashboardScope";
 import { inPeriod, periodLabel, periodQuery, periodWindow, type RevenuePeriod } from "../agents/directory/revenuePeriod";
 import { saleTimeMs } from "../agents/agentLedger";
 import { isoDay } from "../routers/detail/PeriodPicker";
-import { staffMenu, useMe } from "../shared/useMe";
+import { keptBack, staffMenu, useMe } from "../shared/useMe";
 
 /** The Vouchers page, showing the vouchers sold in the dashboard's period: for a system user without the Revenue pages. */
 function soldVouchersHref(period: RevenuePeriod, nowMs = Date.now()) {
@@ -55,7 +55,8 @@ export function RevenueStatCard() {
   const { dashboardPeriod, packages, pppoeCustomers } = useDashboard();
   // Only the vouchers inside the dashboard filter (everything, by default).
   const { sales, scope } = useDashboardScope();
-  const noRevenuePage = staffMenu(useMe()).hide.has("Revenue");
+  const me = useMe();
+  const noRevenuePage = staffMenu(me).hide.has("Revenue") || keptBack(me, "/dashboards/revenue");
   const picked = { site: scope.siteId, router: scope.routerIp, agent: scope.agentId };
   const boughtHref = `/dashboards/revenue?${new URLSearchParams({ tab: "vouchers", ...periodQuery(dashboardPeriod), ...Object.fromEntries(Object.entries(picked).flatMap(([k, v]) => (v ? [[k, v]] : []))) })}`;
   const label = `Revenue · ${periodLabel(dashboardPeriod)}`;

@@ -489,9 +489,9 @@ const NETWORK_KEYS = new Set([
   "routers", "businessLocations", "accessPoints", "ipBindings", "masterPortal", "captivePortalConfigs", "routerConfigs", "hotspotSettings",
   "routerSettings", "routerCleanup", "userConnectionState", "routerAlertState",
 ]);
-const PACKAGE_KEYS = new Set(["packages", "deletedPackages", "packageTemplates"]);
-const VOUCHER_KEYS = new Set(["vouchers", "voucherBatches", "voucherPresets", "voucherTrash", "voucherCleanup"]);
-const AGENT_KEYS = new Set(["agents", "agentCollections", "agentPayments", "approvalRequests"]);
+export const PACKAGE_KEYS = new Set(["packages", "deletedPackages", "packageTemplates"]);
+export const VOUCHER_KEYS = new Set(["vouchers", "voucherBatches", "voucherPresets", "voucherTrash", "voucherCleanup"]);
+export const AGENT_KEYS = new Set(["agents", "agentCollections", "agentPayments", "approvalRequests"]);
 /** Router actions without set-up rights: helping customers, and sending what is sold to the router. */
 const SUPPORT_ACTIONS = new Set(["kick-user", "block-user", "unblock-user"]);
 const SELLING_ACTIONS = new Set(["sync-packages", "sync-vouchers", "sync-files", "push-to-router", "sync-time"]);

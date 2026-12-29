@@ -16,16 +16,17 @@ import { loyaltyFor, rewardsOn } from "@/server/loyalty";
 /** Pictures get their own address (see /api/portal/image), so the settings stay small and the page opens quickly. */
 function withPictureLinks(design: ReturnType<typeof portalDesign>, token: string | null) {
   if (!token) return design;
-  const link = (kind: string, data: string) => {
+  const link = (kind: string, data: string, id = "") => {
     if (!data) return "";
     let hash = data.length;
     for (let i = 0; i < data.length; i += 7) hash = (hash * 33 + data.charCodeAt(i)) >>> 0;
-    return `/api/portal/image?rt=${encodeURIComponent(token)}&kind=${kind}&v=${hash.toString(36)}`;
+    return `/api/portal/image?rt=${encodeURIComponent(token)}&kind=${kind}${id ? `&id=${id}` : ""}&v=${hash.toString(36)}`;
   };
   return {
     ...design,
     logoImage: link("logo", design.logoImage),
     backgroundImage: link("background", design.backgroundImage),
+    adverts: design.adverts.map((a) => ({ ...a, image: link("ad", a.image, a.id) })),
     advert: design.advert ? { ...design.advert, image: link("advert", design.advert.image) } : null,
   };
 }

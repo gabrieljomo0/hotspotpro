@@ -6,7 +6,7 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const design = portalDesign(params.get("rt"), null);
   const kind = params.get("kind");
-  const data = kind === "logo" ? design.logoImage : kind === "background" ? design.backgroundImage : kind === "advert" ? design.advert?.image : "";
+  const data = kind === "logo" ? design.logoImage : kind === "background" ? design.backgroundImage : kind === "advert" ? design.advert?.image : kind === "ad" ? design.adverts.find((a) => a.id === params.get("id"))?.image : "";
   const match = data ? /^data:(image\/(?:png|jpe?g|webp|gif));base64,(.+)$/.exec(data) : null;
   if (!match) return new Response("Not found", { status: 404 });
   return new Response(new Uint8Array(Buffer.from(match[2], "base64")), {

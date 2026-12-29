@@ -497,6 +497,43 @@ export const DOCUMENTATION: DocCategory[] = [
     ],
   },
   {
+    id: "invoices",
+    title: "Invoices & Adverts",
+    sections: [
+      {
+        id: "own-invoices",
+        title: "Invoices for your own customers",
+        summary: "Main → Invoices: your own business name, logo and phone numbers on an invoice for your customer.",
+        feature: "invoices",
+        points: [
+          "Fill in your details once. They go on every invoice; Edit details changes them.",
+          "Pick from Shop adds items with a click. You can change every price, and type items of your own, such as labour.",
+          "PDF downloads the invoice. Send shares the PDF from a phone, or writes the invoice on WhatsApp from a computer.",
+        ],
+      },
+      {
+        id: "portal-adverts",
+        title: "Adverts on your captive portal",
+        summary: "Settings → Adverts: up to five adverts above the login, on all your routers or the ones you pick.",
+        feature: "portal-ads",
+        points: [
+          "An advert has words, a picture or both, and can have a last day. More than one take turns.",
+          "HotspotPro's adverts show on your captive portal only if you switch them on there. They are off until you do.",
+        ],
+      },
+      {
+        id: "client-sites-parts",
+        title: "Client Sites: what the client can use",
+        summary: "Client Sites → What they can use: give the client the full business, or a simple one like an agent's.",
+        feature: "client-sites",
+        points: [
+          "Configuration always stays with you. When you open the client's dashboard you have it; they do not.",
+          "Their payments, subscription and support access always stay with them.",
+        ],
+      },
+    ],
+  },
+  {
     id: "loyalty",
     title: "Loyalty",
     sections: [

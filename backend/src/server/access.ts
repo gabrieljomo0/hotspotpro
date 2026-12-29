@@ -7,7 +7,8 @@
 import { dropUnpaidVouchers } from "./accessGate";
 import { hashPassword, type Session } from "./auth";
 import { findPackageByName, priceOf } from "./packages";
-import { addAudit, currentTenantId, getState, setState, tenantData } from "./store";
+import { addAudit, currentTenantId, getState, getTenant, setState, tenantData } from "./store";
+import { clientKeyLocked } from "./installerAccess";
 import { loyaltyKey } from "./loyalty";
 import { keepSignIns } from "./agentSignIns";
 import { agentScope, filterByScope, filterForStaff, mergeByScope, mergeForStaff, staffCanRead, staffCanWrite, giveNewRoutersTo, staffConfigures, staffOf, staffRoleOf } from "./staff";
@@ -218,6 +219,7 @@ type Row = Record<string, unknown> & { id?: string };
 
 export function canRead(session: Session, key: string) {
   if (key === "devicePhotos") return false; // pictures: one at a time through /api/routers/device-photo
+  if (key === "portalAds" || key === "ownInvoices") return false; // read through /api/business/adverts and /invoices
   if (key === "greetingSends") return false; // holds hidden numbers of online buyers: read through /api/greetings
   if (session.st) {
     const staff = staffOf(session);
@@ -227,10 +229,12 @@ export function canRead(session: Session, key: string) {
 }
 
 /** Written by the server only: past sales, points and the network map (/api/routers/map). */
-const SERVER_ONLY = new Set(["salesHistory", "loyaltyPoints", "networkMap", "devicePhotos", "stockAlertState", "freeTrials", "agentVoucherAlertLog", "unusedVouchers", "runningOut", "greetingSends", "greetingAuto", "portalWish", "offerOptOuts", "wifiReach", "ownerTexts", "subscriptionTexted"]);
+const SERVER_ONLY = new Set(["portalAds", "ownInvoices", "salesHistory", "loyaltyPoints", "networkMap", "devicePhotos", "stockAlertState", "freeTrials", "agentVoucherAlertLog", "unusedVouchers", "runningOut", "greetingSends", "greetingAuto", "portalWish", "offerOptOuts", "wifiReach", "ownerTexts", "subscriptionTexted"]);
 
 export function canWrite(session: Session, key: string) {
   if (SERVER_ONLY.has(key)) return false;
+  // A business set up for its owner: Configuration, and what the installer kept back.
+  if (session.role === "admin" && !session.via && !session.sup && clientKeyLocked(getTenant(session.tid ?? ""), key)) return false;
   if (session.st) {
     const staff = staffOf(session);
     return !!staff && staffCanWrite(staff, key);

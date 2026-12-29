@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isDenied, requireSuper } from "@/server/superGuard";
-import { addAudit } from "@/server/store";
+import { acceptsPlatformAds } from "@/server/portalAds";
+import { addAudit, listTenants } from "@/server/store";
 import {
   allAnnouncements, clean, createAnnouncement, deleteAnnouncement, isLive, updateAnnouncement, type AnnouncementInput,
 } from "@/server/announcements";
@@ -14,7 +15,7 @@ export async function GET(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
   const now = Date.now();
-  return NextResponse.json({ announcements: allAnnouncements().map((a) => ({ ...a, live: isLive(a, now) })) });
+  return NextResponse.json({ announcements: allAnnouncements().map((a) => ({ ...a, live: isLive(a, now) })), adsAccepted: listTenants().filter((t) => acceptsPlatformAds(t.id)).map((t) => t.name) });
 }
 
 export async function POST(request: Request) {

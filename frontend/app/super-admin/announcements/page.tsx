@@ -89,7 +89,7 @@ function status(a: Announcement) {
 }
 
 export default function AnnouncementsPage() {
-  const { data, error, reload } = useApi<{ announcements: Announcement[] }>("/api/super/announcements", 30000);
+  const { data, error, reload } = useApi<{ announcements: Announcement[]; adsAccepted?: string[] }>("/api/super/announcements", 30000);
   const { data: tenantsData } = useApi<{ tenants: { id: string; name: string; tag: string }[] }>("/api/super/tenants");
   const [pickQuery, setPickQuery] = useState("");
 
@@ -289,6 +289,12 @@ export default function AnnouncementsPage() {
             ))}
           </div>
         </fieldset>
+
+        {form.kind === "advert" && form.onPortals && (
+          <p className="mt-4 rounded-lg bg-soft p-3 text-sm text-ink-2" data-testid="ann-ads-accepted">
+            On captive portals an advert shows only where the owner accepted HotspotPro adverts: {data?.adsAccepted?.length ? data.adsAccepted.join(", ") : "nobody yet"}.
+          </p>
+        )}
 
         {(form.onDashboards || form.onPortals) && (
           <fieldset className="mt-6">

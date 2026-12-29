@@ -360,6 +360,8 @@ export const navigationGroups: NavigationGroup[] = [
       // Agents, with everything about agents (overview, revenue, SMS & email,
       // applications…) inside its page as tabs.
       { label: "Agents", icon: Users, href: "/dashboards/agents" },
+      // Invoices for their own customers: mostly installers (a New feature until released).
+      { label: "Invoices", icon: ReceiptText, href: "/dashboards/invoices" },
       // Greetings and offers by SMS (hidden when the super admin switched it off).
       { label: "Wish Customers", icon: PartyPopper, href: "/dashboards/greetings" },
     ],

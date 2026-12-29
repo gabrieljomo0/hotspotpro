@@ -17,11 +17,13 @@ function current(sub: string): Profile {
   const region = (getState("region")?.value ?? {}) as { country?: string };
   const saved = (getState("businessProfile")?.value ?? {}) as { completedAt?: string; location?: string; needed?: boolean };
   const account = listAccounts().find((a) => a.id === sub);
+  const tenant = getTenant(currentTenantId() ?? "");
   const routers = getState("routers")?.value;
   const hasRouters = Array.isArray(routers) && routers.length > 0;
   return {
     name: account?.name ?? "",
-    businessName: branding.businessName ?? account?.businessName ?? "",
+    // A client whose installer already named the business finds that name filled in.
+    businessName: (tenant?.installerId && (!branding.businessName || branding.businessName === "HotspotPro") ? tenant.name : branding.businessName) ?? account?.businessName ?? "",
     country: region.country ?? "",
     location: saved.location ?? branding.address ?? "",
     email: account?.email ?? "",

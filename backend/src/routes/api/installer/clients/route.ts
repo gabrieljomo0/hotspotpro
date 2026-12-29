@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createAccountWithBusiness } from "@/server/auth";
+import { cleanClientOff } from "@/server/installerAccess";
 import { clientsOf, clientSummary, isResponse, requireInstaller } from "@/server/installers";
 import { addAudit, findAccountByEmail, findAccountByPhone, getTenant, listAccounts, saveAccount, updateTenant } from "@/server/store";
 
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
   );
 }
 
-//   POST { clientName, clientPhone, businessName, clientEmail? }
+//   POST { clientName, clientPhone, businessName, clientEmail?, off? }
 export async function POST(request: Request) {
   const session = requireInstaller(request);
   if (isResponse(session)) return session;
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
     role: "admin",
   });
   saveAccount({ ...owner, passwordPending: true });
-  updateTenant(owner.tenantId, { installerId: session.sub, handover: "setup", support: null });
+  updateTenant(owner.tenantId, { installerId: session.sub, handover: "setup", support: null, clientOff: cleanClientOff(body.off) ?? [] });
   addAudit({
     type: "installer-client-created",
     text: `Installer ${session.email} started setting up "${businessName}" for ${clientName}`,

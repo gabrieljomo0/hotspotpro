@@ -8,6 +8,7 @@ import {
   Ban,
   CreditCard,
   Link2,
+  Megaphone,
   MessageSquare,
   Settings,
   Shield,
@@ -15,7 +16,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { isClientView, staffSettingsTab, useMe } from "@/components/dashboard/shared/useMe";
+import { canUse } from "@/components/dashboard/shared/features";
+import { noConfiguration, staffSettingsTab, useMe } from "@/components/dashboard/shared/useMe";
 
 type Tab = { key: string; label: string; icon: LucideIcon; href?: string };
 
@@ -27,6 +29,7 @@ const TABS: Tab[] = [
   { key: "sms", label: "Messages & alerts", icon: MessageSquare },
   { key: "security", label: "Security", icon: Shield },
   // Websites the WiFi customers may not open (and the adult filter).
+  { key: "adverts", label: "Adverts", icon: Megaphone },
   { key: "site-blocking", label: "Site blocking", icon: Ban },
   { key: "sites", label: "Sites", icon: Link2 },
 ];
@@ -37,9 +40,9 @@ const LOCKED = new Set(["domain", "sites", "hotspot", "captive-portal"]);
 /** Settings title, one row of tabs, then the chosen page. */
 export function SettingsTabs({ activeTab, children }: { activeTab: string; children?: ReactNode; showTitle?: boolean }) {
   const me = useMe();
-  const client = isClientView(me) || !!me?.managed;
+  const client = noConfiguration(me);
   const tabs = [
-    ...TABS.filter((t) => !(client && LOCKED.has(t.key)) && staffSettingsTab(me, t.key)),
+    ...TABS.filter((t) => (t.key !== "adverts" || canUse(me, "portal-ads")) && !(client && LOCKED.has(t.key)) && staffSettingsTab(me, t.key)),
     // "Support access" is only for a business someone set up for this owner.
     ...(me?.managed ? [{ key: "support-access", label: "Support access", icon: Wrench }] : []),
   ];

@@ -17,6 +17,10 @@ export type Me = {
   greets?: boolean;
   /** A business that someone set up and handed over to this owner: no Client Sites or Configuration. */
   managed?: boolean;
+  /** The same business, for somebody its owner added. */
+  setUpFor?: boolean;
+  /** What the person who set it up kept back from the owner. */
+  clientOff?: ClientPart[];
   /** Name of the person who set up and looks after a managed business. */
   managedBy?: string | null;
   installer?: { id: string; name: string; home?: string };
@@ -34,6 +38,8 @@ export type Me = {
   };
 };
 
+export type ClientPart = "vouchers" | "packages" | "customers" | "agents" | "money" | "network";
+
 let cached: Promise<Me | null> | null = null;
 
 export function loadMe(): Promise<Me | null> {
@@ -47,11 +53,29 @@ export function loadMe(): Promise<Me | null> {
 
 /**
  * The client's own view of a business: its owner after handover, or the person who built it while
- * they are inside it (they see exactly what the client sees, without Configuration or Client Sites).
+ * they are inside it (the client's theme, no Client Sites). The builder does keep Configuration: see noConfiguration.
  */
 export function isClientView(me: Me | null | undefined) {
   return !!me?.managed || !!me?.installerView;
 }
+
+/** A business that was set up for its owner: they (and the people they add) never have Configuration. */
+export const noConfiguration = (me: Me | null | undefined) => !!me?.managed || !!me?.setUpFor;
+
+/** Pages of each part the installer can keep back. The subscription, payments and support access always stay with the owner. */
+const PART_PAGES: Record<ClientPart, string[]> = {
+  vouchers: ["/dashboards/vouchers"],
+  packages: ["/dashboards/packages"],
+  customers: ["/dashboards/users", "/dashboards/active-users", "/dashboards/active-sessions"],
+  agents: ["/dashboards/agents"],
+  money: ["/dashboards/revenue", "/dashboards/transactions", "/dashboards/analytics", "/dashboards/point-of-sale", "/dashboards/orders", "/dashboards/marketing-transactions", "/dashboards/top-sellers", "/dashboards/reports"],
+  network: ["/dashboards/my-network", "/dashboards/configuration/pause-internet"],
+};
+/** A page the installer kept back from this client. */
+export const keptBack = (me: Me | null | undefined, href: string | undefined) => {
+  const path = (href ?? "").split(/[?#]/)[0]!;
+  return !!me?.clientOff?.some((part) => PART_PAGES[part]?.some((base) => path === base || path.startsWith(`${base}/`)));
+};
 
 /**
  * Menu sections a system user's role does not use (the server refuses those actions anyway).

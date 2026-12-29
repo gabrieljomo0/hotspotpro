@@ -7,7 +7,7 @@ import { pipeline } from "node:stream/promises";
 import { routeTable, type RouteEntry } from "./routeTable";
 import { sessionFromRequest } from "../server/auth";
 import { tenantForRequest } from "../server/tenancy";
-import { clientBlock, installerBlock, isHandedOverClient } from "../server/installerAccess";
+import { clientBlock, clientOffOf, installerBlock, isHandedOverClient } from "../server/installerAccess";
 import { actorOf, noteAction } from "../server/activity";
 import { getTenant, withActor, withTenant } from "../server/store";
 import { staffBlock, staffOf, staffQueryRouterBlock } from "../server/staff";
@@ -148,7 +148,7 @@ export async function handleHttp(req: IncomingMessage, res: ServerResponse): Pro
       session?.via === "installer"
         ? installerBlock(session.ro ? "view" : "edit", method, url.pathname)
         : session?.role === "admin" && !session.sup && session.tid && isHandedOverClient(getTenant(session.tid))
-          ? clientBlock(method, url.pathname, url.pathname === "/api/routers/jobs" && body ? safeJson(body) : undefined) // the owner of a business that was set up for them
+          ? clientBlock(method, url.pathname, url.pathname === "/api/routers/jobs" && body ? safeJson(body) : undefined, clientOffOf(getTenant(session.tid))) // the owner of a business that was set up for them
           : null;
     if (installerRefusal) {
       response = Response.json({ message: installerRefusal, installer: true }, { status: 403 });

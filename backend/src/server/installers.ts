@@ -45,6 +45,7 @@ export function clientSummary(tenant: TenantRecord, now = Date.now()) {
     clientSignedIn: !!owner && !owner.passwordPending,
     support: support ? { mode: support.mode, untilMs: support.untilMs } : null,
     supportRequestedAt: tenant.supportRequestedAt ?? null,
+    off: tenant.clientOff ?? [],
   };
 }
 

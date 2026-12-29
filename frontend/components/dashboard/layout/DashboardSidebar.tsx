@@ -24,7 +24,7 @@ import { navigationGroups, clientNetworkGroup } from "../data/dashboard-data";
 import { canUse, featureOfHref, featureOfSection, isTesting, useOwnerPreview } from "../shared/features";
 import { useDashboard } from "../context/DashboardContext";
 import { ThemePicker } from "./ThemePicker";
-import { isClientView, staffMenu, useMe } from "../shared/useMe";
+import { isClientView, keptBack, noConfiguration, staffMenu, useMe } from "../shared/useMe";
 
 export function DashboardSidebar({
   mobileOpen,
@@ -149,7 +149,8 @@ export function DashboardSidebar({
               })
               // A business someone set up for this owner: no Client Sites, and "My Network" instead of Configuration.
               .filter((group) => !(isClientView(me) && group.title === "Client Sites"))
-              .map((group) => (isClientView(me) && group.title === "Configuration" ? clientNetworkGroup : group))
+              .map((group) => (noConfiguration(me) && group.title === "Configuration" ? clientNetworkGroup : group))
+              .map((group) => (me?.clientOff?.length ? { ...group, items: group.items.filter((item) => !keptBack(me, item.href)) } : group))
               // A system user: only the sections their role uses.
               .filter((group) => !staffMenu(me).hide.has(group.title))
               .map((group) =>

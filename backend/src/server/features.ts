@@ -6,7 +6,7 @@ import type { Session } from "./auth";
 import { currentTenantId, getTenant, listAccounts, platformSettings, setPlatformSettings } from "./store";
 
 /** Every switchable feature. Keep in step with frontend/components/dashboard/shared/features.ts. */
-export const FEATURE_KEYS = ["virtual-gateway", "analysis", "marketing", "client-sites", "isp-subscription", "arkesel-sms", "network-map", "tplink-cudy", "found-aps", "ip-binding", "rewards", "voucher-move", "running-out", "device-page", "slow-down", "more-sms", "buy-sms"] as const;
+export const FEATURE_KEYS = ["virtual-gateway", "analysis", "marketing", "client-sites", "isp-subscription", "arkesel-sms", "network-map", "tplink-cudy", "found-aps", "ip-binding", "rewards", "voucher-move", "running-out", "device-page", "slow-down", "more-sms", "buy-sms", "invoices", "portal-ads"] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
 export type FeatureState = {

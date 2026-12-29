@@ -105,13 +105,32 @@ export function RewardOffer({ token, mac, onCode }: { token: string | null; mac:
   );
 }
 
+/** The business's adverts. More than one: they take turns. */
 export function PortalAdvert() {
-  const { advert } = useContext(PortalBrandingContext);
-  if (!advert) return null;
+  const { advert, adverts } = useContext(PortalBrandingContext);
+  const all = [...(advert ? [advert] : []), ...(adverts ?? [])];
+  const count = all.length;
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    if (count < 2) return;
+    const timer = window.setInterval(() => setTurn((n) => n + 1), 6000);
+    return () => window.clearInterval(timer);
+  }, [count]);
+  const now = all[turn % Math.max(1, count)];
+  if (!now) return null;
   return (
     <div className="overflow-hidden rounded-xl bg-soft text-center" data-testid="portal-advert">
-      {advert.image && <img src={advert.image} alt={advert.text || "Advert"} className="max-h-56 w-full object-cover" />}
-      {advert.text && <p className="px-3 py-3 text-sm font-semibold text-ink">{advert.text}</p>}
+      {now.image && <img src={now.image} alt={now.text || "Advert"} className="max-h-56 w-full object-cover" />}
+      {now.text && <p className="px-3 py-3 text-sm font-semibold text-ink">{now.text}</p>}
+      {count > 1 && (
+        <div className="flex justify-center gap-1 pb-1">
+          {all.map((_, i) => (
+            <button key={i} type="button" aria-label={`Advert ${i + 1}`} aria-current={i === turn % count} onClick={() => setTurn(i)} className="p-1.5">
+              <span className={`block h-1.5 w-1.5 rounded-full ${i === turn % count ? "bg-ink" : "bg-line-strong"}`} />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

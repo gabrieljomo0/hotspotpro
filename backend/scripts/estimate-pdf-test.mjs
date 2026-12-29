@@ -32,6 +32,16 @@ check("brackets and backslashes in a name are safe", one.includes("Test \\(Custo
 check("every part is where the file says it is", sound(one));
 const long = await bytes({ ...base, lines: Array.from({ length: 70 }, (_, i) => ({ item: `Item ${i + 1}`, qty: 1, unit: "piece", price: 10, total: 10 })) });
 check("a long list goes on to more pages, with every item", !long.includes("/Count 1 ") && sound(long) && long.includes("(Item 70)") && long.includes("Page 2 of"));
+const { invoicePdf, invoiceText } = await load("../frontend/lib/invoicePdf.ts");
+const mine = { business: "Kojo Networks", name: "Kojo", phones: ["0240000001", "0200000002"], email: "", address: "Kumasi", logo: "", payTo: "MoMo 0240000001", currency: "GHS" };
+const own = { id: "x", number: "INV-0007", date: "2026-12-29", customer: "Ama", phone: "0240000003", place: "Tema", lines: [{ item: "MikroTik hAP ax2", qty: 2, price: 1500 }, { item: "Labour", qty: 1, price: 300 }], discount: 100, total: 3200, note: "50% first" };
+const logo = { data: "\xff\xd8\xff\x00\xd9", width: 200, height: 100 };
+const invoice = Buffer.from(await invoicePdf(own, mine, logo).arrayBuffer()).toString("latin1");
+check("an own invoice: their name, both numbers, logo and the discount", sound(invoice) && ["(Kojo Networks)", "0240000001  /  0200000002".replace("  /  ", " / "), "(INV-0007)", "GHS 3,300.00", "GHS 3,200.00", "(MoMo 0240000001)", "/DCTDecode"].every((t) => invoice.includes(t)), invoice.slice(0, 1500));
+check("only the small line at the foot is ours", invoice.split("HotspotPro").length === 2 && invoice.includes("(Powered by HotspotPro - hotspotpro.jomolin.com)"));
+const longOwn = Buffer.from(await invoicePdf({ ...own, lines: Array.from({ length: 60 }, (_, i) => ({ item: `Row ${i + 1}`, qty: 1, price: 1 })) }, mine).arrayBuffer()).toString("latin1");
+check("a long own invoice: every row, and the line on every page", sound(longOwn) && longOwn.includes("(Row 60)") && longOwn.split("Powered by").length - 1 === Number(/\/Count (\d+)/.exec(longOwn)[1]));
+check("the same in words for WhatsApp", ["*Kojo Networks*", "2 x MikroTik hAP ax2: GHS 3,000.00", "*Total: GHS 3,200.00*"].every((t) => invoiceText(own, mine).includes(t)));
 globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {}, scale() {}, fillText() {} }), toDataURL: () => `data:image/jpeg;base64,${Buffer.from([255, 216, 255, 0, 217]).toString("base64")}` }) };
 const other = await bytes({ ...base, name: "Иван" });
 check("a page with another alphabet is put in as a picture", sound(other) && other.includes("/DCTDecode") && other.includes("/P Do"));

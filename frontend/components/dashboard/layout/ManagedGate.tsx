@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 
-import { isClientView, useMe } from "@/components/dashboard/shared/useMe";
+import { isClientView, keptBack, noConfiguration, useMe } from "@/components/dashboard/shared/useMe";
 import { canUse, featureOfPath, isTesting, setOwnerPreview, useOwnerPreview } from "@/components/dashboard/shared/features";
 
 const KEPT = [
@@ -59,7 +59,19 @@ export function ManagedGate({ children }: { children: ReactNode }) {
       </button>
     </div>
   );
-  if (!isClientView(me) || !KEPT.some((base) => under(path, base)) || OPEN.some((base) => under(path, base)))
+  if (keptBack(me, path)) {
+    return (
+      <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-line bg-surface p-8 text-center" data-testid="kept-back">
+        <p className="text-lg font-bold text-ink">Looked after for you</p>
+        <p className="mt-2 text-sm text-muted">{me?.managedBy || "The person who set up your business"} takes care of this part. Ask them if you need it.</p>
+        <Link href="/dashboards" className="mt-5 inline-block rounded-xl border border-line px-4 py-2 text-sm font-bold text-ink-2">
+          Back to dashboard
+        </Link>
+      </section>
+    );
+  }
+  // The person who set it up works on Configuration; only their client does not have it.
+  if (!(under(path, "/dashboards/client-sites") ? isClientView(me) || noConfiguration(me) : noConfiguration(me)) || !KEPT.some((base) => under(path, base)) || OPEN.some((base) => under(path, base)))
     return (
       <>
         {testing}
@@ -67,7 +79,6 @@ export function ManagedGate({ children }: { children: ReactNode }) {
       </>
     );
   const config = !path.startsWith("/dashboards/client-sites");
-  const builder = !me?.managed; // the person who built it, looking at the client's view
   return (
     <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-line bg-surface p-8 text-center" data-testid="managed-gate">
       <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-on-primary">
@@ -75,14 +86,12 @@ export function ManagedGate({ children }: { children: ReactNode }) {
       </div>
       <p className="text-lg font-bold text-ink">{config ? "Configuration is handled for you" : "Client Sites is not part of this account"}</p>
       <p className="mt-2 text-sm text-muted">
-        {builder
-          ? "You are seeing this business the way its client sees it, so Configuration is not shown here."
-          : config
+        {config
           ? "The person who set up your business looks after router settings, sites, the hotspot and the login page. You can still see your routers, reboot them and manage users in My Network. If something needs changing, turn on Support access so they can do it."
           : "This business was set up for you. Everything else, including agents, packages and vouchers, is yours to run."}
       </p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
-        {config && !builder && (
+        {config && me?.managed && (
           <Link href="/dashboards/settings/support-access" className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary">
             Open Support access
           </Link>

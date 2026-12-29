@@ -8,6 +8,7 @@
 //  - Never, whatever the access: the owner's password and account, online-access payments,
 //    payment and staff settings, wiping data, or the help-access switch itself (see adapter.ts).
 
+import { AGENT_KEYS, PACKAGE_KEYS, VOUCHER_KEYS } from "./staff";
 import { getTenant, listAccounts, type TenantRecord } from "./store";
 
 export type InstallerMode = "edit" | "view";
@@ -58,7 +59,46 @@ const CLIENT_LOCKED_KEYS = new Set([
 ]);
 const CONFIG_MESSAGE = "Configuration is done by the person who set up your business. Turn on Support access in Settings so they can do it.";
 
-export function clientBlock(method: string, pathname: string, body?: unknown): string | null {
+/** What the installer may give or keep back. Configuration is not here: it is never the client's. Payments, support
+ *  access and the subscription are not here either: those always stay with the owner. */
+export const CLIENT_PERM_NAMES = {
+  vouchers: "Vouchers", packages: "Packages and prices", customers: "Active users", agents: "Agents", money: "Revenue and reports", network: "Routers and passwords",
+} as const;
+export type ClientPerm = keyof typeof CLIENT_PERM_NAMES;
+const CLIENT_PERMS = Object.keys(CLIENT_PERM_NAMES) as ClientPerm[];
+/** The parts to keep back, tidied. Null when it is not a list, or nothing would be left. */
+export function cleanClientOff(v: unknown): ClientPerm[] | null {
+  if (!Array.isArray(v)) return null;
+  const off = CLIENT_PERMS.filter((p) => v.includes(p));
+  return off.length < CLIENT_PERMS.length ? off : null;
+}
+/** What the owner of this business (and the people they add) cannot use. Nothing, unless it was set up for them. */
+export const clientOffOf = (tenant: TenantRecord | null | undefined): ClientPerm[] => (isHandedOverClient(tenant) ? tenant?.clientOff ?? [] : []);
+
+/** A saved list that belongs to a part the installer kept back, or to Configuration. */
+export function clientKeyLocked(tenant: TenantRecord | null | undefined, key: string): boolean {
+  if (!isHandedOverClient(tenant)) return false;
+  const off = clientOffOf(tenant);
+  return CLIENT_LOCKED_KEYS.has(key)
+    || (off.includes("vouchers") && VOUCHER_KEYS.has(key)) || (off.includes("packages") && PACKAGE_KEYS.has(key)) || (off.includes("agents") && AGENT_KEYS.has(key));
+}
+const OFF_MESSAGE = "This part is looked after by the person who set up your business. Ask them if you need it.";
+const JOB_PERM: Record<string, ClientPerm> = { reboot: "network", "kick-user": "customers", "block-user": "customers", "unblock-user": "customers" };
+
+function offBlock(method: string, pathname: string, body: unknown, off: ClientPerm[]): boolean {
+  if (!off.length) return false;
+  const reading = method === "GET" || method === "HEAD";
+  if (off.includes("money") && /^\/api\/(payments|reports)(\/|$)/.test(pathname) && !/^\/api\/payments\/(info|paystack-check)(\/|$)/.test(pathname)) return true;
+  if (reading) return false;
+  if (off.includes("vouchers") && /^\/api\/vouchers(\/|$)/.test(pathname)) return true;
+  if (off.includes("customers") && /^\/api\/customers(\/|$)/.test(pathname)) return true;
+  if (off.includes("agents") && /^\/api\/(agents|payouts)(\/|$)/.test(pathname)) return true;
+  const job = pathname === "/api/routers/jobs" ? JOB_PERM[String((body as { action?: unknown } | undefined)?.action)] : undefined;
+  return !!job && off.includes(job);
+}
+
+export function clientBlock(method: string, pathname: string, body?: unknown, off: ClientPerm[] = []): string | null {
+  if (offBlock(method, pathname, body, off)) return OFF_MESSAGE;
   if (/^\/api\/installer(\/|$)/.test(pathname)) return "Client Sites is not part of a business that was set up for you.";
   if (method === "POST" && (pathname === "/api/provision" || pathname === "/api/routers/winbox-arm")) return CONFIG_MESSAGE;
   const key = method === "PUT" ? pathname.match(/^\/api\/state\/([^/]+)$/)?.[1] : undefined;

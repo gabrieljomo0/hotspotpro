@@ -7,6 +7,7 @@
 import { findRouterByToken, portalOrigin, publicOrigin, routerForToken } from "./provision";
 import { getState, currentPoweredByOverride, currentTenantIsPro } from "./store";
 import { loginDnsFromName, optionalRos } from "./routeros";
+import { adsOn } from "./portalAds";
 import { SITE_ADDRESS } from "./siteAddress";
 import { lockedContact, portalContact } from "./supportContact";
 
@@ -170,6 +171,8 @@ export function portalDesign(token: string | null, routerIp: string | null) {
     voucherPlace: words(config.physicalVoucherLocation, 200),
     showFeedback: config.showFeedbackButton === true,
     advert: config.adsEnabled === true && (words(config.adText, 160) || image(config.adImageDataUrl)) ? { text: words(config.adText, 160), image: image(config.adImageDataUrl) } : null,
+    // Settings -> Adverts: the business's own, on this router. They come after the one above.
+    adverts: adsOn(router?.ip ?? routerIp).map((a) => ({ id: a.id, text: words(a.text, 160), image: image(a.image) })),
     // Page language for the portal's built-in words (the owner's own text is shown as typed).
     language: ["English", "French", "Swahili", "Twi", "Hausa"].includes(String(config.portalLanguage)) ? String(config.portalLanguage) : "English",
   };

@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import { listTenants, platformSettings, setPlatformSettings, type AnnouncementRecord } from "./store";
 import { countryOfZone, holidaySettings, holidaysNow } from "./holidays";
 import { liveWish } from "./greetings";
+import { acceptsPlatformAds } from "./portalAds";
 import { region } from "./region";
 import { DATA_IMAGE, MAX_DATA_IMAGE } from "./siteSettings";
 import { GREETING_VIDEO_PATH } from "./supabaseRemote";
@@ -85,8 +86,10 @@ export function liveFor(audience: Audience, tenantId?: string | null, zone?: str
 }
 
 function postedFor(audience: Audience, tenantId?: string | null) {
+  // Our adverts show on a business's own login page only when its owner accepted them (Settings → Adverts).
+  const noAds = audience === "portal" && !acceptsPlatformAds(tenantId);
   return allAnnouncements()
-    .filter((a) => isLive(a) && (audience === "site" ? a.onSite : (audience === "portal" ? a.onPortals === true : a.onDashboards && (audience === "dashboards" || a.kind === "greeting")) && forBusiness(a, tenantId)))
+    .filter((a) => isLive(a) && !(noAds && a.kind === "advert") && (audience === "site" ? a.onSite : (audience === "portal" ? a.onPortals === true : a.onDashboards && (audience === "dashboards" || a.kind === "greeting")) && forBusiness(a, tenantId)))
     .slice(0, 5)
     .map(({ id, title, message, linkUrl, linkLabel, updatedAt, kind, display, dismissible, imageUrl, endsAt, sticker, effect, video }) => ({
       id, title, message, linkUrl, linkLabel, updatedAt, endsAt,
