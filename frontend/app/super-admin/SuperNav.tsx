@@ -7,8 +7,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, UsersRound, BadgeCheck, BookUser, Building2, Calculator, ChevronDown, CloudUpload, CreditCard, Eraser, FlaskConical, Gift, Globe2, GraduationCap, Headset, Inbox, Landmark,
-  LayoutDashboard, LifeBuoy, Mail, Megaphone, MessageSquareText, MessagesSquare, Network, PanelTop, Plug, Router, Satellite, Search, Settings, ShoppingBag, Star,
+  Activity, UsersRound, BadgeCheck, Building2, Calculator, ChevronDown, CloudUpload, CreditCard, FlaskConical, Gift, Globe2, GraduationCap, Headset, Inbox, Landmark,
+  LayoutDashboard, LifeBuoy, Mail, Megaphone, MessageSquareText, MessagesSquare, PanelTop, Plug, Router, Satellite, Search, Settings, ShoppingBag, Star,
   Users, Wallet, Wifi, X,
 } from "lucide-react";
 
@@ -21,12 +21,8 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     { href: "/super-admin/activity", label: "Activity", icon: Activity, find: "log history audit sms sent webhook callbacks sign-ins" },
   ] },
   { title: "Businesses", items: [
-    { href: "/super-admin/businesses", label: "Businesses", icon: Building2, find: "accounts customers tenants suspend subscription extend plan powered by open dashboard delete" },
-    { href: "/super-admin/people", label: "People", icon: Users, find: "users logins owners agents installers staff" },
-    { href: "/super-admin/contacts", label: "Contacts", icon: BookUser, find: "phone numbers emails names copy download pdf list whatsapp group invitation owners agents installers" },
-    { href: "/super-admin/routers", label: "Routers", icon: Router, find: "mikrotik online offline archived pending" },
-    { href: "/super-admin/network", label: "Network", icon: Network, find: "map access points ap clients devices off down red point to point ports fault" },
-    { href: "/super-admin/clear", label: "Clear accounts", icon: Eraser, find: "delete remove format reset empty wipe clean businesses examples demo test" },
+    { href: "/super-admin/businesses", label: "Businesses", icon: Building2, find: "accounts customers tenants suspend subscription extend plan powered by open dashboard clear accounts delete remove reset empty wipe examples test" },
+    { href: "/super-admin/routers", label: "Routers & network", icon: Router, find: "mikrotik online offline archived pending map access points ap clients devices off down red point to point ports fault alerts" },
     { href: "/super-admin/installers", label: "Installers", icon: BadgeCheck, find: "certified applications approve reject client businesses dispatched handed over give back access" },
     { href: "/super-admin/reviews", label: "Device reviews", icon: Star, find: "ratings stars equipment approve reject" },
   ] },
@@ -63,6 +59,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
 ];
 /** Lists inside the Businesses page that are worth reaching in one step. */
 const SHORTCUTS: NavItem[] = [
+  { href: "/super-admin/businesses?tab=people", label: "People and contacts", icon: Users, find: "users logins owners agents installers staff phone numbers emails names copy download pdf list whatsapp group invitation delete agent" },
   { href: "/super-admin/courses?tab=learners", label: "Learners", icon: GraduationCap, find: "students enrolled courses" },
   { href: "/super-admin/routers?show=unfinished", label: "Unfinished routers", icon: Router, find: "setup not finished adding router pending stuck" },
   { href: "/super-admin/businesses?filter=help", label: "Businesses that need help", icon: LifeBuoy, find: "stuck problem" },

@@ -1129,6 +1129,14 @@ try {
   await clear([clrId(1)], "examples");
   let clrNow = await clrState(clr1);
   check("examples go, real agents stay", clrNow.docs.agents.value.map((a) => a.id).join() === "a1" && clrNow.docs.agentCollections.value.map((x) => x.id).join() === "c2" && clrNow.docs.agentPermissionDefaults.value.own.join() === "a1", JSON.stringify(clrNow.docs.agents?.value));
+  // People: each person once; the super admin switches an agent off and on, and deletes one.
+  const folk = async () => (await json(await send("GET", "/api/super/people", undefined, superCookie))).people;
+  const realAgent = async () => (await folk()).find((p) => p.tenantId === clrId(1) && p.agentId === "a1");
+  const actAgent = async (tenantId, agentId, action, cookie = superCookie) => (await send("POST", "/api/super/people", { tenantId, agentId, action }, cookie)).status;
+  check("people lists each person once, with when they joined", new Set((await folk()).map((p) => p.id)).size === (await folk()).length && !!(await folk()).find((p) => p.kind === "owner" && p.tenantId === clrId(1))?.joinedAt && !!(await realAgent()));
+  check("only the super admin acts on another business's agent", (await actAgent(clrId(1), "a1", "delete", clr2)) === 403 && (await actAgent(clrId(2), "nobody", "delete")) === 400 && (await actAgent(clrId(1), "a1", "burn")) === 400);
+  check("the super admin suspends and activates an agent", (await actAgent(clrId(1), "a1", "suspend")) === 200 && (await realAgent())?.status === "Suspended" && (await actAgent(clrId(1), "a1", "activate")) === 200 && (await realAgent())?.status === "Active");
+  check("the super admin deletes an agent, only that one", (await actAgent(clrId(2), "a1", "delete")) === 200 && !(await folk()).some((p) => p.tenantId === clrId(2) && p.agentId === "a1") && !!(await realAgent()) && (await clrState(clr2)).docs.agents.value.map((a) => a.id).join() === "sample-kojo");
   const oldScope = clrNow.scope;
   check("clear history", (await clear([clrId(1)], "history", "Clear 1")).status === 200);
   clrNow = await clrState(clr1);

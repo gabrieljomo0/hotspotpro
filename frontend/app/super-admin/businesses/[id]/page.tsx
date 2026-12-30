@@ -5,7 +5,7 @@ import { Toggle } from "../../Toggle";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
-import { ArrowLeft, CalendarPlus, ExternalLink, KeyRound, LifeBuoy, Megaphone, PauseCircle, PlayCircle, Trash2 } from "lucide-react";
+import { ArrowLeft, CalendarPlus, ExternalLink, KeyRound, LifeBuoy, Megaphone, PauseCircle, PlayCircle } from "lucide-react";
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { platformMoney } from "@/lib/platformMoney";
@@ -16,6 +16,8 @@ import { SitesView, type SiteView } from "./SitesView";
 import { PeriodPicker, newPeriod, selBounds, selLabel, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { firstDay, parseWhen, sumDays, within, type SalesDays } from "../../period";
 import { ClientBusinesses, type ClientList } from "../../installers/ClientBusinesses";
+import { RowMenu } from "../../RowMenu";
+import { ClearDialog, ClearItems, type ClearAsk } from "../ClearDialog";
 import { openDashboard } from "../../openDashboard";
 import {
   Badge, Card, ContactLinks, Loading, Stat, SubscriptionBadge, Table, Td, ago, api, bytes, dangerButton, day, inputClass, money, primaryButton, quietButton, useApi, when,
@@ -33,6 +35,8 @@ type Detail = {
     subscription: Subscription;
     freeAccess?: { at: string; by: string } | null;
     testing?: { at: string; by: string } | null;
+    /** A super admin's own business: never cleared or deleted. */
+    own: boolean;
     pay: { plan: "percent" | "flat"; due: number; extras: { key: string; label: string; owned: boolean }[] };
     billing: { autoRenew: boolean; method: string | null; lastAttemptAt: string | null; lastResult: string | null; lastRenewalFailed: boolean; paidCount: number; lastPaidAt: string | null };
     referredBy: { id: string; name: string } | null;
@@ -92,8 +96,7 @@ export default function BusinessDetailPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [reason, setReason] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState("");
-  const [showDanger, setShowDanger] = useState(false);
+  const [clearing, setClearing] = useState<ClearAsk | null>(null);
   const [temporary, setTemporary] = useState<string | null>(null);
   const [untilDate, setUntilDate] = useState("");
   const [tab, setTab] = useState<TabId>(() => TABS.find(([key]) => key === asked)?.[0] ?? "overview");
@@ -216,6 +219,18 @@ export default function BusinessDetailPage() {
           </button>
         ))}
       </div>
+
+      {clearing && (
+        <ClearDialog
+          ask={clearing} onClose={() => setClearing(null)}
+          onDone={(text, what) => {
+            if (what === "delete") return window.location.assign("/super-admin/businesses");
+            setClearing(null);
+            setMessage({ tone: "ok", text });
+            void reload();
+          }}
+        />
+      )}
 
       {tab === "overview" && (<>
       {built.data?.clients.some((c) => c.id === t.id) && (
@@ -397,16 +412,10 @@ export default function BusinessDetailPage() {
           </div>
 
           <div className="border-t border-line pt-4">
-            <button type="button" onClick={() => setShowDanger((v) => !v)} className="text-sm font-semibold text-ink">{showDanger ? "Hide" : "Show"} delete option</button>
-            {showDanger && (
-              <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-4">
-                <p className="text-sm text-red-700">Deleting removes this business, its owner and every router, voucher, payment and setting it has. This cannot be undone. Type <strong>{t.name}</strong> to confirm.</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <input value={confirmDelete} onChange={(e) => setConfirmDelete(e.target.value)} className={`${inputClass} max-w-xs`} />
-                  <button type="button" disabled={busy || confirmDelete !== t.name} onClick={() => run("Delete failed", async () => { await api(`/api/super/tenants/${id}`, { method: "DELETE", body: JSON.stringify({ confirm: confirmDelete }) }); window.location.assign("/super-admin/businesses"); })} className={dangerButton}>
-                    <span className="inline-flex items-center gap-2"><Trash2 size={15} /> Delete forever</span>
-                  </button>
-                </div>
+            {t.own ? <p className="text-sm text-muted">This is a super admin&apos;s own business. It cannot be cleared or deleted.</p> : (
+              <div className="flex items-center gap-3 text-sm text-ink-2">
+                <RowMenu label="Clear or delete this account" testId="account-menu"><ClearItems onPick={(what) => setClearing({ what, rows: [{ id, name: t.name }] })} /></RowMenu>
+                Clear or delete this account
               </div>
             )}
           </div>
@@ -572,7 +581,7 @@ export default function BusinessDetailPage() {
       </>)}
 
       {tab === "agents" && (
-      <Card title={`Agents (${data.agents?.length ?? 0})`} subtitle="Open an agent's portal to see exactly what they see. You act as this business while you are there; exit the business view to come back.">
+      <Card title={`Agents (${data.agents?.filter((a) => !a.isDefault).length ?? 0})`} subtitle="Open an agent's portal to see exactly what they see. You act as this business while you are there; exit the business view to come back.">
         <Table head={["Agent", "Contact", "Router", "Role", "Status", "Wallet", "Last sign-in", ""]} empty={data.agents?.length ? undefined : "This business has no agents."}>
           {(data.agents ?? []).map((a) => (
             <tr key={a.id} data-testid="agent-row">

@@ -92,7 +92,8 @@ export function statsFor(tenantId: string): TenantStats {
     routersExpected: live.filter((r) => r.live !== "disabled" && r.group !== "pending").length,
     vouchers: vouchers.length,
     vouchersUsed: vouchers.filter((v) => v.status === "Used" || v.status === "Expired").length,
-    agents: slice(tenantId, "agents").length,
+    // Without the owner's own agent profile.
+    agents: slice(tenantId, "agents").filter((a) => !a.isDefault).length,
     installers: slice(tenantId, "installers").length,
     packages: slice(tenantId, "packages").length,
     activeUsers: slice(tenantId, "activeUsers").length,
@@ -349,17 +350,19 @@ export function sliceInfo(tenantId: string) {
 }
 
 export function peopleAcrossPlatform() {
-  const rows: { tenantId: string; business: string; kind: "owner" | "super admin" | "staff" | "agent" | "installer"; name: string; email: string; status: string; lastLoginAt?: string | null; agentId?: string; phone?: string; routers?: string[] }[] = [];
+  /** contactId: the same person in the contact book (groupInvites.ts). */
+  const rows: { contactId: string; tenantId: string; business: string; kind: "owner" | "super admin" | "staff" | "agent" | "installer"; name: string; email: string; status: string; lastLoginAt?: string | null; joinedAt?: string; agentId?: string; phone?: string; routers?: string[] }[] = [];
   const tenants = listTenants();
   for (const a of listAccounts()) {
     const t = tenants.find((x) => x.id === a.tenantId);
-    rows.push({ tenantId: a.tenantId, business: t?.name ?? "—", kind: a.role === "superadmin" ? "super admin" : "owner", name: a.name ?? "", email: a.email, status: t?.status === "suspended" ? "Suspended" : "Active", lastLoginAt: a.lastLoginAt ?? null });
+    rows.push({ contactId: a.id, tenantId: a.tenantId, business: t?.name ?? "—", kind: a.role === "superadmin" ? "super admin" : "owner", name: a.name ?? "", email: a.email, status: t?.status === "suspended" ? "Suspended" : "Active", lastLoginAt: a.lastLoginAt ?? null, joinedAt: a.createdAt });
   }
   for (const t of tenants) {
     // The owner is on the system users list too, but is already above.
-    for (const r of slice(t.id, "systemUsers")) if (!r.isOwner) rows.push({ tenantId: t.id, business: t.name, kind: "staff", name: String(r.name ?? ""), email: String(r.email ?? ""), status: String(r.status ?? "Active") });
-    for (const a of agentsOf(t.id)) rows.push({ tenantId: t.id, business: t.name, kind: "agent", name: a.name, email: a.email, status: a.status, agentId: a.id, phone: a.phone, routers: a.routers });
-    for (const r of slice(t.id, "installers")) rows.push({ tenantId: t.id, business: t.name, kind: "installer", name: String(r.name ?? ""), email: String(r.email ?? ""), status: String(r.status ?? "") });
+    for (const r of slice(t.id, "systemUsers")) if (!r.isOwner) rows.push({ contactId: `${t.id}:staff:${String(r.id)}`, tenantId: t.id, business: t.name, kind: "staff", name: String(r.name ?? ""), email: String(r.email ?? ""), phone: String(r.phone ?? ""), status: String(r.status ?? "Active") });
+    // So is the owner's own agent profile.
+    for (const a of agentsOf(t.id)) if (!a.isDefault) rows.push({ contactId: `${t.id}:${a.id}`, tenantId: t.id, business: t.name, kind: "agent", name: a.name, email: a.email, status: a.status, agentId: a.id, phone: a.phone, routers: a.routers });
+    for (const r of slice(t.id, "installers")) rows.push({ contactId: `${t.id}:${String(r.id)}`, phone: String(r.phone ?? ""), tenantId: t.id, business: t.name, kind: "installer", name: String(r.name ?? ""), email: String(r.email ?? ""), status: String(r.status ?? "") });
   }
   return rows;
 }

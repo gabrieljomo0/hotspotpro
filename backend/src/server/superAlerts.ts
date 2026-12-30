@@ -49,7 +49,7 @@ export function alertWords(list: PlatformChange[]) {
   return {
     sms: `HotspotPro.${part(off, "OFF")}${part(on, "Back ON")}`,
     subject: off.length === 1 ? `Off: ${off[0].what} (${off[0].business})` : off.length ? `${off.length} network devices are off` : on.length === 1 ? `Back on: ${on[0].what} (${on[0].business})` : `${on.length} network devices are back on`,
-    email: [...lines(off, "Off"), ...lines(on, "Back on"), `See the networks: ${SITE()}/super-admin/network`, ""].join("\n"),
+    email: [...lines(off, "Off"), ...lines(on, "Back on"), `See the networks: ${SITE()}/super-admin/routers`, ""].join("\n"),
   };
 }
 
