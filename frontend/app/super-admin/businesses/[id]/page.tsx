@@ -224,7 +224,7 @@ export default function BusinessDetailPage() {
               <dt className="text-muted">Phone</dt><dd>{t.owner?.phone || "—"}</dd>
               <dt className="text-muted">WhatsApp</dt><dd>{t.owner?.whatsapp || "—"}</dd>
               <dt className="text-muted">Signed in</dt><dd>{t.owner?.passwordPending ? "Has not set a password yet" : ago(t.owner?.lastLoginAt)}</dd>
-              <dt className="text-muted">Business ID</dt><dd className="font-mono text-xs">{t.tag}</dd>
+              <dt className="text-muted">Client ID</dt><dd className="font-mono text-xs">{t.tag.toUpperCase()}</dd>
               <dt className="text-muted">Referred by</dt>
               <dd>{t.referredBy ? <Link href={`/super-admin/businesses/${t.referredBy.id}`} className="font-semibold underline">{t.referredBy.name}</Link> : "—"}</dd>
             </dl>

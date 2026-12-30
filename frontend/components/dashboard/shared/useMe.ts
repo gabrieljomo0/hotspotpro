@@ -31,6 +31,10 @@ export type Me = {
   clientOff?: ClientPart[];
   /** Name of the person who set up and looks after a managed business. */
   managedBy?: string | null;
+  /** Either side ended the connection with that person: HotspotPro does the configuration. */
+  installerEnded?: boolean;
+  /** What the owner reads out to HotspotPro, who finds the business with it. */
+  clientId?: string | null;
   installer?: { id: string; name: string; home?: string };
   installerView?: { tenantId: string; name: string; mode: "view" | "edit"; setup: boolean } | null;
   viewing?: { id: string; name: string } | null;

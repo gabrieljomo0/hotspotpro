@@ -15,7 +15,7 @@ function installers() {
 function row(id: string) {
   const tenant = getTenant(id)!;
   const by = listAccounts().find((a) => a.id === tenant.installerId);
-  return { ...clientSummary(tenant), ownPayments: tenant.payOff !== true, installer: { id: tenant.installerId ?? "", name: by?.name || by?.email || "Deleted account", phone: by?.phone ?? "", approved: !!by && mayInstall(by.id) } };
+  return { ...clientSummary(tenant), ownPayments: tenant.payOff !== true, installer: { id: tenant.installerId ?? "", name: by?.name || by?.email || "Deleted account", phone: by?.phone ?? "", tenantId: by?.tenantId ?? "", approved: !!by && mayInstall(by.id) } };
 }
 
 export async function GET(request: Request) {
@@ -37,6 +37,7 @@ export async function POST(request: Request) {
     if (tenant.ownerAccountId === to.id) return NextResponse.json({ message: "That is the owner of this business." }, { status: 400 });
     updateTenant(tenant.id, {
       installerId: to.id,
+      installerLeft: undefined,
       ...(tenant.handover === "setup" ? {} : { support: { mode: "edit" as const, untilMs: null, grantedAt: new Date().toISOString() } }),
       supportCode: undefined,
       supportRequestedAt: undefined,

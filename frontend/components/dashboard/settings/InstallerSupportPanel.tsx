@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Lock, Unlock, Wrench } from "lucide-react";
 
+import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { SUPPORT_EVENT } from "@/components/dashboard/shared/supportEvent";
 
 type Info = {
@@ -61,6 +62,12 @@ export function InstallerSupportPanel() {
     }
   }
 
+  async function end() {
+    const name = info?.installer?.name || "your installer";
+    if (!(await askConfirm(`Stop working with ${name}? They can no longer open your business or ask to. Your business stays as it is, and HotspotPro helps you with your routers. Only HotspotPro can connect them again.`, "Stop working with them"))) return;
+    await save({ end: true });
+  }
+
   const card = "rounded-2xl border border-line bg-surface p-6";
   if (error && !info) return <div className={card}><p className="text-sm text-muted">{error}</p></div>;
   if (!info) return <div className={card}><p className="text-sm text-faint">Loading…</p></div>;
@@ -68,7 +75,7 @@ export function InstallerSupportPanel() {
     return (
       <div className={card} data-testid="installer-support">
         <h3 className="flex items-center gap-2 text-lg font-bold"><Wrench size={18} /> Support access</h3>
-        <p className="mt-2 text-sm text-muted">Nobody else set up this business, so nobody else can open your dashboard.</p>
+        <p className="mt-2 text-sm text-muted">No installer is connected to this business, so none can open your dashboard. For help with your routers, <Link href="/dashboards/support" className="font-semibold text-ink underline">contact HotspotPro</Link>.</p>
       </div>
     );
   }
@@ -142,6 +149,7 @@ export function InstallerSupportPanel() {
       <p className="text-sm text-ink-2">
         A problem with your installer, or they do not answer? <Link href="/dashboards/support" className="font-semibold text-ink underline" data-testid="contact-hotspotpro">Contact HotspotPro</Link>: we can set up your routers for you.
       </p>
+      <button type="button" disabled={busy} onClick={() => void end()} className="rounded-xl border border-line px-4 py-2 text-sm font-bold text-ink-2 disabled:opacity-60" data-testid="support-end">Stop working with this installer</button>
       {error && <p className="text-sm font-semibold text-[#b91c1c]">{error}</p>}
     </div>
   );

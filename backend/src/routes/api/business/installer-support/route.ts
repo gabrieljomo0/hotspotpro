@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
-import { activeSupport, HELP_HOURS, openForInstaller, waitingCode } from "@/server/installerAccess";
+import { onDefaultLogin } from "@/server/defaultLogin";
+import { activeSupport, DEFAULT_LOGIN_MESSAGE, endConnection, HELP_HOURS, installerOf, openForInstaller, waitingCode } from "@/server/installerAccess";
 import { addAudit, getTenant, listAccounts, updateTenant } from "@/server/store";
 
 // The owner's switch for their installer's help access. (Installers can never reach this route; see installerAccess.ts.)
@@ -14,7 +15,7 @@ function owner(request: Request) {
 
 function view(tenantId: string) {
   const tenant = getTenant(tenantId)!;
-  const installer = tenant.installerId ? listAccounts().find((a) => a.id === tenant.installerId) : undefined;
+  const by = installerOf(tenant), installer = by ? listAccounts().find((a) => a.id === by) : undefined;
   const support = activeSupport(tenant), wait = waitingCode(tenant);
   return {
     installer: installer ? { name: installer.name ?? "", phone: installer.phone ?? "", email: installer.email ?? "" } : null,
@@ -32,12 +33,19 @@ export async function GET(request: Request) {
   return NextResponse.json(view(who.tenant.id), { headers: { "Cache-Control": "no-store" } });
 }
 
-//   PUT { mode: "view" | "edit", hours: 1 | 24 | null }   or   { off: true }
+//   PUT { mode: "view" | "edit", hours: 1 | 24 | null }   or   { off: true }   or   { end: true } (their installer can no longer ask either)
 export async function PUT(request: Request) {
   const who = owner(request);
   if (!who) return NextResponse.json({ message: "Owner only." }, { status: 401 });
-  if (!who.tenant.installerId) return NextResponse.json({ message: "No installer is linked to this business." }, { status: 409 });
-  const body = (await request.json().catch(() => ({}))) as { mode?: string; hours?: number | null; off?: boolean; confirm?: boolean; decline?: boolean };
+  if (!installerOf(who.tenant)) return NextResponse.json({ message: "No installer is linked to this business." }, { status: 409 });
+  const body = (await request.json().catch(() => ({}))) as { mode?: string; hours?: number | null; off?: boolean; confirm?: boolean; decline?: boolean; end?: boolean };
+  if (body.end) {
+    // Whoever knows the default password could be the installer.
+    if (onDefaultLogin(who.session)) return NextResponse.json({ message: DEFAULT_LOGIN_MESSAGE }, { status: 403 });
+    endConnection(who.tenant.id, "client");
+    addAudit({ type: "installer-left", text: `${who.session.email} ended the connection with their installer`, tenantId: who.tenant.id, actor: who.session.email });
+    return NextResponse.json(view(who.tenant.id));
+  }
   if (body.confirm || body.decline) {
     // The answer to the installer's request.
     if (!waitingCode(who.tenant)) return NextResponse.json({ message: "That request has run out. They can ask again." }, { status: 409 });

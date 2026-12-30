@@ -11,7 +11,7 @@ import { HAND_OVER_LABEL, handOverWarning } from "@/components/client-sites/hand
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { Building2, KeyRound, ListChecks, Plus, Send, Lock, Unlock, ExternalLink, RefreshCw } from "lucide-react";
+import { Building2, KeyRound, ListChecks, Plus, Send, Lock, Unlock, ExternalLink, RefreshCw, Unlink } from "lucide-react";
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
@@ -33,6 +33,10 @@ type Client = {
   codeUntil: number | null;
   /** Parts the client does not have. */
   off: string[];
+  /** The client reads this out to HotspotPro. */
+  clientId: string;
+  /** The client ended the connection. */
+  ended: "client" | "installer" | null;
 };
 
 /** What the installer may give. Configuration is not one of them: it is never the client's. */
@@ -85,6 +89,8 @@ function StatusBadge({ c }: { c: Client }) {
   if (c.handover === "setup") {
     text = "Setting up";
     tone = "bg-blue-100 text-blue-700";
+  } else if (c.ended) {
+    text = "The client ended the connection";
   } else if (c.support) {
     text = `Access open ${c.support.untilMs ? `until ${when(c.support.untilMs)}` : "until the client turns it off"} · ${c.support.mode === "view" ? "view only" : "can make changes"}`;
     tone = "bg-[#dcfce7] text-[#15803d]";
@@ -186,6 +192,14 @@ export function ClientSitesManager() {
     await load();
   }
 
+  async function leave(c: Client) {
+    if (!(await askConfirm(`Stop working with "${c.businessName}"? It leaves your list and you can no longer ask for access. The business stays with ${c.clientName}. Only HotspotPro can bring it back.`, "Stop working with them"))) return;
+    const body = await call(`leave:${c.id}`, `/api/installer/clients/${encodeURIComponent(c.id)}`, { method: "DELETE" });
+    if (!body) return;
+    setNotice(`You no longer work with "${c.businessName}".`);
+    await load();
+  }
+
   async function saveParts(c: Client) {
     if (!parts) return;
     const body = await call(`parts:${c.id}`, `/api/installer/clients/${encodeURIComponent(c.id)}/permissions`, { method: "PUT", body: JSON.stringify({ off: parts.off }) });
@@ -277,7 +291,7 @@ export function ClientSitesManager() {
 
         <section className="rounded-2xl border border-line bg-surface">
           <div className="flex items-center justify-between border-b border-line-soft px-5 py-4">
-            <h2 className="text-base font-bold">My clients</h2>
+            <h2 className="text-base font-bold">My clients{clients.length ? ` (${clients.length})` : ""}</h2>
             <button type="button" onClick={() => void load()} className="text-muted hover:text-ink" aria-label="Refresh">
               <RefreshCw size={15} />
             </button>
@@ -298,7 +312,7 @@ export function ClientSitesManager() {
                       </p>
                       <p className="text-xs text-muted">
                         {c.clientName} · {c.clientPhone}
-                        {c.clientEmail ? ` · ${c.clientEmail}` : ""}
+                        {c.clientEmail ? ` · ${c.clientEmail}` : ""} · ID {c.clientId}
                       </p>
                       <div className="mt-1.5">
                         <StatusBadge c={c} />
@@ -309,20 +323,25 @@ export function ClientSitesManager() {
                         <button type="button" disabled={!!busy} onClick={() => open(c)} className={`${btn} bg-primary text-on-primary`} data-testid="open-client">
                           <ExternalLink size={13} /> {busy === `open:${c.id}` ? "Opening…" : c.handover === "setup" ? "Continue building" : "Open dashboard"}
                         </button>
-                      ) : (
+                      ) : !c.ended && (
                         <button type="button" disabled={!!busy} onClick={() => requestHelp(c)} className={`${btn} border border-focus text-ink`} data-testid="request-help">
                           <Unlock size={13} /> {busy === `req:${c.id}` ? "Asking…" : c.codeUntil ? "Ask again" : "Ask for access"}
                         </button>
                       )}
-                      <button type="button" disabled={!!busy || !canOpen} title={canOpen ? undefined : "Ask for access first"} aria-expanded={parts?.id === c.id} onClick={() => setParts(parts?.id === c.id ? null : { id: c.id, off: c.off })} className={`${btn} border border-line text-ink-2`} data-testid="client-can-use">
+                      {!c.ended && <button type="button" disabled={!!busy || !canOpen} title={canOpen ? undefined : "Ask for access first"} aria-expanded={parts?.id === c.id} onClick={() => setParts(parts?.id === c.id ? null : { id: c.id, off: c.off })} className={`${btn} border border-line text-ink-2`} data-testid="client-can-use">
                         <ListChecks size={13} /> What they can use
-                      </button>
+                      </button>}
                       {c.handover === "setup" && (
                         <button type="button" disabled={!!busy} onClick={() => handOver(c)} className={`${btn} border border-focus text-ink`} data-testid="hand-over">
                           <Send size={13} /> Hand over to client
                         </button>
                       )}
-                      {c.handover === "done" && !c.clientSignedIn && (
+                      {c.handover === "done" && (c.clientSignedIn || c.ended) && (
+                        <button type="button" disabled={!!busy} onClick={() => void leave(c)} className={`${btn} border border-line text-ink-2`} data-testid="client-leave">
+                          <Unlink size={13} /> {c.ended ? "Remove from list" : "Stop working with them"}
+                        </button>
+                      )}
+                      {c.handover === "done" && !c.clientSignedIn && !c.ended && (
                         <button type="button" disabled={!!busy} aria-expanded={login === c.id} onClick={() => setLogin(login === c.id ? "" : c.id)} className={`${btn} border border-line text-ink-2`} data-testid="sign-in-open">
                           <KeyRound size={13} /> Sign-in details
                         </button>

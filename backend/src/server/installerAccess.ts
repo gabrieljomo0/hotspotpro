@@ -55,6 +55,12 @@ export function tryCode(tenant: TenantRecord, typed: string): string | null {
   return tries >= CODE_TRIES ? "Wrong code too many times. Ask the client again to get a new one." : "That is not the code. Check it with the client.";
 }
 
+/** Who may still work with this business as its installer. Nobody, once either side ended it. */
+export const installerOf = (tenant: TenantRecord | null | undefined) => (tenant?.installerLeft ? undefined : tenant?.installerId);
+export function endConnection(tenantId: string, by: "installer" | "client") {
+  updateTenant(tenantId, { installerLeft: by, support: null, supportCode: undefined, supportRequestedAt: undefined });
+}
+
 /** Help access the owner gave, if it is still open right now. */
 export function activeSupport(tenant: TenantRecord, now = Date.now()) {
   const s = tenant.support;
@@ -67,7 +73,7 @@ export function activeSupport(tenant: TenantRecord, now = Date.now()) {
 
 export function installerMode(installerAccountId: string, tenantId: string, now = Date.now()): InstallerMode | null {
   const tenant = getTenant(tenantId);
-  if (!tenant || tenant.installerId !== installerAccountId) return null;
+  if (!tenant || installerOf(tenant) !== installerAccountId) return null;
   const account = listAccounts().find((a) => a.id === installerAccountId);
   if (!account || !INSTALLER_ROLES.has(account.role) || !mayInstall(installerAccountId)) return null;
   if (tenant.handover === "setup") return "edit";
@@ -164,11 +170,12 @@ const NEVER_KEYS = new Set(["paymentSettings", "paymentAccounts", "commissionSet
 const MONEY_PATHS = /^\/api\/(payouts|agents\/wallet|billing\/method|payments\/paystack-check|business\/referrals)(\/|$)/;
 /** Still on the default password, which the installer knows: these wait until the owner chooses their own. */
 export const DEFAULT_LOGIN_MESSAGE = "Choose your own password first (at the top of the page). The person who set up your business still knows this one.";
-export const defaultLoginLocked = (key: string) => NEVER_KEYS.has(key);
+/** Nothing is sold with it either: no vouchers, and no agents to sell them. */
+export const defaultLoginLocked = (key: string) => NEVER_KEYS.has(key) || VOUCHER_KEYS.has(key) || AGENT_KEYS.has(key);
 export function defaultLoginBlock(method: string, pathname: string): string | null {
   if (method === "GET" || method === "HEAD") return null;
   const key = pathname.match(/^\/api\/state\/([^/]+)$/)?.[1];
-  return (key && NEVER_KEYS.has(decodeURIComponent(key))) || MONEY_PATHS.test(pathname) || /^\/api\/auth\/emails(\/|$)/.test(pathname) ? DEFAULT_LOGIN_MESSAGE : null;
+  return (key && defaultLoginLocked(decodeURIComponent(key))) || MONEY_PATHS.test(pathname) || /^\/api\/(auth\/emails|vouchers\/action|agents)(\/|$)/.test(pathname) ? DEFAULT_LOGIN_MESSAGE : null;
 }
 type Inside = { via?: string; sup?: boolean };
 /** An installer (not the super admin) working in a client's business. */

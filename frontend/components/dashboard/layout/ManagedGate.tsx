@@ -25,6 +25,8 @@ const KEPT = [
 const OPEN = ["/dashboards/configuration/pause-internet", "/dashboards/configuration/network-map"];
 /** In a client's business these are not for the installer. */
 const OWNERS_ONLY = ["/dashboards/settings/payments", "/dashboards/settings/users", "/dashboards/settings/roles"];
+/** Selling waits too while the installer still knows the password. */
+const OWN_PASSWORD_FIRST = [...OWNERS_ONLY, "/dashboards/vouchers", "/dashboards/agents"];
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
 
 export function ManagedGate({ children }: { children: ReactNode }) {
@@ -72,11 +74,11 @@ export function ManagedGate({ children }: { children: ReactNode }) {
       </section>
     );
   }
-  if (me?.defaultLogin && OWNERS_ONLY.some((base) => under(path, base))) {
+  if (me?.defaultLogin && OWN_PASSWORD_FIRST.some((base) => under(path, base))) {
     return (
       <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-line bg-surface p-8 text-center" data-testid="own-password-first">
         <p className="text-lg font-bold text-ink">Choose your own password first</p>
-        <p className="mb-5 mt-2 text-sm text-muted">The person who set up your business still knows your password. Change it, and then you can set where your money goes and who may sign in.</p>
+        <p className="mb-5 mt-2 text-sm text-muted">The person who set up your business still knows your password. Change it, and then you can make vouchers, add agents and set where your money goes.</p>
         <OwnPasswordButton className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary" />
       </section>
     );
@@ -121,11 +123,11 @@ export function ManagedGate({ children }: { children: ReactNode }) {
       <p className="text-lg font-bold text-ink">{config ? "Configuration is handled for you" : "Client Sites is not part of this account"}</p>
       <p className="mt-2 text-sm text-muted">
         {config
-          ? "The person who set up your business looks after router settings, sites, the hotspot and the login page. You can still see your routers and the network map, reboot routers and manage users in My Network. If something needs changing, ask them: they send you a request and you let them in. If they do not help you, contact HotspotPro and we do it for you."
+          ? me?.installerEnded ? "HotspotPro looks after router settings, sites, the hotspot and the login page for you. You can still see your routers and the network map, reboot routers and manage users in My Network. If something needs changing, contact us." : "The person who set up your business looks after router settings, sites, the hotspot and the login page. You can still see your routers and the network map, reboot routers and manage users in My Network. If something needs changing, ask them: they send you a request and you let them in. If they do not help you, contact HotspotPro and we do it for you."
           : "This business was set up for you. Everything else, including agents, packages and vouchers, is yours to run."}
       </p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
-        {config && me?.managed && (
+        {config && me?.managed && !me.installerEnded && (
           <Link href="/dashboards/settings/support-access" className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary">
             Open Support access
           </Link>

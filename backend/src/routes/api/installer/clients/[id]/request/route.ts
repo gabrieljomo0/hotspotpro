@@ -15,6 +15,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!tenant) return NextResponse.json({ message: "Not one of your clients." }, { status: 404 });
   if (tenant.handover === "setup") return NextResponse.json({ message: "You are still setting this business up, so you can open it already." }, { status: 409 });
   if (installerMode(session.sub, id) === "edit") return NextResponse.json({ message: "Access is open already." }, { status: 409 });
+  if (tenant.installerLeft) return NextResponse.json({ message: "The client ended the connection with you. Only HotspotPro can bring it back." }, { status: 403 });
   const last = Date.parse(tenant.supportRequestedAt ?? "") || 0;
   if (Date.now() - last < WAIT_MS) return NextResponse.json({ message: "Already asked. Give the client a few minutes to answer." }, { status: 429 });
 

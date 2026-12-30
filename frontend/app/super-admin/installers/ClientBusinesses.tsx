@@ -15,12 +15,16 @@ type Client = {
   clientSignedIn: boolean; support: { mode: "view" | "edit"; untilMs: number | null } | null; codeUntil: number | null;
   /** The client may set up their own MoMo or payment gateway. */
   ownPayments: boolean;
-  installer: { id: string; name: string; phone: string; approved: boolean };
+  clientId: string; clientEmail: string;
+  /** Who ended the connection with the installer. */
+  ended: "installer" | "client" | null;
+  installer: { id: string; name: string; phone: string; tenantId: string; approved: boolean };
 };
 export type ClientList = { clients: Client[]; installers: { id: string; name: string; business: string }[] };
 
 function State({ c }: { c: Client }) {
   if (c.handover === "setup") return <Badge tone="blue">Being built</Badge>;
+  if (c.ended) return <Badge tone="grey">{c.ended === "client" ? "Client ended it" : "Installer left"}</Badge>;
   if (c.support) return <Badge tone="green">{`Installer has access${c.support.untilMs ? ` until ${when(new Date(c.support.untilMs).toISOString())}` : ""}`}</Badge>;
   return <><Badge tone="grey">Handed over</Badge>{c.codeUntil && <span className="block pt-1 text-xs text-muted">Installer asked for access</span>}{!c.clientSignedIn && <span className="block pt-1 text-xs text-muted">Client not signed in yet</span>}</>;
 }
@@ -33,7 +37,7 @@ export function ClientBusinesses({ list, error, query, reload, say }: {
   const [giving, setGiving] = useState<{ id: string; to: string } | null>(null);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (list?.clients ?? []).filter((c) => !q || `${c.businessName} ${c.clientName} ${c.clientPhone} ${c.installer.name} ${c.installer.phone}`.toLowerCase().includes(q));
+    return (list?.clients ?? []).filter((c) => !q || `${c.clientId} ${c.businessName} ${c.clientName} ${c.clientPhone} ${c.clientEmail} ${c.installer.name} ${c.installer.phone}`.toLowerCase().includes(q));
   }, [list, query]);
 
   async function run(work: () => Promise<unknown>, done: string) {
@@ -66,9 +70,9 @@ export function ClientBusinesses({ list, error, query, reload, say }: {
       <Table head={["Business", "Client", "Built by", "Handed over", "Now", "Own MoMo setup", ""]} empty={shown.length ? undefined : query ? "Nothing matches." : "Installers have not built any client business yet."}>
         {shown.map((c) => (
           <tr key={c.id} className="align-top" data-testid="client-business">
-            <Td><Link href={`/super-admin/businesses/${encodeURIComponent(c.id)}`} className="font-semibold text-ink hover:underline">{c.businessName}</Link></Td>
-            <Td>{c.clientName}<span className="block text-xs text-muted">{c.clientPhone}</span></Td>
-            <Td>{c.installer.name}<span className="block text-xs text-muted">{c.installer.approved ? c.installer.phone : "Not an approved installer"}</span></Td>
+            <Td><Link href={`/super-admin/businesses/${encodeURIComponent(c.id)}`} className="font-semibold text-ink hover:underline">{c.businessName}</Link><span className="block font-mono text-xs text-muted">{c.clientId}</span></Td>
+            <Td>{c.clientName}<span className="block text-xs text-muted">{c.clientPhone}</span>{c.clientEmail && <span className="block text-xs text-muted [overflow-wrap:anywhere]">{c.clientEmail}</span>}</Td>
+            <Td>{c.installer.tenantId ? <Link href={`/super-admin/businesses/${encodeURIComponent(c.installer.tenantId)}`} className="hover:underline">{c.installer.name}</Link> : c.installer.name}<span className="block text-xs text-muted">{c.installer.approved ? c.installer.phone : "Not an approved installer"}</span></Td>
             <Td className="whitespace-nowrap">{c.handedOverAt ? ago(c.handedOverAt) : "—"}</Td>
             <Td><State c={c} /></Td>
             <Td>

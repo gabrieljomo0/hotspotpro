@@ -12,6 +12,7 @@ import { BookOpen, Clock, Mail, MessageCircle, MessagesSquare, Phone, Sparkles }
 import { TicketDesk } from "@/components/chat/TicketDesk";
 import { AiSupportChat } from "@/components/support/AiSupportChat";
 import { TeamPicker, telLink, waNumber, type Support, type Team } from "@/components/support/TeamCards";
+import { useMe } from "@/components/dashboard/shared/useMe";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 
 type Way = { key: string; icon: typeof Phone; title: string; detail: string; href?: string; external?: boolean; onClick?: () => void };
@@ -70,6 +71,7 @@ export default function SupportPage() {
     };
   }, []);
 
+  const clientId = useMe()?.clientId;
   const s = data?.support ?? {};
   const teams = (data?.teams ?? []).filter((t) => t.members.length > 0);
   const ways = [
@@ -87,6 +89,7 @@ export default function SupportPage() {
         <div>
           <h1 className="text-3xl font-black text-ink">Help &amp; Support</h1>
           <p className="mt-1 text-sm text-muted">Get help from AI support or the HotspotPro team.</p>
+          {clientId && <p className="mt-2 text-sm text-ink-2" data-testid="client-id">Your client ID: <b className="select-all font-mono text-ink">{clientId}</b> <InfoTip label="About your client ID">Give it to the HotspotPro team when you need help, so they find your business at once. It is not a password.</InfoTip></p>}
         </div>
         {s.hours && (
           <p className="inline-flex items-center gap-2 rounded-full border border-line px-3.5 py-1.5 text-sm text-muted" data-testid="support-hours">

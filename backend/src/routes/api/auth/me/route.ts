@@ -3,7 +3,7 @@ import { endedIdle, sessionFromRequest, viewTenantFromRequest } from "@/server/a
 import { findAccountByLogin, getTenant, listAccounts } from "@/server/store";
 import { onDefaultLogin } from "@/server/defaultLogin";
 import { moneyLocked, payOffFor } from "@/server/moneyCode";
-import { clientOffOf, isHandedOverClient, mayInstall } from "@/server/installerAccess";
+import { clientOffOf, installerOf, isHandedOverClient, mayInstall } from "@/server/installerAccess";
 import { staffRoleName, scopeOf, staffOf, staffPerms, staffRoleOf } from "@/server/staff";
 import { featuresFor, testingFor } from "@/server/features";
 import { greetingsAllowed, mayGreet } from "@/server/greetings";
@@ -40,6 +40,7 @@ export async function GET(request: Request) {
       managed: false,
       clientOff: clientOffOf(tenant),
       setUpFor: isHandedOverClient(tenant),
+      clientId: tenant.tag.toUpperCase(),
       staff: {
         role,
         roleName: staffRoleName(role),
@@ -92,9 +93,13 @@ export async function GET(request: Request) {
     installs: session.role === "admin" && !session.via && mayInstall(session.sub),
     // What the person who set it up kept back.
     clientOff: !session.via && !isSuper ? clientOffOf(tenant) : [],
+    // The installer (or the owner) ended it: HotspotPro looks after the routers.
+    installerEnded: session.role === "admin" && !session.via && !isSuper && isHandedOverClient(tenant) && !installerOf(tenant),
+    // What the owner reads out to HotspotPro, who finds the business with it.
+    clientId: tenant?.tag.toUpperCase() ?? null,
     managedBy:
       session.role === "admin" && !session.via && !isSuper && isHandedOverClient(tenant)
-        ? listAccounts().find((a) => a.id === tenant?.installerId)?.name || null
+        ? listAccounts().find((a) => a.id === installerOf(tenant))?.name || null
         : null,
     viewing: viewing ? { id: viewing.id, name: viewing.name, status: viewing.status } : null,
     // Installer accounts: their portal, and (when inside a client's business) how much they may do there.

@@ -10,7 +10,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { installerMode } from "./installerAccess";
+import { installerMode, installerOf } from "./installerAccess";
 import { listOf } from "./directory";
 import { temporaryAccessEnded } from "./agentAccess";
 import { DEVICE_COOKIE, deviceBlocked, deviceId } from "./agentSignIns";
@@ -350,7 +350,7 @@ export function sessionFromRequest(request: Request): Session | null {
   // open is "View as" from the platform area, so their view cookie keeps that meaning there.
   if (!raw || raw.st || !((raw.role === "installer" && raw.ins) || raw.role === "admin")) return raw;
   const viewing = cookieFrom(request.headers.get("cookie"), VIEW_COOKIE);
-  if (raw.sup && (!viewing || getTenant(viewing)?.installerId !== raw.sub)) return raw;
+  if (raw.sup && (!viewing || installerOf(getTenant(viewing)) !== raw.sub)) return raw;
   const mode = viewing ? installerMode(raw.sub, viewing) : null;
   if (!viewing || !mode) return raw;
   return { ...raw, role: "admin", tid: viewing, via: "installer", ro: mode === "view" || undefined };

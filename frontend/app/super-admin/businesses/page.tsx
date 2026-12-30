@@ -137,7 +137,7 @@ function BusinessesList() {
       <PageInfo>Everyone who has created an account. Search by name, email or phone; open one to see its details and help them. Copy, Download and Send message use the owners of the businesses in the list, or only the ones you tick.</PageInfo>
 
       <ListBar
-        query={query} onQuery={setQuery} placeholder="Search by business, owner, email or phone"
+        query={query} onQuery={setQuery} placeholder="Search by client ID, business, owner, email or phone"
         form={(
           <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-4" data-testid="business-filters">
             <Choice label="Subscription" testId="filter-status" options={STATUS} value={filters.status} onChange={(status) => set({ status })} count={(status) => count({ status })} />

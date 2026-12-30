@@ -78,7 +78,7 @@ const isActive = (item: NavItem, pathname: string) => (item.exact ? pathname ===
 /** The open page's name, for the top bar. */
 export const pageLabel = (pathname: string) => NAV.find((i) => isActive(i, pathname))?.label ?? "Platform";
 
-type Business = { id: string; name: string; owner?: { name?: string; email?: string; phone?: string } | null };
+type Business = { id: string; tag?: string; name: string; owner?: { name?: string; email?: string; phone?: string } | null };
 type Result = { href: string; label: string; hint?: string; icon: typeof Wifi };
 
 function search(q: string, businesses: Business[]): Result[] {
@@ -87,7 +87,7 @@ function search(q: string, businesses: Business[]): Result[] {
   const pages = [...NAV, ...SHORTCUTS];
   const byName = pages.filter((i) => has(i.label));
   const inside = pages.filter((i) => !byName.includes(i) && has(`${i.label} ${i.find}`));
-  const found = businesses.filter((b) => has(`${b.name} ${b.owner?.name ?? ""} ${b.owner?.email ?? ""} ${b.owner?.phone ?? ""}`)).slice(0, 8);
+  const found = businesses.filter((b) => has(`${b.name} ${b.tag ?? ""} ${b.owner?.name ?? ""} ${b.owner?.email ?? ""} ${b.owner?.phone ?? ""}`)).slice(0, 8);
   return [
     ...byName.map((i) => ({ href: i.href, label: i.label, icon: i.icon })),
     ...found.map((b) => ({ href: `/super-admin/businesses/${b.id}`, label: b.name, hint: b.owner?.name || b.owner?.email || "Business", icon: Building2 })),

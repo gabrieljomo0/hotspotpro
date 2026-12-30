@@ -945,6 +945,10 @@ try {
   await new Promise((done) => setTimeout(done, 1100));
   const yaaIn = cookieOf(await send("POST", "/api/auth/login", { email: "0551116677", password: pass2 }));
   await new Promise((done) => setTimeout(done, 1100));
+  // Nothing is sold while the installer still knows the password.
+  const sells = async (who) => [(await send("PUT", "/api/state/voucherPresets", { value: [] }, who)).status, (await send("PUT", "/api/state/agentCollections", { value: [] }, who)).status];
+  check("no vouchers or agents on the default password", (await sells(yaaIn)).every((s) => s === 403) && (await send("POST", "/api/vouchers/action", {}, yaaIn)).status === 403);
+  check("neither side can end it on the default password", (await send("PUT", "/api/business/installer-support", { end: true }, yaaIn)).status === 403 && (await send("DELETE", url2, undefined, instCookie)).status === 409);
   check("the email must be confirmed with the new password", (await send("POST", "/api/auth/password", { newPassword: "Yaa-Own-Pass-1" }, yaaIn)).status === 409);
   const yaaOwn = await send("POST", "/api/auth/password", { newPassword: "Yaa-Own-Pass-1", email: "yaa@wifi.test" }, yaaIn);
   check("the client changes the password and email", yaaOwn.status === 200, String(yaaOwn.status));
@@ -976,6 +980,21 @@ try {
     && (await send("PUT", "/api/state/paymentSettings", { value: { gateway: "Hubtel" } }, yaaView)).status === 200 && (await send("PUT", "/api/state/packages", { value: [] }, yaa)).status === 200);
   await setSwitch(true);
   check("switched on again: the client can", (await setPay()) === 200 && (await json(await send("GET", "/api/auth/me", undefined, yaa))).payOff === false);
+  check("with their own password they sell", (await sells(yaa)).every((s) => s === 200));
+  // The client ID, and ending the connection from either side.
+  const mine = async () => (await json(await send("GET", "/api/installer/clients", undefined, instCookie))).clients ?? [];
+  const row2 = async () => (await mine()).find((x) => x.id === c2.id), giveBack = () => send("POST", "/api/super/installer-clients", { id: c2.id, action: "give" }, superCookie);
+  const myId = (await json(await send("GET", "/api/auth/me", undefined, yaa))).clientId;
+  check("the client sees their client ID, the super admin finds it", !!myId && (await listed())?.clientId === myId && (await json(await send("GET", "/api/super/tenants", undefined, superCookie))).tenants?.some((t) => t.id === c2.id && t.tag.toUpperCase() === myId));
+  check("every client stays in the installer's list, locked", (await mine()).length >= 2 && !(await row2())?.support && (await send("POST", `${url2}/open`, {}, instCookie)).status === 403);
+  check("the client ends it: still listed, but no more asking", (await json(await send("PUT", "/api/business/installer-support", { end: true }, yaa))).installer === null && (await row2())?.ended === "client" && (await send("POST", `${url2}/request`, {}, instCookie)).status === 403
+    && (await send("PUT", "/api/business/installer-support", { mode: "edit", hours: 24 }, yaa)).status === 409 && (await send("GET", "/api/auth/me", undefined, yaa).then(json)).installerEnded === true);
+  check("their money rules stay, and router set-up stays closed", (await listed())?.ended === "client" && (await send("POST", "/api/provision", {}, yaa)).status === 403);
+  check("only the super admin connects them again", (await giveBack()).status === 200 && (await row2())?.ended === null && (await send("POST", `${url2}/open`, {}, instCookie)).status === 200);
+  check("the installer stops: off their list and out", (await send("DELETE", url2, undefined, instCookie)).status === 200 && !(await row2()) && (await send("POST", `${url2}/open`, {}, instCookie)).status === 404 && (await listed())?.ended === "installer" && (await setPay()) === 200);
+  await giveBack();
+  check("another person cannot end it", (await send("DELETE", url2, undefined, amaCookie)).status === 403);
+  await send("POST", "/api/super/installer-clients", { id: c2.id, action: "close" }, superCookie);
   check("a normal owner never needs one", (await json(await send("GET", "/api/auth/me", undefined, amaCookie))).moneyLocked === false);
   const ownerLink = async () => (await json(await send("POST", `/api/super/tenants/${client.id}/account`, { action: "send-link", allow: "password" }, superCookie))).link;
   handed.link = await ownerLink();

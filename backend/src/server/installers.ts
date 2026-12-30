@@ -3,7 +3,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { rawSessionFromRequest, VIEW_COOKIE, sessionCookie, type Session } from "./auth";
-import { activeSupport, INSTALLER_ROLES, mayInstall, waitingCode } from "./installerAccess";
+import { activeSupport, INSTALLER_ROLES, installerOf, mayInstall, waitingCode } from "./installerAccess";
 import { sendSms, smsReady } from "./sms";
 import { getTenant, listAccounts, listTenants, withTenant, type TenantRecord } from "./store";
 
@@ -30,10 +30,10 @@ export function isResponse(value: unknown): value is NextResponse {
   return value instanceof Response;
 }
 
-/** A client business this installer built, or null. */
+/** A client business this installer built, or null. One whose client ended it is still in their list. */
 export function ownClient(session: Session, tenantId: string): TenantRecord | null {
   const tenant = getTenant(tenantId);
-  return tenant && tenant.installerId === session.sub ? tenant : null;
+  return tenant && tenant.installerId === session.sub && tenant.installerLeft !== "installer" ? tenant : null;
 }
 
 export function clientSummary(tenant: TenantRecord, now = Date.now()) {
@@ -41,6 +41,8 @@ export function clientSummary(tenant: TenantRecord, now = Date.now()) {
   const support = tenant.handover === "done" ? activeSupport(tenant, now) : null;
   return {
     id: tenant.id,
+    /** What the client reads out to HotspotPro. */
+    clientId: tenant.tag.toUpperCase(),
     businessName: tenant.name,
     clientName: owner?.name ?? "",
     clientPhone: owner?.phone ?? "",
@@ -54,12 +56,14 @@ export function clientSummary(tenant: TenantRecord, now = Date.now()) {
     /** Asked, and the client has not answered yet: until when their code works. */
     codeUntil: waitingCode(tenant, now)?.untilMs ?? null,
     off: tenant.clientOff ?? [],
+    /** Who ended the connection, if it ended. */
+    ended: installerOf(tenant) ? null : tenant.installerLeft ?? null,
   };
 }
 
 export function clientsOf(installerId: string) {
   return listTenants()
-    .filter((t) => t.installerId === installerId)
+    .filter((t) => t.installerId === installerId && t.installerLeft !== "installer")
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
     .map((t) => clientSummary(t));
 }

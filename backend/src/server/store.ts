@@ -117,6 +117,8 @@ export type TenantRecord = {
   signInDevices?: Record<string, string[]>;
   /** The installer account that built this business for its owner (see installerAccess.ts). */
   installerId?: string;
+  /** The connection with that installer ended, and who ended it. Only the super admin can bring it back. */
+  installerLeft?: "installer" | "client";
   /** "setup" while the installer is still building it; "done" once handed to the owner. */
   handover?: "setup" | "done";
   handedOverAt?: string;
