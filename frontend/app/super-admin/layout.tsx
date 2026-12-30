@@ -41,7 +41,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
   }, []);
 
   // Super admin in the dashboards' own tab (someone went back in it): let the next dashboard open a new one.
-  useEffect(() => { if (window.name === DASHBOARD_TAB) window.name = ""; }, []);
+  useEffect(() => { if (window.name.startsWith(DASHBOARD_TAB)) window.name = ""; }, []);
 
   useEffect(() => setMobileOpen(false), [pathname]);
 

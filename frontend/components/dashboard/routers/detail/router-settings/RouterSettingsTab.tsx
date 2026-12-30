@@ -4,6 +4,7 @@
 // DNS & Time, Wireless, Bandwidth & Queue, Hotspot & PPPoE, Advanced). Apply turns a section into
 // RouterOS commands and queues them; the router picks them up on its next check-in and reports back.
 
+import { tabStore } from "@/lib/tabView";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Clock, Globe, Lock, LockOpen, RotateCcw, Settings, Wifi, Zap } from "lucide-react";
 
@@ -90,7 +91,7 @@ function mergeSaved(router: RouterInfo, saved: Partial<Saved> | null): Saved {
 function loadSaved(router: RouterInfo): Saved {
   if (typeof window === "undefined") return mergeSaved(router, null);
   try {
-    return mergeSaved(router, JSON.parse(window.localStorage.getItem(storageKey(router.ip)) ?? "null") as Partial<Saved> | null);
+    return mergeSaved(router, JSON.parse(tabStore().getItem(storageKey(router.ip)) ?? "null") as Partial<Saved> | null);
   } catch {
     return mergeSaved(router, null);
   }
@@ -559,7 +560,7 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
     const { adminPassword: _p, ...keep } = next;
     void _p;
     const stored = { ...keep, extras: { ...next.extras, ipsecSecret: "" } };
-    window.localStorage.setItem(storageKey(router.ip), JSON.stringify(stored));
+    tabStore().setItem(storageKey(router.ip), JSON.stringify(stored));
     void saveSettingEntry(SERVER_KEY, router.ip, stored);
     if (section === "security" && s.adminPassword && s.adminUsername === "admin") {
       updateRouterDetails(router.ip, { adminPasswordSetAt: new Date().toISOString() });

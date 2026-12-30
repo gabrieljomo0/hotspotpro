@@ -58,7 +58,7 @@ export function ManagedGate({ children }: { children: ReactNode }) {
     <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900" data-testid="testing-banner">
       <span className="flex-1">
         <b>Testing:</b> {feature.name} is not released yet. It shows only in the super admin&apos;s own business and in testing accounts.
-        {me?.super && <> Release it in <Link href="/super-admin/in-progress" className="font-semibold underline">Super admin → New features</Link>.</>}
+        {me?.super && <> Release it in <Link href="/super-admin/in-progress" target="_blank" className="font-semibold underline">Super admin → New features</Link>.</>}
       </span>
       <button type="button" onClick={() => setOwnerPreview(true)} className="rounded-lg border border-amber-300 bg-white px-3 py-1 text-xs font-bold text-amber-900" data-testid="owner-preview-start">
         See it as owners will

@@ -15,6 +15,7 @@
 // "GH₵ 5.00" are parsed back into numbers by stripping everything that is
 // not 0-9 or ".".
 
+import { tabStore } from "@/lib/tabView";
 import { useSyncExternalStore } from "react";
 
 export type CurrencyCode =
@@ -198,7 +199,7 @@ function parseSettings(raw: string | null): CurrencySettings | null {
 export function loadCurrencySettings() {
   if (typeof window === "undefined") return;
   try {
-    const saved = parseSettings(window.localStorage.getItem(STORAGE_KEY));
+    const saved = parseSettings(tabStore().getItem(STORAGE_KEY));
     loaded = true;
     if (saved && (saved.code !== settings.code || saved.mode !== settings.mode)) {
       settings = saved;
@@ -221,7 +222,7 @@ export function setCurrencySettings(next: CurrencySettings) {
   const changed = next.code !== settings.code || next.mode !== settings.mode;
   settings = { code: next.code, mode: next.mode };
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    tabStore().setItem(STORAGE_KEY, JSON.stringify(settings));
   } catch {
     // Storage blocked — the choice still applies for this visit.
   }
@@ -231,7 +232,7 @@ export function setCurrencySettings(next: CurrencySettings) {
 // Follow a change made in another tab (the admin switching currency).
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (event) => {
-    if (event.storageArea !== window.localStorage || event.key !== STORAGE_KEY) {
+    if (event.storageArea !== tabStore() || event.key !== STORAGE_KEY) {
       return;
     }
     const saved = parseSettings(event.newValue);

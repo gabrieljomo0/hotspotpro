@@ -30,6 +30,9 @@ export async function loadPortalConfig(params: Params): Promise<PortalConfig | n
     if (recent.size > 500) for (const [k, v] of recent) if (now - v.at >= KEEP_MS || recent.size > 1000) recent.delete(k);
     return answer;
   }
+  // Opened from a business the super admin is in (lib/tabView.ts).
+  const as = one("as");
+  if (as) query.set("as", as);
   return ask(query.toString(), cookie);
 }
 

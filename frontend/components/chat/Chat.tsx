@@ -4,6 +4,7 @@
 // super admin's replies. Text, pictures, voice notes, short videos, PDFs and video-call links.
 // It keeps itself fresh by asking the server every few seconds while the page is open.
 
+import { withView } from "@/lib/tabView";
 import { askMedia } from "./askMedia";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FileText, Image as ImageIcon, Loader2, Mic, Paperclip, Send, Square, Video, X } from "lucide-react";
@@ -13,7 +14,7 @@ export type ChatMessage = { id: string; from: string; by?: string; text: string;
 export type SendInput = { text: string; files: ChatFile[]; startCall?: boolean };
 
 const MAX = 4 * 1024 * 1024;
-const fileUrl = (id: string) => `/api/chat/file?id=${encodeURIComponent(id)}`;
+const fileUrl = (id: string) => withView(`/api/chat/file?id=${encodeURIComponent(id)}`);
 const kindOf = (type: string): ChatFile["kind"] => (type.startsWith("image/") ? "image" : type.startsWith("audio/") ? "audio" : type.startsWith("video/") ? "video" : "file");
 
 export function when(ms: number) {

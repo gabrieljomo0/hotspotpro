@@ -6,6 +6,7 @@
 //  - Afterwards it is locked for the person who built it. "Ask for access" sends the client a code: they
 //    pass it on (typed here) or press Confirm in their dashboard, and it opens for a day.
 
+import { forgetTabView } from "@/lib/tabView";
 import { SignInDetails } from "@/components/client-sites/SignInDetails";
 import { HAND_OVER_LABEL, handOverWarning } from "@/components/client-sites/handOverWarning";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
@@ -180,6 +181,7 @@ export function ClientSitesManager() {
     const body = await call(`open:${c.id}`, `/api/installer/clients/${encodeURIComponent(c.id)}/open`);
     if (!body) return;
     purgeLocalCache(); // never mix one client's data with another's cached copy
+    forgetTabView();
     window.location.assign(body.redirect ?? "/dashboards");
   }
 

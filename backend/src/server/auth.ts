@@ -18,6 +18,8 @@ import { findAccountByLogin, DATA_DIR, type AccountRecord, createTenant, findAcc
 
 /** Set for the super admin while "viewing as" one business, and for an installer inside a client's business. */
 export const VIEW_COOKIE = "hotspotpro_view";
+/** The same, for one tab only (frontend/lib/tabView.ts). */
+const VIEW_HEADER = "x-hsp-view";
 export const SESSION_COOKIE = "hotspotpro_session";
 export const SESSION_SECONDS = 60 * 60 * 24 * 7;
 /** Signed out after this long with no activity from the person (clicks, typing, scrolling; not background refreshes). */
@@ -350,7 +352,7 @@ export function sessionFromRequest(request: Request): Session | null {
   // open is "View as" from the platform area, so their view cookie keeps that meaning there. Once it is handed
   // over it is like any other business to them: full access, without asking the client.
   if (!raw || raw.st || !((raw.role === "installer" && raw.ins) || raw.role === "admin")) return raw;
-  const viewing = cookieFrom(request.headers.get("cookie"), VIEW_COOKIE);
+  const viewing = openedBusiness(request, raw);
   if (raw.sup) {
     const site = viewing ? getTenant(viewing) : null;
     if (installerOf(site) !== raw.sub || site?.handover !== "setup") return raw;
@@ -387,7 +389,19 @@ export function superSession(request: Request): Session | null {
 
 /** The business a super admin is currently "viewing as" (set by the View-as button), if any. */
 export function viewTenantFromRequest(request: Request): string | null {
-  return cookieFrom(request.headers.get("cookie"), VIEW_COOKIE) ?? null;
+  return openedBusiness(request, rawSessionFromRequest(request)) ?? null;
+}
+
+/**
+ * The business this request asks for. A super admin's tab names its own (a header; ?as= where a header cannot be
+ * sent, for reading only), so several can be open side by side. Everyone else, and other tabs: the view cookie.
+ */
+function openedBusiness(request: Request, raw: Session | null): string | undefined {
+  if (raw?.sup) {
+    const tab = request.headers.get(VIEW_HEADER) || (request.method === "GET" ? new URL(request.url).searchParams.get("as") : null);
+    if (tab) return tab;
+  }
+  return cookieFrom(request.headers.get("cookie"), VIEW_COOKIE);
 }
 
 export function sessionCookie(token: string, maxAge = SESSION_SECONDS) {

@@ -1,3 +1,4 @@
+import { forgetTabView } from "@/lib/tabView";
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 
 /** Query flag the landing page looks for right after a sign-out. */
@@ -16,6 +17,7 @@ export async function signOutAndLeave() {
     // leave regardless
   }
   purgeLocalCache();
+  forgetTabView();
   window.location.replace(`/?${SIGNED_OUT_FLAG}=1`);
 }
 

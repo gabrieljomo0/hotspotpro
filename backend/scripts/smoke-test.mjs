@@ -839,6 +839,22 @@ try {
   check("me reports who is being viewed", viewingMe.viewing?.name === "Ama Net", JSON.stringify(viewingMe.viewing));
   check("a normal business cannot fake a 'view as' cookie", (await json(await send("GET", "/api/state", undefined, `${amaCookie}; hotspotpro_view=${/* kofi's id */ list.tenants.find((t) => t.name === "Kofi WiFi").id}`))).docs?.routers?.value?.[0]?.name === "Ama Router");
 
+  // Each tab names its own business (a header), so opening one never changes another tab
+  {
+    const kofi = list.tenants.find((t) => t.name === "Kofi WiFi").id;
+    const as = (cookie, id) => ({ headers: { cookie, "x-hsp-view": id } });
+    const stateOf = async (o, q = "") => json(await fetch(`${base}/api/state${q}`, o));
+    const nameOf = async (o, q = "") => (await json(await fetch(`${base}/api/auth/me${q}`, o))).viewing?.name;
+    const opened = await send("POST", "/api/super/view", { tenantId: ama.id, tab: true }, superCookie);
+    check("opening a business in its own tab sets nothing for the other tabs", opened.status === 200 && !/hotspotpro_view=[^;]/.test(opened.headers.get("set-cookie") ?? ""));
+    check("two tabs hold two businesses at once", (await nameOf(as(superCookie, ama.id))) === "Ama Net" && (await nameOf(as(superCookie, kofi))) === "Kofi WiFi");
+    check("…and super admin's own tab stays their own", (await nameOf({ headers: { cookie: superCookie } })) === undefined);
+    check("the tab wins over an older whole-browser choice", (await nameOf(as(viewCookie, kofi))) === "Kofi WiFi");
+    check("a picture can name the business in its address", (await nameOf({ headers: { cookie: superCookie } }, `?as=${ama.id}`)) === "Ama Net");
+    const ownState = await stateOf({ headers: { cookie: amaCookie } });
+    check("a normal business cannot name another one", (await stateOf(as(amaCookie, kofi))).scope === ownState.scope && (await stateOf({ headers: { cookie: amaCookie } }, `?as=${kofi}`)).scope === ownState.scope);
+  }
+
   // suspend / reactivate
   r = await send("PATCH", `/api/super/tenants/${ama.id}`, { status: "suspended", reason: "unpaid" }, superCookie);
   check("super admin suspends a business", r.status === 200);

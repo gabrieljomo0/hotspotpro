@@ -5,6 +5,7 @@
 //  - during help access: whether they may only look or also make changes.
 // Always with a way back to the installer portal.
 
+import { backToSuperAdmin, forgetTabView, tabView } from "@/lib/tabView";
 import { HAND_OVER_LABEL, handOverWarning } from "@/components/client-sites/handOverWarning";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useState } from "react";
@@ -42,6 +43,7 @@ export function InstallerBar() {
       // go back regardless
     }
     purgeLocalCache();
+    if (tabView()) return backToSuperAdmin();
     window.location.assign(portal);
   }
 
@@ -58,6 +60,7 @@ export function InstallerBar() {
         return;
       }
       purgeLocalCache();
+      forgetTabView();
       window.location.assign(`${clientSites}?handed=${encodeURIComponent(view.name)}&client=${encodeURIComponent(view.tenantId)}`);
     } finally {
       setBusy(false);
@@ -105,7 +108,7 @@ export function InstallerBar() {
             </button>
           )}
           <button type="button" onClick={exit} className="rounded-md border border-white/40 px-3 py-1 text-xs font-bold hover:bg-white/10">
-            Back to my dashboard
+            {tabView() ? "Back to super admin" : "Back to my dashboard"}
           </button>
         </span>
       </div>

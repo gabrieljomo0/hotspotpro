@@ -35,6 +35,7 @@ import {
 } from "./syncClient";
 import { purgeLocalCache } from "./localCache";
 import { tidySaved } from "./tidySaved";
+import { tabStore } from "@/lib/tabView";
 
 // v2: packages gained pushedToAgentIds, vouchers gained password, batches
 // gained loginMethod, and voucher presets + new permissions were added —
@@ -85,7 +86,7 @@ export function usePersistedState<T>(
     let cancelled = false;
     let hadLocalCopy = false;
     try {
-      const raw = window.localStorage.getItem(key);
+      const raw = tabStore().getItem(key);
       if (raw !== null) {
         hadLocalCopy = true;
         setValue(tidySaved(name, JSON.parse(raw) as T));
@@ -117,7 +118,7 @@ export function usePersistedState<T>(
   useEffect(() => {
     if (!hydrated) return;
     try {
-      window.localStorage.setItem(key, JSON.stringify(value));
+      tabStore().setItem(key, JSON.stringify(value));
     } catch {
       // Storage full or blocked — the app keeps working, just unsaved.
     }
@@ -137,7 +138,7 @@ export function usePersistedState<T>(
   useEffect(() => {
     function onStorage(event: StorageEvent) {
       if (isOnline()) return;
-      if (event.storageArea !== window.localStorage || event.key !== key) return;
+      if (event.storageArea !== tabStore() || event.key !== key) return;
       if (event.newValue === null) return;
       try {
         setValue(JSON.parse(event.newValue) as T);

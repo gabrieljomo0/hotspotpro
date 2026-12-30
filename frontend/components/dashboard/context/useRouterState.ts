@@ -9,6 +9,7 @@
 // earlier in DashboardProvider) rather than imported directly, since
 // this hook doesn't own that state itself.
 
+import { tabStore } from "@/lib/tabView";
 import { randomText } from "../shared/random";
 import { useEffect, useRef, useState } from "react";
 import { usePersistedState } from "./usePersistedState";
@@ -1114,7 +1115,7 @@ export function useRouterState(
           ...(original?.wanInterface ? { wanInterface: original.wanInterface } : {}),
         });
         try {
-          window.localStorage.removeItem(`hp-router-settings:${ip}`);
+          tabStore().removeItem(`hp-router-settings:${ip}`);
         } catch {
           /* ignore */
         }

@@ -2,17 +2,17 @@
 // or uploaded for, a DIFFERENT account, so it is cleared whenever the signed-in person (or the
 // business being viewed) changes: on sign-in, sign-up, sign-out and "View as".
 
+import { tabStore } from "@/lib/tabView";
+
 const SCOPE_KEY = "hotspotpro-scope"; // deliberately without the "hotspotpro:" prefix so a purge keeps it
 
 export function purgeLocalCache() {
   try {
-    const keys: string[] = [];
-    for (let i = 0; i < window.localStorage.length; i += 1) {
-      const key = window.localStorage.key(i);
-      if (key && key.startsWith("hotspotpro:")) keys.push(key);
-    }
-    keys.forEach((key) => window.localStorage.removeItem(key));
+    Object.keys(window.localStorage).filter((k) => k.startsWith("hotspotpro:")).forEach((k) => window.localStorage.removeItem(k));
     window.localStorage.removeItem(SCOPE_KEY);
+    // A tab the super admin opened for another business keeps its copy to itself (lib/tabView.ts).
+    Object.keys(window.sessionStorage).filter((k) => k.startsWith("hotspotpro:v")).forEach((k) => window.sessionStorage.removeItem(k));
+    window.sessionStorage.removeItem(SCOPE_KEY);
   } catch {
     // Storage blocked: nothing cached to clear.
   }
@@ -22,13 +22,14 @@ export function purgeLocalCache() {
 export function checkCacheScope(scope: string | undefined): boolean {
   if (!scope) return false;
   try {
-    const stored = window.localStorage.getItem(SCOPE_KEY);
+    const store = tabStore();
+    const stored = store.getItem(SCOPE_KEY);
     if (stored === scope) return false;
-    const hadCache = Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i)).some((k) => k?.startsWith("hotspotpro:"));
-    window.localStorage.setItem(SCOPE_KEY, scope);
+    const hadCache = Object.keys(store).some((k) => k.startsWith("hotspotpro:v"));
+    store.setItem(SCOPE_KEY, scope);
     if (stored !== null || hadCache) {
       purgeLocalCache();
-      window.localStorage.setItem(SCOPE_KEY, scope);
+      store.setItem(SCOPE_KEY, scope);
       return true; // the caller reloads so nothing stale stays in memory
     }
   } catch {
