@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isDenied, requireSuper } from "@/server/superGuard";
-import { addAudit } from "@/server/store";
+import { addAudit, listAccounts } from "@/server/store";
 import { welcomeAccount } from "@/server/groupInvites";
 import { decideInstallerApp, listInstallerApps } from "@/server/certifiedInstallers";
 
@@ -8,7 +8,7 @@ import { decideInstallerApp, listInstallerApps } from "@/server/certifiedInstall
 export async function GET(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
-  return NextResponse.json({ applications: listInstallerApps() });
+  return NextResponse.json({ applications: listInstallerApps().map((a) => ({ ...a, tenantId: listAccounts().find((x) => x.id === a.accountId)?.tenantId ?? null })) });
 }
 
 export async function POST(request: Request) {

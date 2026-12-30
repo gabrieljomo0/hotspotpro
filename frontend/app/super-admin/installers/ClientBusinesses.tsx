@@ -3,10 +3,12 @@
 // The businesses installers built for people: who has them now, open one, or give it back to an installer.
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
+import { ChevronDown } from "lucide-react";
 
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { openDashboard } from "../openDashboard";
+import { ClientPanel } from "./ClientPanel";
 import { Toggle } from "../Toggle";
 import { Badge, Card, Loading, Table, Td, ago, api, inputClass, primaryButton, quietButton, when } from "../ui";
 
@@ -29,16 +31,20 @@ function State({ c }: { c: Client }) {
   return <><Badge tone="grey">Handed over</Badge>{c.codeUntil && <span className="block pt-1 text-xs text-muted">Installer asked for access</span>}{!c.clientSignedIn && <span className="block pt-1 text-xs text-muted">Client not signed in yet</span>}</>;
 }
 
-export function ClientBusinesses({ list, error, query, reload, say }: {
+export function ClientBusinesses({ list, error, query, reload, say, only }: {
+  /** On that business's own page: just its row. */
+  only?: string;
   list: ClientList | null; error: string | null; query: string; reload: () => unknown; say: (m: { ok: boolean; text: string } | null) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  /** The client whose panel is open. */
+  const [shownId, setShownId] = useState("");
   /** The business being given to an installer, and to whom. */
   const [giving, setGiving] = useState<{ id: string; to: string } | null>(null);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (list?.clients ?? []).filter((c) => !q || `${c.clientId} ${c.businessName} ${c.clientName} ${c.clientPhone} ${c.clientEmail} ${c.installer.name} ${c.installer.phone}`.toLowerCase().includes(q));
-  }, [list, query]);
+    return (list?.clients ?? []).filter((c) => (only ? c.id === only : !q) || `${c.clientId} ${c.businessName} ${c.clientName} ${c.clientPhone} ${c.clientEmail} ${c.installer.name} ${c.installer.phone}`.toLowerCase().includes(q));
+  }, [list, query, only]);
 
   async function run(work: () => Promise<unknown>, done: string) {
     setBusy(true);
@@ -69,8 +75,9 @@ export function ClientBusinesses({ list, error, query, reload, say }: {
     <Card flush>
       <Table head={["Business", "Client", "Built by", "Handed over", "Now", "Own MoMo setup", ""]} empty={shown.length ? undefined : query ? "Nothing matches." : "Installers have not built any client business yet."}>
         {shown.map((c) => (
-          <tr key={c.id} className="align-top" data-testid="client-business">
-            <Td><Link href={`/super-admin/businesses/${encodeURIComponent(c.id)}`} className="font-semibold text-ink hover:underline">{c.businessName}</Link><span className="block font-mono text-xs text-muted">{c.clientId}</span></Td>
+          <Fragment key={c.id}>
+          <tr className="align-top" data-testid="client-business">
+            <Td>{only ? <span className="font-semibold text-ink">{c.businessName}</span> : <button type="button" aria-expanded={shownId === c.id} onClick={() => setShownId(shownId === c.id ? "" : c.id)} className="inline-flex items-center gap-1 text-left font-semibold text-ink hover:underline" data-testid="client-show">{c.businessName}<ChevronDown size={14} className={`shrink-0 transition ${shownId === c.id ? "rotate-180" : ""}`} /></button>}<span className="block font-mono text-xs text-muted">{c.clientId}</span></Td>
             <Td>{c.clientName}<span className="block text-xs text-muted">{c.clientPhone}</span>{c.clientEmail && <span className="block text-xs text-muted [overflow-wrap:anywhere]">{c.clientEmail}</span>}</Td>
             <Td>{c.installer.tenantId ? <Link href={`/super-admin/businesses/${encodeURIComponent(c.installer.tenantId)}`} className="hover:underline">{c.installer.name}</Link> : c.installer.name}<span className="block text-xs text-muted">{c.installer.approved ? c.installer.phone : "Not an approved installer"}</span></Td>
             <Td className="whitespace-nowrap">{c.handedOverAt ? ago(c.handedOverAt) : "—"}</Td>
@@ -104,6 +111,8 @@ export function ClientBusinesses({ list, error, query, reload, say }: {
               </span>
             </Td>
           </tr>
+          {shownId === c.id && !only && <tr><td colSpan={7} className="bg-soft-2 px-5 py-4"><ClientPanel id={c.id} /></td></tr>}
+          </Fragment>
         ))}
       </Table>
     </Card>

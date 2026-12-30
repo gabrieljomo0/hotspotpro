@@ -347,10 +347,14 @@ export function sessionFromRequest(request: Request): Session | null {
   // every time, so it ends the moment the owner closes it or it runs out).
   // Any business owner can be an installer for clients (older installer-only accounts too). A super
   // admin is one too, but only inside client sites they built themselves; any other business they
-  // open is "View as" from the platform area, so their view cookie keeps that meaning there.
+  // open is "View as" from the platform area, so their view cookie keeps that meaning there. Once it is handed
+  // over it is like any other business to them: full access, without asking the client.
   if (!raw || raw.st || !((raw.role === "installer" && raw.ins) || raw.role === "admin")) return raw;
   const viewing = cookieFrom(request.headers.get("cookie"), VIEW_COOKIE);
-  if (raw.sup && (!viewing || installerOf(getTenant(viewing)) !== raw.sub)) return raw;
+  if (raw.sup) {
+    const site = viewing ? getTenant(viewing) : null;
+    if (installerOf(site) !== raw.sub || site?.handover !== "setup") return raw;
+  }
   const mode = viewing ? installerMode(raw.sub, viewing) : null;
   if (!viewing || !mode) return raw;
   return { ...raw, role: "admin", tid: viewing, via: "installer", ro: mode === "view" || undefined };

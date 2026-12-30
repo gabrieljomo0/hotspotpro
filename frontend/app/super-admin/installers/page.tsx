@@ -5,9 +5,12 @@
 // installers built for people, to look into, or to give back to an installer to work on.
 
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Trash2 } from "lucide-react";
 
+import { ClientActivity } from "./ClientActivity";
+import { openDashboard } from "../openDashboard";
 import { ClientBusinesses, type ClientList } from "./ClientBusinesses";
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
@@ -16,9 +19,10 @@ import { Badge, Card, Loading, Table, Td, ago, api, dangerButton, primaryButton,
 
 type Application = {
   id: string; name: string; business?: string; phone: string; email?: string; region: string; town?: string;
+  tenantId: string | null; accountId?: string;
   brands: string[]; experience?: string; status: "pending" | "approved" | "rejected"; createdAt: string;
 };
-const TABS = [["pending", "Waiting"], ["approved", "Certified"], ["rejected", "Rejected"], ["clients", "Client businesses"]] as const;
+const TABS = [["pending", "Waiting"], ["approved", "Certified"], ["rejected", "Rejected"], ["clients", "Client businesses"], ["activity", "Client activity"]] as const;
 
 export default function InstallersPage() {
   const { data, error, reload } = useApi<{ applications: Application[] }>("/api/super/installer-apps", 30000);
@@ -50,15 +54,18 @@ export default function InstallersPage() {
     }
   }
 
+  const pills = TABS.map(([id, label]) => ({ id, label, count: id === "activity" ? undefined : id === "clients" ? built.data?.clients.length ?? 0 : all.filter((a) => a.status === id).length }));
+  const clientsOf = (a: Application) => (built.data?.clients ?? []).filter((c) => c.installer.id === a.accountId).length;
+
   return (
     <>
-    <PageInfo>Applications from the Certified Installers page (/installers). Approve someone to list them publicly and let them build businesses for clients (Client Sites). Client businesses shows what installers built: open one to see or change it, or give it back to an installer to work on. Switch the page on or off under Super admin → Landing page. Own MoMo setup, on a client business: when it is on, the client sets up their own Mobile Money or payment gateway; when it is off, only you can, and what is already set keeps working.</PageInfo>
-    <ListBar
+    <PageInfo>Applications from the Certified Installers page (/installers). Approve someone to list them publicly and let them build businesses for clients (Client Sites). Client businesses shows what installers built: click a name for its sales, activity and a notice, press Open to work in it with full access, or give it back to an installer to work on. Switch the page on or off under Super admin → Landing page. Own MoMo setup, on a client business: when it is on, the client sets up their own Mobile Money or payment gateway; when it is off, only you can, and what is already set keeps working.</PageInfo>
+    {tab === "activity" ? <ListBar value={tab} onPick={(id) => { setMessage(null); setTab(id); }} testId="installers" pills={pills} /> : <ListBar
       query={query} onQuery={setQuery} placeholder={tab === "clients" ? "Search by client ID, name, email, phone or installer" : "Search by name, phone or place"} testId="installers" value={tab} onPick={(id) => { setMessage(null); setTab(id); }}
-      pills={TABS.map(([id, label]) => ({ id, label, count: id === "clients" ? built.data?.clients.length ?? 0 : all.filter((a) => a.status === id).length }))}
-    />
+      pills={pills}
+    />}
     {message && <p role="status" className={`mb-3 text-sm font-semibold ${message.ok ? "text-ink" : "text-red-600"}`}>{message.text}</p>}
-    {tab === "clients" ? <ClientBusinesses list={built.data} error={built.error} query={query} reload={built.reload} say={setMessage} /> : !data ? <Loading error={error} /> : (
+    {tab === "activity" ? <ClientActivity /> : tab === "clients" ? <ClientBusinesses list={built.data} error={built.error} query={query} reload={built.reload} say={setMessage} /> : !data ? <Loading error={error} /> : (
       <Card flush>
         <Table head={["Installer", "Contact", "Place", "Works with", "Applied", ""]} empty={shown.length ? undefined : query ? "No one matches." : tab === "pending" ? "No applications waiting." : "Nobody here."}>
           {shown.map((a) => (
@@ -73,6 +80,9 @@ export default function InstallersPage() {
               <Td className="whitespace-nowrap">{ago(a.createdAt)}</Td>
               <Td>
                 <span className="flex flex-wrap justify-end gap-2">
+                  {a.tenantId && <button type="button" className={`${quietButton} py-1.5!`} disabled={busy} onClick={() => void openDashboard(a.tenantId).catch((e: Error) => setMessage({ ok: false, text: e.message }))} data-testid="installer-open">Open</button>}
+                  {a.tenantId && <Link href={`/super-admin/announcements?business=${encodeURIComponent(a.tenantId)}`} className={`${quietButton} py-1.5!`}>Notice</Link>}
+                  {clientsOf(a) > 0 && <button type="button" className={`${quietButton} py-1.5!`} onClick={() => { setMessage(null); setQuery(built.data?.clients.find((c) => c.installer.id === a.accountId)?.installer.name ?? a.name); setTab("clients"); }} data-testid="installer-their-clients">Clients {clientsOf(a)}</button>}
                   {a.status !== "approved" && <button type="button" className={`${primaryButton} py-1.5!`} disabled={busy} onClick={() => act(a, "approve", `${a.name} is now a certified installer and can use Client Sites.`)} data-testid="approve">Approve</button>}
                   {a.status !== "rejected" && <button type="button" className={`${quietButton} py-1.5!`} disabled={busy} onClick={() => act(a, "reject", a.status === "approved" ? `${a.name} is no longer listed.` : "Rejected.")}>{a.status === "approved" ? "Take off the list" : "Reject"}</button>}
                   <button type="button" className={`${dangerButton} px-2.5! py-1.5!`} disabled={busy} aria-label={`Remove ${a.name}`} title="Remove" onClick={() => act(a, "remove", "Removed.")}><Trash2 size={14} /></button>

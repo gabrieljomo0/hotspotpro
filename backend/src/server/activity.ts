@@ -30,7 +30,7 @@ const TWICE_MS = 10_000;
 
 const NOT_PEOPLE = new Set(["", "system", "shop", "isp", "paystack", "hubtel", "website"]);
 
-export function collectActivity(opts: { from?: number; to?: number; tenantId?: string } = {}): Activity[] {
+export function collectActivity(opts: { from?: number; to?: number; tenantId?: string; clients?: boolean } = {}): Activity[] {
   const from = opts.from ?? 0;
   const to = opts.to ?? Number.MAX_SAFE_INTEGER;
   const inTime = (ms: number) => ms >= from && ms < to;
@@ -38,7 +38,8 @@ export function collectActivity(opts: { from?: number; to?: number; tenantId?: s
   const supers = accounts.filter((a) => a.role === "superadmin");
   const superNames = new Set(supers.flatMap((a) => [a.email, a.phone]).filter(Boolean).map((x) => str(x).toLowerCase()));
   const accountOf = new Map(accounts.flatMap((a) => [a.email, a.phone].filter(Boolean).map((x) => [str(x).toLowerCase(), a] as const)));
-  const tenants = listTenants();
+  // clients: only the businesses installers built for people.
+  const tenants = listTenants().filter((t) => !opts.clients || t.installerId);
   const nameOfTenant = new Map(tenants.map((t) => [t.id, t.name]));
   const out: Activity[] = [];
   const agentSignIns = new Map<string, number[]>();
@@ -59,7 +60,7 @@ export function collectActivity(opts: { from?: number; to?: number; tenantId?: s
     const actor = str(e.actor).toLowerCase();
     const account = accountOf.get(actor);
     const tenantId = e.tenantId ?? (account && account.role !== "superadmin" ? account.tenantId : null) ?? null;
-    if (opts.tenantId && tenantId !== opts.tenantId) continue;
+    if ((opts.tenantId && tenantId !== opts.tenantId) || (opts.clients && !nameOfTenant.has(tenantId ?? ""))) continue;
     const group = groupOf(e, actor, superNames, !!account || !!tenantId);
     out.push({
       id: e.id, at: e.at, group, type: e.type, text: e.text, tenantId, ip: e.ip ?? null,
@@ -113,13 +114,13 @@ function groupOf(e: AuditEntry, actor: string, superNames: Set<string>, known: b
 }
 
 /** One page of the list, with how many there are in each group for the same dates, business and search. */
-export function activityPage(opts: { from?: number; to?: number; tenantId?: string; group?: string; q?: string; limit?: number }) {
+export function activityPage(opts: { from?: number; to?: number; tenantId?: string; clients?: boolean; group?: string; q?: string; limit?: number }) {
   const q = (opts.q ?? "").trim().toLowerCase();
   const found = collectActivity(opts).filter((e) => !q || `${e.text} ${e.who} ${e.business ?? ""} ${e.type.replace(/-/g, " ")}`.toLowerCase().includes(q));
   const counts = { all: found.length, business: 0, agent: 0, super: 0, other: 0 };
   for (const e of found) counts[e.group] += 1;
   const shown = ACTIVITY_GROUPS.includes(opts.group as ActivityGroup) ? found.filter((e) => e.group === opts.group) : found;
-  return { entries: shown.slice(0, opts.limit ?? 100), total: shown.length, counts, businesses: listTenants().map((t) => ({ id: t.id, name: t.name })) };
+  return { entries: shown.slice(0, opts.limit ?? 100), total: shown.length, counts, businesses: listTenants().filter((t) => !opts.clients || t.installerId).map((t) => ({ id: t.id, name: t.name })) };
 }
 
 // ---- actions nothing else writes down ----------------------------------------------------

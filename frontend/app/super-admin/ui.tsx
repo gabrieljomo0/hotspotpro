@@ -143,7 +143,9 @@ export function Table({ head, children, empty }: { head: string[]; children: Rea
   useEffect(() => {
     ref.current?.querySelectorAll("tbody tr").forEach((row) => {
       Array.from(row.children).forEach((cell, i) => {
-        if (head[i] && cell.getAttribute("data-label") !== head[i]) cell.setAttribute("data-label", head[i]);
+        // A cell across the whole row (something opened under it) belongs to no column.
+        if ((cell as HTMLTableCellElement).colSpan > 1) cell.removeAttribute("data-label");
+        else if (head[i] && cell.getAttribute("data-label") !== head[i]) cell.setAttribute("data-label", head[i]);
       });
     });
   });

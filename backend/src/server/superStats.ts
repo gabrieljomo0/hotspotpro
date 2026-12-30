@@ -302,8 +302,12 @@ export function routersOf(tenantId: string) {
   }));
 }
 
+const agentRouters = (a: Record<string, unknown>, names: Map<string, string>) =>
+  [...new Set([a.routerIp, ...(Array.isArray(a.routerIps) ? a.routerIps : [])].map((ip) => names.get(String(ip ?? ""))).filter((n): n is string => !!n))];
+
 /** A business's agents, for the super admin (no passwords). Super admin can open each one's agent portal. */
 export function agentsOf(tenantId: string) {
+  const names = new Map(slice(tenantId, "routers").map((r) => [String(r.ip ?? ""), String(r.name ?? r.ip ?? "")]));
   return slice(tenantId, "agents")
     .filter((a) => a && a.id)
     .map((a) => ({
@@ -317,6 +321,8 @@ export function agentsOf(tenantId: string) {
       isDefault: Boolean(a.isDefault),
       wallet: Number(a.walletBalance ?? 0) || 0,
       lastLogin: String(a.lastLogin ?? ""),
+      /** The routers they sell on. */
+      routers: agentRouters(a, names),
     }));
 }
 
@@ -343,7 +349,7 @@ export function sliceInfo(tenantId: string) {
 }
 
 export function peopleAcrossPlatform() {
-  const rows: { tenantId: string; business: string; kind: "owner" | "super admin" | "staff" | "agent" | "installer"; name: string; email: string; status: string; lastLoginAt?: string | null }[] = [];
+  const rows: { tenantId: string; business: string; kind: "owner" | "super admin" | "staff" | "agent" | "installer"; name: string; email: string; status: string; lastLoginAt?: string | null; agentId?: string; phone?: string; routers?: string[] }[] = [];
   const tenants = listTenants();
   for (const a of listAccounts()) {
     const t = tenants.find((x) => x.id === a.tenantId);
@@ -352,7 +358,7 @@ export function peopleAcrossPlatform() {
   for (const t of tenants) {
     // The owner is on the system users list too, but is already above.
     for (const r of slice(t.id, "systemUsers")) if (!r.isOwner) rows.push({ tenantId: t.id, business: t.name, kind: "staff", name: String(r.name ?? ""), email: String(r.email ?? ""), status: String(r.status ?? "Active") });
-    for (const r of slice(t.id, "agents")) rows.push({ tenantId: t.id, business: t.name, kind: "agent", name: String(r.name ?? ""), email: String(r.email ?? ""), status: String(r.status ?? "") });
+    for (const a of agentsOf(t.id)) rows.push({ tenantId: t.id, business: t.name, kind: "agent", name: a.name, email: a.email, status: a.status, agentId: a.id, phone: a.phone, routers: a.routers });
     for (const r of slice(t.id, "installers")) rows.push({ tenantId: t.id, business: t.name, kind: "installer", name: String(r.name ?? ""), email: String(r.email ?? ""), status: String(r.status ?? "") });
   }
   return rows;

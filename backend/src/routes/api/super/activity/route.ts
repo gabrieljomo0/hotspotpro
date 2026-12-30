@@ -4,6 +4,7 @@ import { activityPage } from "@/server/activity";
 import { listAudit } from "@/server/store";
 
 // ?view=all: everything from every business, its agents and the super admin, newest first:
+//   &clients=1 (only businesses built by installers)
 //   &from=&to= (ms) &tenant= &group=business|agent|super|other &q= &limit=
 // Without it: only the platform's activity log (sign-ups, sign-ins, suspensions, deletions, "view as", settings).
 export async function GET(request: Request) {
@@ -13,7 +14,7 @@ export async function GET(request: Request) {
   if (query.get("view") === "all") {
     const n = (key: string) => (query.get(key) ? Number(query.get(key)) || 0 : undefined);
     return NextResponse.json(
-      activityPage({ from: n("from"), to: n("to"), tenantId: query.get("tenant") || undefined, group: query.get("group") ?? "", q: query.get("q") ?? "", limit: Math.min(5000, Math.max(1, n("limit") ?? 100)) }),
+      activityPage({ from: n("from"), to: n("to"), tenantId: query.get("tenant") || undefined, clients: query.get("clients") === "1", group: query.get("group") ?? "", q: query.get("q") ?? "", limit: Math.min(5000, Math.max(1, n("limit") ?? 100)) }),
       { headers: { "Cache-Control": "no-store" } },
     );
   }

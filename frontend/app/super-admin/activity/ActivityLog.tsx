@@ -26,7 +26,7 @@ const MOST = 5000;
 export const GroupBadge = ({ group }: { group: Group }) => <Badge tone={GROUP[group].tone}>{GROUP[group].one}</Badge>;
 const area = (type: string) => { const t = type.replace(/-/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
 
-export function ActivityLog({ from, to, label }: { from: number; to: number | null; label: string }) {
+export function ActivityLog({ from, to, label, clients }: { from: number; to: number | null; label: string; /** Only businesses installers built. */ clients?: boolean }) {
   const [group, setGroup] = useState<Group | "all">("all");
   const [tenant, setTenant] = useState("");
   const [typed, setTyped] = useState("");
@@ -44,6 +44,7 @@ export function ActivityLog({ from, to, label }: { from: number; to: number | nu
     if (to !== null) p.set("to", String(to));
     if (group !== "all") p.set("group", group);
     if (tenant) p.set("tenant", tenant);
+    if (clients) p.set("clients", "1");
     if (q) p.set("q", q);
     return `/api/super/activity?${p}`;
   };
@@ -73,7 +74,7 @@ export function ActivityLog({ from, to, label }: { from: number; to: number | nu
         testId="activity-group"
       >
         <select value={tenant} onChange={(e) => { setTenant(e.target.value); setLimit(STEP); }} aria-label="Business" className="h-10 max-w-[220px] rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink">
-          <option value="">All businesses</option>
+          <option value="">{clients ? "All client businesses" : "All businesses"}</option>
           {[...data.businesses].sort((a, b) => a.name.localeCompare(b.name)).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
         <button type="button" onClick={() => void download()} disabled={!data.total} className={`${quietButton} inline-flex items-center gap-2`}><Download size={16} /> PDF</button>

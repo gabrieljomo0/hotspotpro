@@ -912,6 +912,14 @@ try {
   check("the super admin inside their own client site is its installer, not 'View as'", superInMe.installerView?.name === "Esi Net" && !superInMe.viewing && superInMe.installer?.home === "/dashboards", JSON.stringify(superInMe));
   check("…and works on that business", (await send("PUT", "/api/state/routers", { value: [{ ip: "10.9.0.7", name: "Esi Router", status: "Online" }] }, superIn)).status === 200 && (await json(await send("GET", "/api/state", undefined, superIn))).docs?.routers?.value?.[0]?.name === "Esi Router");
   await send("DELETE", "/api/installer/view", undefined, superIn);
+  // Handed over: the super admin still opens it, with full access and without asking the client.
+  await send("POST", `/api/installer/clients/${superClient?.id}/dispatch`, {}, superCookie);
+  const superAs = `${superCookie}; ${cookieOf(await send("POST", "/api/super/view", { tenantId: superClient?.id }, superCookie))}`;
+  const asMe = await json(await send("GET", "/api/auth/me", undefined, superAs)), asPut = async (key, value) => (await send("PUT", `/api/state/${key}`, { value }, superAs)).status;
+  check("the super admin has full access to a client they handed over themselves", asMe.viewing?.name === "Esi Net" && !asMe.installerView && (await asPut("captivePortalConfigs", {})) === 200 && (await asPut("paymentSettings", {})) === 200 && (await asPut("businessLocations", [])) === 200
+    && (await json(await send("GET", "/api/state", undefined, superAs))).docs?.routers?.value?.[0]?.name === "Esi Router");
+  const clientLog = await json(await send("GET", "/api/super/activity?view=all&clients=1&limit=500", undefined, superCookie));
+  check("client activity shows only businesses installers built", clientLog.total > 0 && clientLog.entries.every((e) => clientLog.businesses.some((b) => b.id === e.tenantId)) && clientLog.businesses.some((b) => b.id === superClient?.id) && !clientLog.businesses.some((b) => b.id === ama.id));
   // Handover
   r = await send("POST", `/api/installer/clients/${client.id}/dispatch`, {}, inCookie);
   const handed = await json(r);

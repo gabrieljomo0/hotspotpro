@@ -3,7 +3,7 @@
 import { askConfirm, confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { Toggle } from "../../Toggle";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
 import { ArrowLeft, CalendarPlus, ExternalLink, KeyRound, LifeBuoy, Megaphone, PauseCircle, PlayCircle, Trash2 } from "lucide-react";
 
@@ -15,6 +15,7 @@ import { AccountHelpCard } from "./AccountHelpCard";
 import { SitesView, type SiteView } from "./SitesView";
 import { PeriodPicker, newPeriod, selBounds, selLabel, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { firstDay, parseWhen, sumDays, within, type SalesDays } from "../../period";
+import { ClientBusinesses, type ClientList } from "../../installers/ClientBusinesses";
 import { openDashboard } from "../../openDashboard";
 import {
   Badge, Card, ContactLinks, Loading, Stat, SubscriptionBadge, Table, Td, ago, api, bytes, dangerButton, day, inputClass, money, primaryButton, quietButton, useApi, when,
@@ -45,7 +46,7 @@ type Detail = {
   };
   accounts: { id: string; email: string; name: string; role: string; createdAt: string; lastLoginAt: string | null }[];
   routers: { name: string; ip: string; status: string; disconnected: boolean; location: string; hasToken: boolean }[];
-  agents?: { id: string; code: string; name: string; email: string; phone: string; role: string; status: string; isDefault: boolean; wallet: number; lastLogin: string }[];
+  agents?: { id: string; code: string; name: string; email: string; phone: string; role: string; status: string; isDefault: boolean; wallet: number; lastLogin: string; routers: string[] }[];
   payments: { id: string; status: string; amount: number; currency: string; phone: string; packageName: string; gateway: string; createdAt: string }[];
   sms: { id: string; to: string; text: string; status: string; createdAt: string }[];
   activity: { id: string; at: string; type: string; text: string }[];
@@ -84,6 +85,7 @@ const TABS: [TabId, string][] = [
 
 export default function BusinessDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const asked = useSearchParams().get("tab");
   const { data, error, reload } = useApi<Detail>(`/api/super/tenants/${id}`);
   const [notes, setNotes] = useState("");
   const [notesLoaded, setNotesLoaded] = useState(false);
@@ -94,7 +96,8 @@ export default function BusinessDetailPage() {
   const [showDanger, setShowDanger] = useState(false);
   const [temporary, setTemporary] = useState<string | null>(null);
   const [untilDate, setUntilDate] = useState("");
-  const [tab, setTab] = useState<TabId>("overview");
+  const [tab, setTab] = useState<TabId>(() => TABS.find(([key]) => key === asked)?.[0] ?? "overview");
+  const built = useApi<ClientList>("/api/super/installer-clients", 30000);
   const [openRouter, setOpenRouter] = useState<string | null>(null);
   // Money and Activity tabs: which period they show (this month / this week to start).
   const [moneyPeriod, setMoneyPeriod] = useState<PeriodSel>(() => newPeriod("month"));
@@ -215,6 +218,11 @@ export default function BusinessDetailPage() {
       </div>
 
       {tab === "overview" && (<>
+      {built.data?.clients.some((c) => c.id === t.id) && (
+        <div className="mb-6" data-testid="built-by">
+          <ClientBusinesses only={t.id} list={built.data} error={built.error} query="" reload={built.reload} say={(m) => setMessage(m && { tone: m.ok ? "ok" : "bad", text: m.text })} />
+        </div>
+      )}
       <div className="mb-6 grid gap-6 lg:grid-cols-2">
         <Card title="Owner and contact">
           <div data-testid="owner-contact" className="space-y-3 p-5 text-sm">
@@ -565,11 +573,12 @@ export default function BusinessDetailPage() {
 
       {tab === "agents" && (
       <Card title={`Agents (${data.agents?.length ?? 0})`} subtitle="Open an agent's portal to see exactly what they see. You act as this business while you are there; exit the business view to come back.">
-        <Table head={["Agent", "Contact", "Role", "Status", "Wallet", "Last sign-in", ""]} empty={data.agents?.length ? undefined : "This business has no agents."}>
+        <Table head={["Agent", "Contact", "Router", "Role", "Status", "Wallet", "Last sign-in", ""]} empty={data.agents?.length ? undefined : "This business has no agents."}>
           {(data.agents ?? []).map((a) => (
             <tr key={a.id} data-testid="agent-row">
               <Td className="font-semibold text-ink">{a.name || "—"}{a.code ? <span className="block text-xs font-normal text-muted">{a.code}</span> : null}</Td>
               <Td>{[a.email, a.phone].filter(Boolean).join(" · ") || "—"}</Td>
+              <Td>{a.routers.join(", ") || "—"}</Td>
               <Td>{a.role || "—"}{a.isDefault ? <span className="ml-1"><Badge tone="grey">Main</Badge></span> : null}</Td>
               <Td><Badge tone={/^active$/i.test(a.status) ? "green" : "grey"}>{a.status || "—"}</Badge></Td>
               <Td>{money({ [currency]: a.wallet })}</Td>
