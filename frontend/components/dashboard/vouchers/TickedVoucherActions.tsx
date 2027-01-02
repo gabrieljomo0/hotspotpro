@@ -16,6 +16,7 @@ import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import type { Voucher } from "../shared/types";
 import { Dialog, FIELD, MAIN, PLAIN } from "./UnusedVoucherDialogs";
 import { askFree, canBeFree, canCountAgain } from "./freeVoucher";
+import { useCodeText, useVoucherRights } from "./voucherRights";
 import { isUsedUp } from "./usedUp";
 import { isPaidFor } from "./VoucherMenu";
 import { AddDialog } from "./VoucherAllowance";
@@ -34,11 +35,13 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
   onDelete: (codes: string[]) => void;
   onDownload: () => void;
 }) {
-  const { packages, voucherBatches, currentAgent, voucherAction, vouchersAction, expireVouchers, sendVoucherSms, showToast } = useDashboard();
+  const { packages, voucherBatches, voucherAction, vouchersAction, expireVouchers, sendVoucherSms, showToast } = useDashboard();
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [open, setOpen] = useState<{ ask: Ask; list: Voucher[] } | null>(null);
   const close = useCallback(() => setOpen(null), []);
-  const owner = currentAgent.isDefault;
+  const rights = useVoucherRights();
+  const { shown } = useCodeText();
+  const owner = rights.owner;
 
   const pkgOf = (v: Voucher) => packages.find((p) => p.name === v.packageName);
   const { holders } = useHolderName();
@@ -51,25 +54,27 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
   // Only the owner changes vouchers nobody has used yet.
   const changeable = [...(owner ? unused : []), ...customers];
   const fits = {
-    print: ticked.filter((v) => !v.activatedAtMs && !v.hold && !isUsedUp(v)),
-    sms: ticked.filter((v) => v.redeemerPhone && !v.hold && !isUsedUp(v)),
-    time: changeable.filter((v) => voucherParts(v, pkgOf(v)).time),
-    data: changeable.filter((v) => voucherParts(v, pkgOf(v)).data),
-    renew: customers.filter((v) => isUsedUp(v) && v.activatedAtMs),
-    package: [...(owner ? unused : []), ...running],
-    sold: owner ? unused.filter((v) => !v.hold && v.saleType !== "Giveaway" && v.saleType !== "Free Trial") : [],
-    unsold: owner ? ticked.filter((v) => v.soldByHandMs && !v.activatedAtMs && v.status === "Used") : [],
+    print: !rights.print ? [] : ticked.filter((v) => !v.activatedAtMs && !v.hold && !isUsedUp(v)),
+    sms: !rights.send ? [] : ticked.filter((v) => v.redeemerPhone && !v.hold && !isUsedUp(v)),
+    time: !rights.edit ? [] : changeable.filter((v) => voucherParts(v, pkgOf(v)).time),
+    data: !rights.edit ? [] : changeable.filter((v) => voucherParts(v, pkgOf(v)).data),
+    renew: !rights.edit ? [] : customers.filter((v) => isUsedUp(v) && v.activatedAtMs),
+    package: !rights.edit ? [] : [...(owner ? unused : []), ...running],
+    sold: rights.sell ? unused.filter((v) => !v.hold && v.saleType !== "Giveaway" && v.saleType !== "Free Trial") : [],
+    unsold: rights.sell ? ticked.filter((v) => v.soldByHandMs && !v.activatedAtMs && v.status === "Used") : [],
     free: owner ? ticked.filter(canBeFree) : [],
     paid: owner ? ticked.filter(canCountAgain) : [],
     // What an agent made is theirs for good; what was given can go to another agent, or back.
-    agent: owner ? unused.filter((v) => !v.hold && !madeByAnAgent(v)) : [],
-    back: owner ? unused.filter((v) => !madeByAnAgent(v) && holders(v).length > 0) : [],
-    pause: running.filter((v) => !v.hold),
-    resume: running.filter((v) => v.hold === "paused"),
-    block: [...(owner ? unused : []), ...running].filter((v) => v.hold !== "blocked" && !(v.hold && v.status === "Available")),
-    unblock: [...(owner ? unused : []), ...running].filter((v) => v.hold === "blocked" || (v.hold && v.status === "Available")),
+    agent: rights.give ? unused.filter((v) => !v.hold && !madeByAnAgent(v)) : [],
+    back: rights.give ? unused.filter((v) => !madeByAnAgent(v) && holders(v).length > 0) : [],
+    pause: !rights.pause ? [] : running.filter((v) => !v.hold),
+    resume: !rights.pause ? [] : running.filter((v) => v.hold === "paused"),
+    block: [...(rights.block ? unused : []), ...(rights.blockUsers ? running : [])].filter((v) => v.hold !== "blocked" && !(v.hold && v.status === "Available")),
+    unblock: [...(rights.block ? unused : []), ...(rights.blockUsers ? running : [])].filter((v) => v.hold === "blocked" || (v.hold && v.status === "Available")),
   };
 
+  // Several at once needs the "bulk" permission; without it an agent changes them one at a time.
+  if (!rights.bulk && ticked.length > 1) for (const key of Object.keys(fits) as (keyof typeof fits)[]) if (key !== "print") fits[key] = [];
   const does = (act: () => void) => () => { setRect(null); act(); };
   const opens = (ask: Ask, list: Voucher[]) => does(() => setOpen({ ask, list }));
   const asks = (question: string, label: string, act: () => unknown, how: "warn" | "code" | "calm" = "warn") =>
@@ -121,8 +126,8 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
           <div data-testid="ticked-menu">
             <MenuGroup>
               {line(Printer, "plain", "print", fits.print, "Print", opens("print", fits.print))}
-              <MenuItem icon={Copy} testId="ticked-copy" onClick={does(() => void copyCodes())}>Copy codes</MenuItem>
-              <MenuItem icon={Download} testId="ticked-pdf" onClick={does(onDownload)}>Download codes (PDF)</MenuItem>
+              {shown && <MenuItem icon={Copy} testId="ticked-copy" onClick={does(() => void copyCodes())}>Copy codes</MenuItem>}
+              {shown && rights.print && <MenuItem icon={Download} testId="ticked-pdf" onClick={does(onDownload)}>Download codes (PDF)</MenuItem>}
               {line(Send, "plain", "sms", fits.sms, "Send the SMS again", asks(`Send ${fits.sms.length} SMS, each customer's voucher again?`, "Send", () => sendAgain(fits.sms), "calm"))}
             </MenuGroup>
             <MenuGroup>
@@ -145,7 +150,7 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
               {line(Unlock, "green", "unblock", fits.unblock, "Unblock", does(() => { onDone(); void vouchersAction(codes(fits.unblock), "unblock"); }))}
               {line(Ban, "red", "block", fits.block, "Block", asks(`Block ${many(fits.block.length)}? Nobody can sign in with them until you unblock them.`, "Block", () => vouchersAction(codes(fits.block), "block")))}
               {owner && line(CalendarX, "red", "expire", ticked, "Mark as expired", asks(`Mark ${many(ticked.length)} as expired? They stop working and go to the Trash.`, "Mark as expired", () => expireVouchers(codes(ticked)), "code"))}
-              {line(Trash2, "red", "delete", ticked, "Delete", asks(`Delete ${many(ticked.length)}? They stop working and go to the Trash.`, "Delete", () => onDelete(codes(ticked)), "code"))}
+              {rights.remove && (rights.bulk || ticked.length === 1) && line(Trash2, "red", "delete", ticked, "Delete", asks(`Delete ${many(ticked.length)}? They stop working and go to the Trash.`, "Delete", () => onDelete(codes(ticked)), "code"))}
             </MenuGroup>
           </div>
         </DropdownMenuPortal>

@@ -1,3 +1,4 @@
+import { agentHas, reportCodes } from "@/server/agentCustomer";
 import { ownerId, pushRefusal, pushVouchers, type SideBatch } from "@/server/voucherSide";
 import { GB } from "@/server/dataSize";
 import { NextResponse } from "next/server";
@@ -15,6 +16,8 @@ import { whoDid, withChange } from "@/server/voucherHistory";
 const no = (message: string, status: number) => NextResponse.json({ message }, { status });
 const ACTIONS = ["block", "unblock", "sold", "unsold", "free", "paid", "extend", "topup", "agent"] as const;
 type Action = (typeof ACTIONS)[number];
+// An agent, for their own vouchers only: what the owner allowed. The rest is for the owner and the business's own agent account.
+const AGENT_MAY: Partial<Record<Action, string[]>> = { block: ["voucher.cancel"], unblock: ["voucher.cancel"], sold: ["voucher.sell"], unsold: ["voucher.sell"] };
 type Agent = { id: string; name?: string; status?: string; isDefault?: boolean; routerIp?: string | null; routerIps?: string[] };
 
 const DONE: Record<Action, string> = {
@@ -26,12 +29,17 @@ export async function POST(request: Request) {
   if (!session) return no("Not signed in.", 401);
   if (session.ro) return no("You are only viewing this business.", 403);
   const staff = session.st ? staffOf(session) : null;
-  if (session.role !== "admin" || (session.st && (!staff || !staffPerms(staff).vouchers))) return no("You are not allowed to do this. Ask the business owner.", 403);
+  if ((session.role !== "admin" && session.role !== "agent") || (session.st && (!staff || !staffPerms(staff).vouchers))) return no("You are not allowed to do this. Ask the business owner.", 403);
 
   const body = (await request.json().catch(() => ({}))) as { codes?: unknown; action?: unknown; minutes?: unknown; gb?: unknown; agentId?: unknown };
   const action = body.action as Action;
   if (!ACTIONS.includes(action)) return no("Unknown action.", 400);
   const codes = new Set((Array.isArray(body.codes) ? body.codes : []).slice(0, 20_000).map((c) => String(c).toLowerCase()));
+  if (session.role === "agent") {
+    if (!agentHas(session, AGENT_MAY[action] ?? [])) return no("Your account is not allowed to do this. Ask your admin.", 403);
+    const mine = reportCodes(session)!;
+    for (const code of codes) if (!mine.has(code)) codes.delete(code);
+  }
   if (!codes.size) return no("Choose the vouchers first.", 400);
   const minutes = Number(body.minutes);
   const gb = Number(body.gb);

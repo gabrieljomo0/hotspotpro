@@ -2,8 +2,10 @@
 
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 
+import { usePortal } from "@/components/shared/portalView";
 import { statistics } from "../data/dashboard-data";
 import { keptBack, useMe } from "../shared/useMe";
+import { useAgentSees } from "./useAgentSees";
 import { TotalVouchersStatCard } from "./TotalVouchersStatCard";
 import { RoutersOnlineStatCard } from "./RoutersOnlineStatCard";
 import { ActiveUsersStatCard } from "./ActiveUsersStatCard";
@@ -13,13 +15,16 @@ import { StatCard } from "./StatCard";
 
 export function StatisticsGrid() {
   // A client whose installer kept revenue back has four cards.
-  const noMoney = keptBack(useMe(), "/dashboards/revenue");
+  const portal = usePortal();
+  const noMoney = keptBack(useMe(), "/dashboards/revenue") || !!portal && !portal.can("sales.viewOwn");
+  const see = useAgentSees();
+  const cards = statistics.filter((s) => (s.title !== "Today's Revenue" || !noMoney) && (!["Active Users", "Data Usage"].includes(s.title) || see.users) && (s.title !== "Total Vouchers" || see.vouchers) && (s.title !== "Routers Online" || see.routers));
   // Five small cards: one row on a computer, 3 + 2 on a small laptop; on smaller screens revenue has the first row and the others go two by two.
   return (
-    <section className={noMoney ? "mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4" : "mt-4 grid grid-cols-2 gap-3 max-lg:[&>*:first-child]:col-span-2 lg:max-xl:grid-cols-6 lg:max-xl:[&>*]:col-span-2 lg:max-xl:[&>*:nth-child(n+4)]:col-span-3 xl:grid-cols-5"}>
-      {statistics.map((statistic) => {
+    <section className={cards.length < 5 ? `mt-4 grid grid-cols-2 gap-3 ${cards.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}` : "mt-4 grid grid-cols-2 gap-3 max-lg:[&>*:first-child]:col-span-2 lg:max-xl:grid-cols-6 lg:max-xl:[&>*]:col-span-2 lg:max-xl:[&>*:nth-child(n+4)]:col-span-3 xl:grid-cols-5"}>
+      {cards.map((statistic) => {
         if (statistic.title === "Today's Revenue") {
-          return noMoney ? null : <RevenueStatCard key={statistic.title} />;
+          return <RevenueStatCard key={statistic.title} />;
         }
 
         if (statistic.title === "Active Users") {

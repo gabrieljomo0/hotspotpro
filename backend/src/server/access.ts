@@ -64,15 +64,15 @@ function chargeAgentForNewVouchers(session: Session, incoming: Row[], stored: un
   const policy = policyForAgent(agent, (getState("hotspotPolicySettings")?.value ?? {}) as Policy);
   // What the agent may make at all (Agent page -> Permissions), checked here and not only on screen.
   const perms = (agent?.permissions ?? {}) as Record<string, string>;
-  const mayMake = !!agent && agent.status === "Active" && (perms["voucher.generate"] === "Allowed" || perms["voucher.sell"] === "Allowed");
-  const allowed = Array.isArray(agent?.allowedPackageNames) && (agent!.allowedPackageNames as unknown[]).length > 0 ? new Set((agent!.allowedPackageNames as unknown[]).map(String)) : null;
+  const mayMake = !!agent && agent.status === "Active" && (agent.isDefault === true || perms["voucher.generate"] === "Allowed" || perms["voucher.sell"] === "Allowed");
+  const allowed = agent?.isDefault !== true && Array.isArray(agent?.allowedPackageNames) && (agent!.allowedPackageNames as unknown[]).length > 0 ? new Set((agent!.allowedPackageNames as unknown[]).map(String)) : null;
   const max = Number(policy.voucherMaxQuantity) > 0 ? Number(policy.voucherMaxQuantity) : 0;
   const perBatch = new Map<string, number>();
   let blocked = 0;
   // Agents -> Limits: how many vouchers, and worth how much, they may make in 24 hours (0 = no limit).
   const limits = (agent?.limits ?? {}) as { active?: boolean; dailyVoucherLimit?: number; dailySalesLimit?: number };
-  const dayVouchers = limits.active === true && Number(limits.dailyVoucherLimit) > 0 ? Number(limits.dailyVoucherLimit) : 0;
-  const daySales = limits.active === true && Number(limits.dailySalesLimit) > 0 ? Number(limits.dailySalesLimit) : 0;
+  const dayVouchers = agent?.isDefault !== true && limits.active === true && Number(limits.dailyVoucherLimit) > 0 ? Number(limits.dailyVoucherLimit) : 0;
+  const daySales = agent?.isDefault !== true && limits.active === true && Number(limits.dailySalesLimit) > 0 ? Number(limits.dailySalesLimit) : 0;
   const recentOwn = dayVouchers || daySales
     ? (Array.isArray(stored) ? (stored as Row[]) : []).filter((v) => v?.agentId === session.sub && Number(v.generatedAtMs) > Date.now() - 86_400_000)
     : [];
@@ -107,8 +107,9 @@ function chargeAgentForNewVouchers(session: Session, incoming: Row[], stored: un
     return (dayVouchers || daySales) && !(Math.abs(Number(rest.generatedAtMs) - Date.now()) < 600_000) ? { ...rest, generatedAtMs: Date.now() } : rest;
   });
   if (blocked > 0) addAudit({ type: "agent-vouchers", text: `${String(agent?.name ?? session.sub)}: ${blocked} voucher(s) not created (not allowed for this agent)`, actor: session.email });
-  const mine = (v: Row) => (isNew(v) ? { ...v, agentId: session.sub } : v);
-  if (!agent || agent.requiresWalletFunding !== true) return incoming.map(mine);
+  // The business's own agent account shares its id with the owner: what it makes is marked as made in the portal.
+  const mine = (v: Row) => (isNew(v) ? { ...v, agentId: session.sub, ...(agent?.isDefault === true ? { agentSide: true } : {}) } : v);
+  if (!agent || agent.isDefault === true || agent.requiresWalletFunding !== true) return incoming.map(mine);
   let wallet = Number(agent.walletBalance) || 0;
   let charged = 0;
   let refused = 0;
@@ -460,11 +461,27 @@ function keepOwnerRow(incoming: Row[], stored: unknown): Row[] {
 function perm(agentId: string, key: string) {
   const list = getState("agents")?.value;
   const me = Array.isArray(list) ? (list as Row[]).find((a) => a?.id === agentId) : null;
+  // The business's own agent account has every permission, whatever is stored on it.
+  if (me?.isDefault === true) return "Allowed";
   return String(((me?.permissions ?? {}) as Record<string, unknown>)[key] ?? "");
+}
+
+function isDefaultAgent(agentId: string) {
+  const agents = getState("agents")?.value;
+  return Array.isArray(agents) && (agents as Row[]).some((a) => a?.id === agentId && a.isDefault === true);
+}
+
+/** Rows that went missing from a saved list, put back (all of them, or those `keep` says). */
+function keepMissing(incoming: Row[], stored: unknown, idOf: (r: Row) => string, keep: (r: Row) => boolean = () => true): Row[] {
+  const have = new Set(incoming.filter(Boolean).map(idOf));
+  const missing = (Array.isArray(stored) ? (stored as Row[]) : []).filter((r) => r && !have.has(idOf(r)) && keep(r));
+  return missing.length ? [...incoming, ...missing] : incoming;
 }
 
 /** Agents (and installers) save the shared lists from their portal, but cannot give themselves money or control. */
 function limitNonAdmin(key: string, incoming: Row[], stored: unknown, agentId?: string): Row[] {
+  // The business's own agent account sets packages up like the owner does.
+  if (key === "packages" && agentId && isDefaultAgent(agentId)) return incoming;
   const oldRows = Array.isArray(stored) ? (stored as Row[]) : [];
   const idOf = (r: Row) => String((key === "routers" ? r?.ip : r?.id) ?? "");
   const old = new Map(oldRows.map((r) => [idOf(r), r]));
@@ -506,16 +523,20 @@ function limitNonAdmin(key: string, incoming: Row[], stored: unknown, agentId?: 
         const perms = (before.permissions ?? {}) as Record<string, string>;
         const own = idOf(row) === agentId;
         const manages = String(before.assignedAdminId ?? "") === agentId;
-        if (!manages && (!own || perms["settings.changePassword"] !== "Allowed")) {
+        if (!manages && (!own || (before.isDefault !== true && perms["settings.changePassword"] !== "Allowed"))) {
           if ("password" in before) kept.password = before.password; else delete kept.password;
         }
-        if (!manages && (!own || perms["settings.editProfile"] !== "Allowed")) {
+        if (!manages && (!own || (before.isDefault !== true && perms["settings.editProfile"] !== "Allowed"))) {
           for (const f of ["email", "phone", "whatsapp"]) if (f in before) kept[f] = before[f]; else delete kept[f];
         }
       }
     }
     return kept;
   });
+  // Deleting a package needs its permission: one for their own packages, another for the business's.
+  if (key === "packages" && agentId) {
+    return keepMissing(out.filter((r): r is Row => r !== null), oldRows, idOf, (r) => perm(agentId, r.agentId === agentId ? "packages.disableDelete" : "packages.disableDeletePushed") !== "Allowed");
+  }
   // Nothing the portal saves can delete routers or agents.
   if (key === "routers" || key === "agents") for (const r of oldRows) if (r && !seen.has(idOf(r))) out.push(r);
   return out.filter((r): r is Row => r !== null);
@@ -528,6 +549,8 @@ function mergeForWriteInner(session: Session, key: string, incoming: unknown, st
   if (key === "vouchers" && Array.isArray(incoming)) incoming = dropUnpaidVouchers(incoming as Row[], stored);
   if (key === "vouchers" && session.role === "agent" && Array.isArray(incoming)) {
     incoming = chargeAgentForNewVouchers(session, incoming as Row[], stored);
+    // Deleting vouchers needs its permission; without it the ones that went missing stay.
+    if (perm(session.sub, "voucher.cancel") !== "Allowed") incoming = keepMissing(incoming as Row[], stored, (r) => String(r.code ?? "").toLowerCase());
   } else if (key === "vouchers" && Array.isArray(incoming)) {
     incoming = chargeWalletAgentsForOwnerVouchers(session, incoming as Row[], stored);
   }

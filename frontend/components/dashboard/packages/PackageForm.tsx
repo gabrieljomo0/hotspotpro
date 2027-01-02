@@ -12,7 +12,7 @@ import { useDashboard } from "../context/DashboardContext";
 import { sym } from "@/components/dashboard/shared/currency";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Lock, RefreshCw, Smartphone, Users } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { InfoTip } from "../shared/InfoTip";
 import { GroupBox, HoverNote, SectionHead } from "./formBits";
 import { endsBy, joinDuration, splitDuration, type DurationParts, type ValidityMode, type TimeUnit } from "./duration";

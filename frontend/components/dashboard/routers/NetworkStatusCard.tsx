@@ -3,9 +3,10 @@
 import { isDeviceBrand } from "@/components/dashboard/routers/deviceBrands";
 import { useState } from "react";
 import { Router } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import type { MouseEvent } from "react";
 
+import { usePortal } from "@/components/shared/portalView";
 import { useDashboard } from "../context/DashboardContext";
 import { useDashboardScope } from "../overview/useDashboardScope";
 import { PercentageBar } from "../shared/PercentageBar";
@@ -31,6 +32,7 @@ export function NetworkStatusCard({
     accessPoints,
   } = useDashboard();
   const { control } = useRouterControl();
+  const portal = usePortal();
 
   // The small version on the main dashboard follows the dashboard filter;
   // the full router list always shows every router.
@@ -110,9 +112,9 @@ export function NetworkStatusCard({
               <th className="px-4 py-4 font-semibold">CPU</th>
               <th className="px-4 py-4 font-semibold">Memory</th>
               <th className="px-4 py-4 font-semibold">Last Seen</th>
-              <th className="px-4 py-4 text-center font-semibold">
+              {!portal && <th className="px-4 py-4 text-center font-semibold">
                 Actions
-              </th>
+              </th>}
             </tr>
           </thead>
 
@@ -167,7 +169,7 @@ export function NetworkStatusCard({
                     {router.lastSeen}
                   </td>
 
-                  <td className="px-4 py-4 text-center">
+                  {!portal && <td className="px-4 py-4 text-center">
                     <button
                       type="button"
                       onClick={(event) => handleOpenActions(router.ip, event)}
@@ -183,7 +185,7 @@ export function NetworkStatusCard({
                         onClose={closeAllActionMenus}
                       />
                     )}
-                  </td>
+                  </td>}
                 </tr>
               );
             })}

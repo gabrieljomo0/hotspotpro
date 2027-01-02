@@ -1,16 +1,20 @@
 "use client";
 
 import { Star } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { useLoyaltyStanding, type LoyaltyStanding } from "@/components/dashboard/shared/loyalty";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { UsersNavTabs } from "@/components/dashboard/active-users/UsersNavTabs";
+import { usePortal } from "@/components/shared/portalView";
+import { useCodeText } from "@/components/dashboard/vouchers/voucherRights";
 import { getUserId, userActionHref } from "@/components/dashboard/active-users/userLinks";
 
 export default function LoyaltyPointsPage() {
   const { users, loyaltySettings } = useDashboard();
+  const portal = usePortal();
+  const { userText } = useCodeText();
   const standing = useLoyaltyStanding();
 
   const rows = users
@@ -24,7 +28,7 @@ export default function LoyaltyPointsPage() {
         <InfoTip label="About loyalty points">
           {loyaltySettings.enabled
             ? `Programme on: the free voucher is ${loyaltySettings.rewardPackageName}. Each customer is known by their phone.`
-            : "The loyalty programme is off. Turn it on in Routers → Settings for all routers → Loyalty."}
+            : portal ? "The loyalty programme is off." : "The loyalty programme is off. Turn it on in Routers → Settings for all routers → Loyalty."}
         </InfoTip>
       </h1>
 
@@ -54,7 +58,7 @@ export default function LoyaltyPointsPage() {
               return (
                 <tr key={userId} className="border-t border-line-soft">
                   <td className="px-5 py-3 font-semibold text-ink">
-                    {getUserId(user)}
+                    {userText(user, userId)}
                   </td>
                   <td className="px-5 py-3 text-ink-2">{user.package}</td>
                   <td className="px-5 py-3">
@@ -73,10 +77,10 @@ export default function LoyaltyPointsPage() {
                   </td>
                   <td className="px-5 py-3">
                     <Link
-                      href={userActionHref(userId, "advanced-details")}
+                      href={userActionHref(userId, portal ? undefined : "advanced-details")}
                       className="text-xs font-semibold text-ink hover:underline"
                     >
-                      View / Redeem
+                      {portal ? "Details" : "View / Redeem"}
                     </Link>
                   </td>
                 </tr>

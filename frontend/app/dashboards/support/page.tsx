@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { BookOpen, Clock, Mail, MessageCircle, MessagesSquare, Phone, Sparkles } from "lucide-react";
 
+import { usePortal } from "@/components/shared/portalView";
 import { TicketDesk } from "@/components/chat/TicketDesk";
 import { AiSupportChat } from "@/components/support/AiSupportChat";
 import { TeamPicker, telLink, waNumber, type Support, type Team } from "@/components/support/TeamCards";
@@ -71,7 +72,10 @@ export default function SupportPage() {
     };
   }, []);
 
-  const clientId = useMe()?.clientId;
+  // An agent: their own tickets; the guides and the client ID are the business's.
+  const portal = usePortal();
+  const businessId = useMe()?.clientId;
+  const clientId = portal ? undefined : businessId;
   const s = data?.support ?? {};
   const teams = (data?.teams ?? []).filter((t) => t.members.length > 0);
   const ways = [
@@ -80,7 +84,7 @@ export default function SupportPage() {
     s.whatsapp && { key: "whatsapp", icon: MessageCircle, title: "WhatsApp", detail: s.whatsapp, href: `https://wa.me/${waNumber(s.whatsapp)}`, external: true },
     s.phone && { key: "call", icon: Phone, title: "Call us", detail: s.phone, href: telLink(s.phone) },
     s.email && { key: "email", icon: Mail, title: "Email", detail: s.email, href: `mailto:${s.email}` },
-    { key: "guides", icon: BookOpen, title: "Guides", detail: "Step-by-step documentation", href: "/dashboards/documentation" },
+    !portal && { key: "guides", icon: BookOpen, title: "Guides", detail: "Step-by-step documentation", href: "/dashboards/documentation" },
   ].filter(Boolean) as Way[];
 
   return (
@@ -111,7 +115,7 @@ export default function SupportPage() {
             Write to the HotspotPro team here. You can add screenshots or a voice note, and start a video call if you need to show them something. Replies show here.
           </InfoTip>
         </h2>
-        <TicketDesk />
+        <TicketDesk url={portal ? `/api/support?agentId=${encodeURIComponent(portal.agent.id)}` : undefined} />
       </div>
 
       {failed && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">Could not load the support team. Check your connection and try again.</p>}

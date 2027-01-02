@@ -2,13 +2,16 @@
 
 import { RevenuePeriodPicker } from "../agents/directory/RevenueFilter";
 
+import type { ReactNode } from "react";
+import { usePortal } from "@/components/shared/portalView";
 import { useDashboard } from "../context/DashboardContext";
 import { shownNameOf, useMe } from "../shared/useMe";
 
-export function DashboardHeader() {
+export function DashboardHeader({ extra }: { /** Beside the dates: an agent's wallet and commission. */ extra?: ReactNode } = {}) {
   const { dashboardPeriod: period, setDashboardPeriod: setPeriod, currentAgent } = useDashboard();
   const me = useMe();
-  const first = shownNameOf(me, currentAgent.name).trim().split(/\s+/)[0];
+  const portal = usePortal();
+  const first = (portal ? currentAgent.name : shownNameOf(me, currentAgent.name)).trim().split(/\s+/)[0];
 
   return (
     <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-center">
@@ -23,7 +26,10 @@ export function DashboardHeader() {
         </p>
       </div>
 
-      <RevenuePeriodPicker period={period} onChange={setPeriod} align="end" testId="dashboard-period" />
+      <div className="flex flex-wrap items-center gap-3">
+        {extra}
+        {(!portal || portal.can("sales.viewOwn")) && <RevenuePeriodPicker period={period} onChange={setPeriod} align="end" testId="dashboard-period" />}
+      </div>
     </div>
   );
 }

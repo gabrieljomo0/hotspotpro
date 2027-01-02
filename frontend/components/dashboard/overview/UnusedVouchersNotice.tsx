@@ -4,6 +4,7 @@
 
 import { useState } from "react";
 import { Clock } from "lucide-react";
+import { usePortal } from "@/components/shared/portalView";
 import { useDashboard } from "../context/DashboardContext";
 import { refreshNow } from "../context/syncClient";
 import { useServerValue } from "../context/usePersistedState";
@@ -14,10 +15,11 @@ type Notice = { count: number; deleteAtMs?: number };
 const NONE: Notice = { count: 0 };
 
 export function UnusedVouchersNotice() {
+  const portal = usePortal();
   const { currentAgent, showToast } = useDashboard();
   const notice = useServerValue<Notice>("unusedVouchers", NONE);
   const [answered, setAnswered] = useState<number | null>(null);
-  if (!currentAgent.isDefault || !notice.count || !notice.deleteAtMs || answered === notice.deleteAtMs) return null;
+  if (portal || !currentAgent.isDefault || !notice.count || !notice.deleteAtMs || answered === notice.deleteAtMs) return null;
   const many = `${notice.count.toLocaleString("en-US")} voucher${notice.count === 1 ? "" : "s"}`;
   const day = new Date(notice.deleteAtMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 

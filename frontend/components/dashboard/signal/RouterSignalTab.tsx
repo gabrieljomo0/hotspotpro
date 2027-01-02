@@ -3,8 +3,8 @@
 // How strong and how far the customers are, all together and one by one: a router's Signal tab, and a batch page.
 
 import { useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/shared/AppLink";
+import { useRouter } from "@/components/shared/useAppRouter";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { ChoiceSwitch } from "@/components/dashboard/shared/ChoiceSwitch";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";

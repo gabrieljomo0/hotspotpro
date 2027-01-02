@@ -7,7 +7,11 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { NotFoundCard } from "@/components/dashboard/shared/ActionPageLayout";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
 
+import { AnnouncementBar } from "@/components/AnnouncementBar";
+import { ConfirmationDialog } from "@/components/dashboard/dialogs/ConfirmationDialog";
+import { AgentView } from "./AgentView";
 import { Sidebar } from "./Sidebar";
+import { TopUpContext } from "./topUp";
 import { Topbar } from "./Topbar";
 import { useActAsAgent } from "./useActAsAgent";
 import { TopUpWalletModal } from "./TopUpWalletModal";
@@ -41,60 +45,56 @@ export function AccessRestricted({ agent }: { agent: AgentProfile }) {
   );
 }
 
-// The actual sidebar/topbar/top-up-modal shell shared by the main
-// dashboard and every sub-page (Users, Sales, Vouchers, Packages,
-// Reports) — so all of them look and behave consistently.
+// The frame around every page of an agent's dashboard: the business dashboard's own look, with the business pages
+// inside given only this agent's part (AgentView).
 function Shell({ agent, children }: { agent: AgentProfile; children: ReactNode }) {
-  const { routers: physicalRouters, cloudGateways, businessLocations } = useDashboard();
+  const { routers: physicalRouters, cloudGateways, businessLocations, mobileSidebarOpen, setMobileSidebarOpen, sidebarCollapsed, setSidebarCollapsed, confirmAction, cancelConfirmAction, confirmDialogAction } = useDashboard();
   // An agent can sell on a router or on a virtual gateway.
   const routers = [...physicalRouters, ...cloudGateways];
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [desktopCollapsed, setDesktopCollapsed] = useState(false);
   const [topUpOpen, setTopUpOpen] = useState(false);
+  const openTopUp = () => setTopUpOpen(true);
 
-  const initials = agent.name
-    .split(" ")
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-
+  const initials = agent.name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase();
   const assignedRouter = routers.find((r) => r.ip === agent.routerIp);
   const site = assignedRouter?.siteId ? businessLocations.find((s) => s.id === assignedRouter.siteId) : null;
-  const siteName = site?.name ?? assignedRouter?.name ?? "This Business";
-  const routerName = assignedRouter ? assignedRouter.name.split(" (")[0] : null;
 
   return (
-    <div className="min-h-screen bg-soft text-ink">
-      <div className="flex">
-        <Sidebar
-          agent={agent}
-          mobileOpen={mobileOpen}
-          desktopCollapsed={desktopCollapsed}
-          onClose={() => setMobileOpen(false)}
-          onToggleDesktop={() => setDesktopCollapsed((current) => !current)}
-          onOpenTopUp={() => setTopUpOpen(true)}
-        />
+    <AgentView agent={agent}>
+      <TopUpContext.Provider value={openTopUp}>
+        <div className="flex min-h-screen text-ink">
+          <div className="print:hidden">
+            <Sidebar
+              agent={agent}
+              mobileOpen={mobileSidebarOpen}
+              collapsed={sidebarCollapsed}
+              onCloseMobile={() => setMobileSidebarOpen(false)}
+              onToggleCollapse={() => setSidebarCollapsed((current) => !current)}
+            />
+          </div>
 
-        <div className="min-w-0 flex-1">
-          <Topbar
-            onOpenSidebar={() => setMobileOpen(true)}
-            agent={agent}
-            onOpenTopUp={() => setTopUpOpen(true)}
-            agentId={agent.id}
-            agentName={agent.name}
-            agentInitials={initials}
-            agentRole={agentTitleOf(agent)}
-            routerName={routerName}
-            siteName={siteName}
-          />
-
-          <main className="p-4 md:p-6">{children}</main>
+          <div className="h-screen min-w-0 flex-1 overflow-y-auto print:h-auto print:overflow-visible">
+            <div className="print:hidden">
+              <Topbar
+                onOpenSidebar={() => setMobileSidebarOpen(true)}
+                agent={agent}
+                onOpenTopUp={openTopUp}
+                agentId={agent.id}
+                agentName={agent.name}
+                agentInitials={initials}
+                agentRole={agentTitleOf(agent)}
+                routerName={assignedRouter ? assignedRouter.name.split(" (")[0] : agent.isDefault ? "All routers" : null}
+                siteName={site?.name ?? assignedRouter?.name ?? "This Business"}
+              />
+              <AnnouncementBar audience="agents" />
+            </div>
+            <main className="p-4 md:p-6 print:p-0">{children}</main>
+          </div>
         </div>
-      </div>
 
-      {topUpOpen && <TopUpWalletModal agent={agent} onClose={() => setTopUpOpen(false)} />}
-    </div>
+        {topUpOpen && <TopUpWalletModal agent={agent} onClose={() => setTopUpOpen(false)} />}
+        <ConfirmationDialog confirmAction={confirmAction} onCancel={cancelConfirmAction} onConfirm={confirmDialogAction} />
+      </TopUpContext.Provider>
+    </AgentView>
   );
 }
 
@@ -102,6 +102,7 @@ export function AgentPortalPage({
   agentId,
   permissionKey,
   featureLabel,
+  allow,
   render,
 }: {
   agentId: string;
@@ -110,6 +111,8 @@ export function AgentPortalPage({
   // rule as the main dashboard's sections.
   permissionKey?: string;
   featureLabel?: string;
+  /** More than one permission key can say. */
+  allow?: (agent: AgentProfile) => boolean;
   render: (agent: AgentProfile) => ReactNode;
 }) {
   const { findAgent } = useDashboard();
@@ -122,7 +125,7 @@ export function AgentPortalPage({
   if (!storedAgent) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-soft-2 p-6">
-        <NotFoundCard message="This dashboard may have been removed." backHref="/login" />
+        <NotFoundCard message="This agent may have been removed." backHref="/login" />
       </div>
     );
   }
@@ -135,10 +138,10 @@ export function AgentPortalPage({
   // you have switched off for them in their Settings.
   const agent = applyAgentRestrictions(storedAgent);
 
-  if (permissionKey && agent.permissions[permissionKey] !== "Allowed") {
+  if ((permissionKey && agent.permissions[permissionKey] !== "Allowed") || (allow && !allow(agent))) {
     return (
       <Shell agent={agent}>
-        <div className="flex items-center gap-3 rounded-2xl bg-surface p-6 text-sm text-faint">
+        <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-6 text-sm text-muted">
           <LockKeyhole size={16} />
           {featureLabel ?? "This section"} isn&apos;t enabled for your account. Ask your admin to turn it on if you
           need it.

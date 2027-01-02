@@ -8,6 +8,7 @@
 // Money = sold vouchers (giveaways left out) + PPPoE customers' payments. Days follow Revenue Settings.
 // Colours: one hue per single-series chart; download blue / upload orange from the validated palette.
 
+import { usePortal } from "@/components/shared/portalView";
 import { isPaidSale } from "@/components/dashboard/shared/sale";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import {
@@ -115,7 +116,7 @@ function RevenueCard({ items, slots, label }: { items: MoneyIn[]; slots: Slot[];
   const labels = data.length <= 31;
 
   return (
-    <Card testId="insight-revenue" title={`Revenue · ${label}`} subtitle="Vouchers sold and PPPoE payments">
+    <Card testId="insight-revenue" title={`Revenue · ${label}`} subtitle={usePortal() ? "Vouchers sold" : "Vouchers sold and PPPoE payments"}>
       <p className="px-5 pt-4 text-2xl font-black text-ink" data-testid="insight-revenue-total">
         {money(total)}
       </p>

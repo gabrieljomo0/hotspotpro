@@ -3,7 +3,7 @@
 // The look every ⋮ menu shares: groups with a line between them, and a colour that says what an action does.
 // green = gives something back, amber = holds it for a while, red = stops or removes it.
 
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 

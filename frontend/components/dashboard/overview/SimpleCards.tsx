@@ -4,17 +4,19 @@
 // "View all" goes to the full list of the same thing, on the dashboard itself.
 
 import { useState, type MouseEvent, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { MoreVertical } from "lucide-react";
 import { ActiveUserActionsMenu } from "../active-users/ActiveUserActionsMenu";
 import { connectionStatus } from "../active-users/sessionInsights";
 import { getUserId } from "../active-users/userLinks";
+import { usePortal } from "@/components/shared/portalView";
 import { useDashboard } from "../context/DashboardContext";
 import { RouterActionsMenu } from "../routers/RouterActionsMenu";
 import { StatusLight } from "../routers/StatusLight";
 import { routerHealth } from "../routers/deviceHealth";
 import { routerLiveStatus } from "../routers/routerLiveStatus";
 import { useRouterControl } from "../routers/useRouterControl";
+import { useCodeText } from "../vouchers/voucherRights";
 import { useDashboardScope } from "./useDashboardScope";
 
 const SHOWN = 6;
@@ -34,7 +36,7 @@ function Card({ title, online, offline, total, empty, onViewAll, testId, childre
   );
 }
 
-function Tile({ light, name, href, detail, onMenu }: { light: ReactNode; name: string; href: string; detail: string; onMenu: (event: MouseEvent<HTMLElement>) => void }) {
+function Tile({ light, name, href, detail, onMenu }: { light: ReactNode; name: string; href: string; detail: string; onMenu?: (event: MouseEvent<HTMLElement>) => void }) {
   return (
     <div data-testid="simple-tile" className="flex items-center gap-2.5 rounded-xl border border-line-soft py-2.5 pl-3 pr-1.5 transition hover:bg-soft">
       {light}
@@ -42,7 +44,7 @@ function Tile({ light, name, href, detail, onMenu }: { light: ReactNode; name: s
         <span className="block truncate text-sm font-semibold text-ink">{name}</span>
         <span className="block truncate text-xs text-muted">{detail}</span>
       </Link>
-      <button type="button" onClick={onMenu} aria-label={`Actions for ${name}`} className="shrink-0 rounded-lg p-1.5 text-muted hover:bg-surface hover:text-ink"><MoreVertical size={16} /></button>
+      {onMenu && <button type="button" onClick={onMenu} aria-label={`Actions for ${name}`} className="shrink-0 rounded-lg p-1.5 text-muted hover:bg-surface hover:text-ink"><MoreVertical size={16} /></button>}
     </div>
   );
 }
@@ -50,6 +52,7 @@ function Tile({ light, name, href, detail, onMenu }: { light: ReactNode; name: s
 export function ActiveUsersSimple({ onViewAll }: { onViewAll: () => void }) {
   const { getConnectionState, openUserAction, openUserActions, closeAllActionMenus } = useDashboard();
   const { users } = useDashboardScope();
+  const { codeText } = useCodeText();
   const [rect, setRect] = useState<DOMRect | null>(null);
   const rows = users.map((user) => { const id = getUserId(user); return { user, id, status: connectionStatus(getConnectionState(id)) }; });
   const online = rows.filter((r) => r.status === "Online");
@@ -60,7 +63,7 @@ export function ActiveUsersSimple({ onViewAll }: { onViewAll: () => void }) {
         <div key={user.voucherUsername} className="min-w-0">
           <Tile
             light={<StatusLight level={status === "Online" ? "good" : status === "Paused" ? "warning" : "problem"} size={8} />}
-            name={user.phone && user.phone !== "—" ? user.phone : user.voucherUsername}
+            name={user.phone && user.phone !== "—" ? user.phone : codeText(user.voucherUsername)}
             href={`/dashboards/active-users/${encodeURIComponent(id)}`}
             detail={status === "Online" ? `${user.package} · ${user.timeLeft} left` : `${user.package} · ${status}`}
             onMenu={(e) => { setRect(e.currentTarget.getBoundingClientRect()); openUserActions(id); }}
@@ -75,6 +78,8 @@ export function ActiveUsersSimple({ onViewAll }: { onViewAll: () => void }) {
 export function NetworkSimple({ onViewAll }: { onViewAll: () => void }) {
   const { routers: allRouters, routerEnabled, openRouterAction, openRouterActions, closeAllActionMenus, accessPoints } = useDashboard();
   const { control } = useRouterControl();
+  // Routers are the owner's to manage; an agent sees how theirs are doing.
+  const portal = usePortal();
   const { routers } = useDashboardScope();
   const [rect, setRect] = useState<DOMRect | null>(null);
   const rows = routers.map((router) => {
@@ -94,7 +99,7 @@ export function NetworkSimple({ onViewAll }: { onViewAll: () => void }) {
             name={router.name}
             href={`/dashboards/configuration/routers/${encodeURIComponent(router.ip)}`}
             detail={live === "Online" ? `${health.level === "good" ? "Online" : health.label} · ${router.clients} client${Number(router.clients) === 1 ? "" : "s"}` : live === "Disabled" ? "Disabled" : health.label}
-            onMenu={(e) => { setRect(e.currentTarget.getBoundingClientRect()); openRouterActions(router.ip); }}
+            onMenu={portal ? undefined : (e) => { setRect(e.currentTarget.getBoundingClientRect()); openRouterActions(router.ip); }}
           />
           {openRouterAction === router.ip && <RouterActionsMenu router={router} anchorRect={rect} onClose={closeAllActionMenus} />}
         </div>

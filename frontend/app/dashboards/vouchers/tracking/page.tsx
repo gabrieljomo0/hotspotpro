@@ -5,7 +5,7 @@
 
 import { SideSwitch, useHolderName, useVoucherSide } from "@/components/dashboard/vouchers/voucherSide";
 import { Suspense, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { Download, Search } from "lucide-react";
 
 import { saveTable } from "@/lib/pdf";

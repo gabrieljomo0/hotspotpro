@@ -4,6 +4,7 @@
 
 import { Gift, Undo2 } from "lucide-react";
 import { useDashboard } from "../context/DashboardContext";
+import { useVoucherRights } from "./voucherRights";
 import { MenuItem } from "../shared/ActionMenu";
 import { askConfirm } from "../shared/askConfirm";
 import { sym } from "../shared/currency";
@@ -27,8 +28,9 @@ export function askFree(list: Voucher[]) {
 }
 
 export function FreeVoucherItem({ voucher, onClose }: { voucher: Voucher | undefined; onClose: () => void }) {
-  const { voucherAction, currentAgent } = useDashboard();
-  if (!voucher || !currentAgent.isDefault) return null;
+  const { voucherAction } = useDashboard();
+  const { owner } = useVoucherRights();
+  if (!voucher || !owner) return null;
   if (canCountAgain(voucher)) {
     return <MenuItem icon={Undo2} testId="menu-paid" onClick={() => { onClose(); void voucherAction([voucher.code], "paid"); }}>Not free, count it again</MenuItem>;
   }

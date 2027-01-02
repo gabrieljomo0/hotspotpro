@@ -3,19 +3,22 @@
 // Inactive users: customers who still have a session but are not using it right now —
 // paused by you (signed out until you resume them) or away (their device left the Wi-Fi).
 
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { useState } from "react";
 import { Clock, Database, PauseCircle, Play, Search, WifiOff } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { UsersNavTabs } from "@/components/dashboard/active-users/UsersNavTabs";
+import { useCodeText, useVoucherRights } from "@/components/dashboard/vouchers/voucherRights";
 import { getUserId, userActionHref } from "@/components/dashboard/active-users/userLinks";
 
 type Show = "all" | "paused" | "away";
 
 export default function InactiveUsersPage() {
   const { users, getConnectionState, togglePauseUser, routers } = useDashboard();
+  const rights = useVoucherRights();
+  const { userText } = useCodeText();
   const [show, setShow] = useState<Show>("all");
   const [query, setQuery] = useState("");
 
@@ -102,7 +105,7 @@ export default function InactiveUsersPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <Link href={userActionHref(id)} className="block truncate font-semibold text-ink hover:underline">
-                    {id}
+                    {userText(user, id)}
                   </Link>
                   <p className="truncate text-xs text-muted">
                     {user.package}
@@ -132,7 +135,7 @@ export default function InactiveUsersPage() {
               </dl>
 
               <div className="mt-3 flex gap-2">
-                {paused ? (
+                {rights.pause && (paused ? (
                   <button
                     type="button"
                     data-testid="inactive-resume"
@@ -152,7 +155,7 @@ export default function InactiveUsersPage() {
                     <PauseCircle size={13} />
                     Pause
                   </button>
-                )}
+                ))}
                 <Link
                   href={userActionHref(id)}
                   className="inline-flex flex-1 items-center justify-center rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft"

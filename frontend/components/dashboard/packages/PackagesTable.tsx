@@ -9,7 +9,7 @@ import { askConfirm, confirmThen } from "../shared/askConfirm";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { packageLimitText } from "./duration";
 import { useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import {
   Search,
   Eye,
@@ -29,6 +29,8 @@ import {
   Router as RouterIcon,
 } from "lucide-react";
 
+import { usePortal } from "@/components/shared/portalView";
+import { getPackageRights } from "../agents/agentPackages";
 import { useDashboard } from "../context/DashboardContext";
 import type { Package, PackageStatus } from "../shared/types";
 import type { RouterInfo } from "../data/dashboard-data";
@@ -79,6 +81,13 @@ export function PackagesTable({
   routers: RouterInfo[];
   onSetStatus: (id: string, status: Package["status"]) => void;
 }) {
+  // An agent: what their permissions allow on each package (their own, or the business's).
+  const portal = usePortal();
+  const rightsOf = (pkg: Package) => (portal ? getPackageRights(portal.agent, pkg) : { isOwn: true, canEdit: true, canDisableDelete: true, canDuplicate: true });
+  const owner = !portal || portal.agent.isDefault === true;
+  const seesPrice = !portal || portal.can("packages.viewPricing");
+  const seesCustomers = !portal || portal.can("packages.viewSubscribers");
+  const canTick = owner || packages.some((pkg) => rightsOf(pkg).canDisableDelete);
   const { duplicatePackage, expirePackageVouchers, businessLocations, vouchers, deletePackages, showToast } = useDashboard();
 
   // Packages waiting for the admin to confirm the delete (one from a card's menu, or the bulk selection).
@@ -197,7 +206,7 @@ export function PackagesTable({
     <article className="overflow-hidden rounded-2xl border border-line bg-surface" data-testid="package-list">
       {/* Search and select-all */}
       <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 py-3">
-        <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink-2">
+        {canTick && <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink-2">
           <input
             type="checkbox"
             checked={allVisibleSelected}
@@ -209,7 +218,7 @@ export function PackagesTable({
             className="h-4 w-4 cursor-pointer accent-[var(--hp-primary)]"
           />
           Select all
-        </label>
+        </label>}
         <div className="relative w-full sm:ml-auto sm:w-64">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
           <input
@@ -254,9 +263,9 @@ export function PackagesTable({
         packages.length === 0 ? (
           <div className="px-5 py-12 text-center text-sm text-muted" data-testid="packages-empty">
             No packages yet.{" "}
-            <Link href="/dashboards/packages/create" className="font-semibold text-ink underline">
+            {!portal || portal.can("packages.create") ? <Link href="/dashboards/packages/create" className="font-semibold text-ink underline">
               Create your first package
-            </Link>
+            </Link> : "Ask your admin to give you one."}
           </div>
         ) : (
           <p className="px-5 py-12 text-center text-sm text-faint">No packages match this filter.</p>
@@ -282,6 +291,8 @@ export function PackagesTable({
         <ul className="divide-y divide-line-soft">
           {visiblePackages.map((pkg) => {
             const selected = selectedIds.includes(pkg.id);
+            const rights = rightsOf(pkg);
+            const hasMenu = rights.canEdit || rights.canDuplicate || rights.canDisableDelete || owner;
             return (
               <li
                 key={pkg.id}
@@ -290,25 +301,26 @@ export function PackagesTable({
                   selected ? "bg-soft/60" : "hover:bg-soft/40"
                 }`}
               >
-                <input
+                {rights.canDisableDelete ? <input
                   type="checkbox"
                   checked={selected}
                   onChange={() => toggleSelectOne(pkg.id)}
                   aria-label={`Select ${pkg.name}`}
                   className="h-4 w-4 cursor-pointer accent-[var(--hp-primary)]"
-                />
+                /> : <span />}
 
                 {/* Package: name, tags, where it is sold */}
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-1.5">
-                    <Link href={`/dashboards/packages/${pkg.id}`} className="truncate font-semibold text-ink hover:underline">
+                    {rights.canEdit ? <Link href={`/dashboards/packages/${pkg.id}`} className="truncate font-semibold text-ink hover:underline">
                       {pkg.name}
-                    </Link>
+                    </Link> : <span className="truncate font-semibold text-ink">{pkg.name}</span>}
+                    {portal && !owner && rights.isOwn && <Tag>Your own</Tag>}
                     {pkg.freeTrial && <Tag tone="blue">Free Trial</Tag>}
                     {pkg.featured && <Tag tone="amber">Featured</Tag>}
                     <span className="lg:hidden">
                       <StatusPill status={pkg.status} pending={pkg.pendingApproval} />
-                  {pkg.pendingApproval && (
+                  {pkg.pendingApproval && owner && (
                     <button
                       type="button"
                       data-testid="approve-package"
@@ -327,24 +339,24 @@ export function PackagesTable({
                   </div>
                   {/* Small screens: the figures under the name */}
                   <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-2 lg:hidden">
-                    <span className="font-bold text-ink">{localizeAmountString(pkg.price)}</span>
+                    {seesPrice && <span className="font-bold text-ink">{localizeAmountString(pkg.price)}</span>}
                     <span className="inline-flex items-center gap-1"><Clock size={12} className="text-faint" />{packageLimitText(pkg)}</span>
                     <span className="inline-flex items-center gap-1"><ArrowDown size={12} className="text-faint" />{pkg.download}</span>
                     <span className="inline-flex items-center gap-1"><ArrowUp size={12} className="text-faint" />{pkg.upload}</span>
-                    <span className="inline-flex items-center gap-1"><Users size={12} className="text-faint" />{(customers.get(pkg.name) ?? 0)}</span>
+                    {seesCustomers && <span className="inline-flex items-center gap-1"><Users size={12} className="text-faint" />{(customers.get(pkg.name) ?? 0)}</span>}
                   </p>
                 </div>
 
                 {/* Wide screens: one column each */}
-                <span className="hidden font-bold tabular-nums text-ink lg:block">{localizeAmountString(pkg.price)}</span>
+                <span className="hidden font-bold tabular-nums text-ink lg:block">{seesPrice ? localizeAmountString(pkg.price) : "—"}</span>
                 <span className="hidden text-sm text-ink-2 lg:block">{packageLimitText(pkg)}</span>
                 <span className="hidden whitespace-nowrap text-sm text-ink-2 lg:block">
                   {pkg.download} <span className="text-faint">/</span> {pkg.upload}
                 </span>
-                <span className="hidden text-sm font-semibold tabular-nums text-ink lg:block">{(customers.get(pkg.name) ?? 0)}</span>
+                <span className="hidden text-sm font-semibold tabular-nums text-ink lg:block">{seesCustomers ? customers.get(pkg.name) ?? 0 : "—"}</span>
                 <span className="hidden lg:block">
                   <StatusPill status={pkg.status} pending={pkg.pendingApproval} />
-                  {pkg.pendingApproval && (
+                  {pkg.pendingApproval && owner && (
                     <button
                       type="button"
                       data-testid="approve-package"
@@ -359,26 +371,26 @@ export function PackagesTable({
 
                 {/* Actions */}
                 <div className="col-start-3 row-start-1 flex items-center justify-end gap-1.5 lg:col-start-8 lg:w-[40px]">
-                  <button
+                  {hasMenu && <button
                     type="button"
                     onClick={(event) => handleOpenMenu(pkg.id, event)}
                     className="rounded-lg border border-line-strong p-1.5 text-ink-2 hover:bg-soft"
                     aria-label="Package actions"
                   >
                     <MoreVertical size={15} />
-                  </button>
+                  </button>}
 
                   {openMenu === pkg.id && (
                     <DropdownMenuPortal anchorRect={menuRect} onClose={closeMenu} width={230}>
-                      <Link href={`/dashboards/packages/${pkg.id}`} className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft" onClick={closeMenu}>
+                      {rights.canEdit && <Link href={`/dashboards/packages/${pkg.id}`} className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft" onClick={closeMenu}>
                         <Eye size={15} />
                         View Package
-                      </Link>
-                      <Link href={`/dashboards/packages/${pkg.id}`} className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft" onClick={closeMenu}>
+                      </Link>}
+                      {rights.canEdit && <Link href={`/dashboards/packages/${pkg.id}`} className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft" onClick={closeMenu}>
                         <Pencil size={15} />
                         Edit Package
-                      </Link>
-                      <button
+                      </Link>}
+                      {rights.canDuplicate && <button
                         type="button"
                         onClick={() => {
                           duplicatePackage(pkg.id);
@@ -388,16 +400,17 @@ export function PackagesTable({
                       >
                         <Copy size={15} />
                         Duplicate Package
-                      </button>
-                      <Link
+                      </button>}
+                      {!portal && <Link
                         href={`/dashboards/packages/${pkg.id}#push-to-agents`}
                         className="flex items-center gap-2 px-4 py-2.5 text-sm text-amber-700 hover:bg-amber-50"
                         onClick={closeMenu}
                       >
                         <UserCheck size={15} />
                         Push to Agents
-                      </Link>
+                      </Link>}
 
+                      {rights.canDisableDelete && <>
                       <div className="my-2 border-t border-line-soft" />
 
                       <button
@@ -426,8 +439,9 @@ export function PackagesTable({
                       </button>
 
                       <div className="my-2 border-t border-line-soft" />
+                      </>}
 
-                      <button
+                      {owner && <button
                         type="button"
                         onClick={() => {
                           closeMenu();
@@ -438,8 +452,8 @@ export function PackagesTable({
                       >
                         <CircleSlash size={15} />
                         End All Its Vouchers
-                      </button>
-                      <button
+                      </button>}
+                      {rights.canDisableDelete && <button
                         type="button"
                         onClick={() => {
                           setPendingDelete([pkg]);
@@ -450,7 +464,7 @@ export function PackagesTable({
                       >
                         <Trash2 size={15} />
                         Delete Package
-                      </button>
+                      </button>}
                     </DropdownMenuPortal>
                   )}
                 </div>

@@ -10,7 +10,7 @@
 // agents. With nothing to choose between, the one site/router is simply
 // shown by name instead.
 
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { ArrowRight, Info, LayoutGrid, X } from "lucide-react";
 
 import { EVERYTHING } from "./dashboardScope";

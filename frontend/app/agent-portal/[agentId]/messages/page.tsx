@@ -27,7 +27,7 @@ function MessagesBody({ agent }: { agent: AgentProfile }) {
     <div className="space-y-5">
       <div>
         <div>
-          <h1 className="text-3xl font-bold tracking-tight md:text-4xl">Messages</h1>
+          <h1 className="text-3xl font-black tracking-tight text-ink md:text-4xl">Messages</h1>
           <p className="mt-2 text-sm text-muted md:text-base">Messages go to your admin. Replies show here and on the bell.</p>
         </div>
       </div>

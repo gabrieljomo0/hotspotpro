@@ -2,7 +2,7 @@
 
 // Under the packages table: a short link to the Trash when something is in it.
 
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { Trash2 } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";

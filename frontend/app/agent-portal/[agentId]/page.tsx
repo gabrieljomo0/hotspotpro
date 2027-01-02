@@ -1,70 +1,61 @@
 "use client";
 
-// This is the entry point for an agent's own dashboard (reached at
-// /agent-portal/[agentId]). Its job is just to: load the agent, check
-// they're allowed to be here, and hand off to AgentPortalBody for the
-// actual layout (shared with the no-agent-required preview at
-// /agent-portal/preview).
+// An agent's own dashboard: the business dashboard with this agent's vouchers, customers and sales, showing what
+// their permissions allow, plus what only agents have (wallet, commission, the resale rule, their managers).
 
 import { use } from "react";
-import { LockKeyhole } from "lucide-react";
+import { Wallet } from "lucide-react";
 
+import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
+import { ManagersSection } from "@/components/agent-portal/ManagersSection";
+import { ResaleRuleBanner } from "@/components/agent-portal/ResaleRuleBanner";
+import { getAgentSales } from "@/components/agent-portal/salesData";
+import { useTopUp } from "@/components/agent-portal/topUp";
+import { CommunityJoinBanner } from "@/components/community/Community";
+import { settingsOf } from "@/components/dashboard/agents/agentSettings";
+import { commissionFor } from "@/components/dashboard/agents/commission";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { NotFoundCard } from "@/components/dashboard/shared/ActionPageLayout";
-import { accessBlockedMessage, agentDashboardOff, AGENT_DASHBOARD_OFF_MESSAGE } from "@/components/dashboard/agents/agentSettings";
-import { AgentPortalBody } from "@/components/agent-portal/AgentPortalBody";
-import { useActAsAgent } from "@/components/agent-portal/useActAsAgent";
+import { DashboardHeader } from "@/components/dashboard/overview/DashboardHeader";
+import { DashboardSections } from "@/components/dashboard/overview/DashboardSections";
+import { QuickActionsGrid } from "@/components/dashboard/overview/QuickActionsGrid";
+import { StatisticsGrid } from "@/components/dashboard/overview/StatisticsGrid";
+import { sym } from "@/components/dashboard/shared/currency";
+import type { AgentProfile } from "@/components/dashboard/shared/types";
 
-function AgentPortalInner({ agentId }: { agentId: string }) {
-  const { findAgent } = useDashboard();
-  const agent = findAgent(agentId);
-
-  // Everything in this tab acts as this agent while their dashboard is open
-  // (and only while their access is on).
-  useActAsAgent(agent && agent.status === "Active" ? agent.id : null);
-
-  // No agent found with this ID — show a friendly "not found" message.
-  if (!agent) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-soft-2 p-6">
-        <NotFoundCard
-          message="This agent may have been removed."
-          backHref="/login"
-        />
-      </div>
-    );
-  }
-
-  // Agent exists, but the admin hasn't (or no longer) allows them access.
-  if (agent.status !== "Active" || agentDashboardOff(agent)) {
-    const reason = agent.status === "Active" ? AGENT_DASHBOARD_OFF_MESSAGE : accessBlockedMessage(agent.status);
-
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-soft p-6">
-        <div className="w-full max-w-sm rounded-2xl bg-surface p-8 text-center shadow-sm">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-soft text-ink">
-            <LockKeyhole size={22} />
-          </div>
-          <h1 className="mb-2 text-lg font-bold text-ink">Access Restricted</h1>
-          <p className="text-sm text-muted">{reason}</p>
-          <p className="mt-4 text-xs text-faint">
-            {agent.status === "Pending"
-              ? "You'll be able to sign in once admin approves your application."
-              : "Contact admin to reactivate your access to this portal."}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  return <AgentPortalBody agent={agent} />;
+/** The agent's money with the business. The business's own account has no wallet with itself. */
+function AgentMoney({ agent }: { agent: AgentProfile }) {
+  const { agents, salesVouchers, voucherBatches, packages, agentPayments } = useDashboard();
+  const topUp = useTopUp();
+  if (agent.isDefault) return null;
+  const showCommission = settingsOf(agent).allowViewSalesCommission;
+  const earned = showCommission ? commissionFor(agent.id, agent.commissionRatePercent ?? 0, getAgentSales(agent, agents, salesVouchers, voucherBatches, packages), agentPayments).earned : 0;
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-line bg-surface px-4 py-2 text-sm">
+      <span className="text-muted">Wallet <b className="ml-1 text-ink">{sym()} {agent.walletBalance.toLocaleString()}</b></span>
+      {showCommission && <span className="text-muted" data-testid="commission-earned-card">Commission earned <b className="ml-1 text-ink">{sym()} {earned.toLocaleString(undefined, { maximumFractionDigits: 2 })}</b></span>}
+      {agent.allowWalletTopUp && (
+        <button type="button" onClick={topUp} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-on-primary hover:bg-primary-hover"><Wallet size={13} /> Top up</button>
+      )}
+    </div>
+  );
 }
 
-export default function AgentPortalPage({
-  params,
-}: {
-  params: Promise<{ agentId: string }>;
-}) {
+export default function AgentDashboardPage({ params }: { params: Promise<{ agentId: string }> }) {
   const { agentId } = use(params);
-  return <AgentPortalInner agentId={agentId} />;
+  return (
+    <AgentPortalPage
+      agentId={agentId}
+      render={(agent) => (
+        <section className="w-full">
+          <DashboardHeader extra={<AgentMoney agent={agent} />} />
+          <ResaleRuleBanner agent={agent} />
+          <CommunityJoinBanner title="Join our WhatsApp group" text="for new packages, prices and support." />
+          <QuickActionsGrid />
+          <StatisticsGrid />
+          <DashboardSections />
+          <ManagersSection agent={agent} />
+        </section>
+      )}
+    />
+  );
 }

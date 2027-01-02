@@ -2,8 +2,10 @@
 
 import { customersPerPackage } from "@/components/dashboard/packages/packageCustomers";
 import { use } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/components/shared/useAppRouter";
 
+import { usePortal } from "@/components/shared/portalView";
+import { getPackageRights } from "@/components/dashboard/agents/agentPackages";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import {
   ActionPageLayout,
@@ -22,6 +24,12 @@ export default function EditPackagePage({
   const { findPackage, updatePackage, routers, cloudGateways, businessLocations, agents, vouchers } = useDashboard();
 
   const pkg = findPackage(packageId);
+
+  const portal = usePortal();
+
+  if (pkg && portal && !getPackageRights(portal.agent, pkg).canEdit) {
+    return <NotFoundCard message="You may not change this package. Ask your admin if it needs a change." backHref="/dashboards/packages" />;
+  }
 
   if (!pkg) {
     return (
@@ -53,7 +61,8 @@ export default function EditPackagePage({
         onApply={(input: PackageInput) => updatePackage(packageId, input)}
         routers={[...routers, ...cloudGateways]}
         businessLocations={businessLocations}
-        agents={agents}
+        agents={portal ? [] : agents}
+        actingAgent={portal && !portal.agent.isDefault ? portal.agent : undefined}
       />
     </ActionPageLayout>
   );

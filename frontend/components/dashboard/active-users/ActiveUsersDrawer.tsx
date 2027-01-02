@@ -2,7 +2,7 @@
 
 import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { X, Search, ChevronRight, Users } from "lucide-react";
 
 import { connectionStatus } from "./sessionInsights";

@@ -6,14 +6,14 @@
 import { priceLookup } from "../overview/revenueSeries";
 import { money } from "../shared/currency";
 import { isPaidSale, saleAmount } from "../shared/sale";
-import Link from "next/link";
+import { useCodeText, useVoucherRights } from "./voucherRights";
+import { VoucherCode } from "./VoucherCode";
 import { useState } from "react";
 import { Check, Copy, Search } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { isUsedUp, voucherState } from "./usedUp";
 import type { Voucher } from "../shared/types";
-import { voucherUsageHref } from "../active-users/ActiveUserActionsMenu";
 import { BatchVoucherRow } from "./BatchVoucherRow";
 import { TickedVoucherActions } from "./TickedVoucherActions";
 import { VoucherActions } from "./VoucherActions";
@@ -46,6 +46,8 @@ export function VouchersTable({
   onDelete: (codeOrCodes: string | string[]) => void;
 }) {
   const { onlineCodes, outOfRange, packages, voucherBatches, showToast } = useDashboard();
+  const { shown } = useCodeText();
+  const rights = useVoucherRights();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
@@ -198,19 +200,8 @@ export function VouchersTable({
                   </td>
                   <td className="px-3 py-2.5">
                     <span className="inline-flex items-center gap-1.5">
-                      {voucher.status !== "Available" ? (
-                        <Link
-                          href={voucherUsageHref(voucher.code)}
-                          data-testid="voucher-details-link"
-                          title="See this voucher's details: times, data used, devices and sites visited"
-                          className="font-mono font-semibold text-ink hover:underline"
-                        >
-                          {voucher.code}
-                        </Link>
-                      ) : (
-                        <span className="font-mono font-semibold text-ink">{voucher.code}</span>
-                      )}
-                      <button
+                      <VoucherCode code={voucher.code} testId="voucher-details-link" plain={voucher.status === "Available"} />
+                      {shown && <button
                         type="button"
                         onClick={() => handleCopy(voucher.code)}
                         className="rounded p-1 text-faint hover:bg-soft hover:text-ink"
@@ -218,7 +209,7 @@ export function VouchersTable({
                         title="Copy code"
                       >
                         {copiedCode === voucher.code ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
-                      </button>
+                      </button>}
                     </span>
                   </td>
                   <td className="px-3 py-2.5 text-ink-2">{voucher.packageName}</td>
@@ -253,7 +244,7 @@ export function VouchersTable({
                     {soldWhen(voucher) ? (
                       <>
                         <span className="font-semibold text-ink-2">{soldWhen(voucher)}</span>
-                        {isPaidSale(voucher) && <span className="block font-semibold text-ink" data-testid="voucher-sold-for">{money(saleAmount(voucher, prices))}</span>}
+                        {rights.prices && isPaidSale(voucher) && <span className="block font-semibold text-ink" data-testid="voucher-sold-for">{money(saleAmount(voucher, prices))}</span>}
                         {voucher.activatedAtMs && voucher.usedAtMs && voucher.activatedAtMs !== voucher.usedAtMs && (
                           <span className="block text-[11px] text-faint">Signed in {stamp(voucher.activatedAtMs)}</span>
                         )}

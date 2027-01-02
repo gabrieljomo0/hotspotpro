@@ -68,7 +68,7 @@ export function ManagersSection({ agent }: { agent: AgentProfile }) {
   }
 
   return (
-    <article className="mt-5 rounded-2xl bg-surface p-5 shadow-sm">
+    <article className="mt-5 rounded-2xl border border-line bg-surface p-5 shadow-sm">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="flex items-center gap-2 text-sm font-bold text-ink">

@@ -1,3 +1,4 @@
+import { mayReadUse, reportCodes } from "@/server/agentCustomer";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { findVoucher } from "@/server/packages";
@@ -11,7 +12,7 @@ import { currentTenantId } from "@/server/store";
 // Built from the routers' site reports (traffic flows + DNS names), per voucher, per site, per hour.
 export async function GET(request: Request) {
   const session = sessionFromRequest(request);
-  if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 401 });
+  if (!mayReadUse(session)) return NextResponse.json({ message: "Admin only." }, { status: 401 });
   const tenantId = currentTenantId();
   if (!tenantId) return NextResponse.json({ message: "No business." }, { status: 400 });
   const url = new URL(request.url);
@@ -28,7 +29,9 @@ export async function GET(request: Request) {
     if (!cur || s.last_seen > cur.at) routerOf.set(s.username, { router: s.router, at: s.last_seen });
   }
   const staff = session.st ? staffOf(session) : null;
+  const mine = reportCodes(session, url.searchParams.get("agent") ?? "");
   const allowed = (username: string) => {
+    if (mine && !mine.has(username.toLowerCase())) return false;
     if (!session.st) return true;
     const v = findVoucher(username);
     return !!staff && !!v && staffMaySeeVoucher(staff, v as unknown as Record<string, unknown>);
@@ -59,7 +62,7 @@ export async function GET(request: Request) {
     totals: { bytes: total, sites: [...bySite.keys()].filter((k) => k !== UNNAMED).length, users: byUser.size, named: total ? named / total : null },
     sites: [...bySite.values()].sort((a, b) => b.bytes - a.bytes).slice(0, 200).map((s) => ({ site: s.site, kind: s.kind, bytes: s.bytes, users: s.users.size, minutes: s.minutes, share: share(s.bytes) })),
     users: [...byUser.values()].sort((a, b) => b.bytes - a.bytes).slice(0, 100).map((u) => ({ username: u.username, bytes: u.bytes, sites: u.sites.size, share: share(u.bytes), router: routerOf.get(u.username)?.router ?? null })),
-    routers: [...new Set(seen.map((s) => s.router).filter(Boolean))].sort(),
+    routers: [...new Set(seen.filter((s) => allowed(s.username)).map((s) => s.router).filter(Boolean))].sort(),
     tracking: siteTrackingStatus(tenantId),
   });
 }

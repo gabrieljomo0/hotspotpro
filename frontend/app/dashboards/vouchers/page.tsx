@@ -6,7 +6,8 @@ import { Suspense, useMemo, useState } from "react";
 import { PeriodPicker, newPeriod, selBounds, type PeriodSel, type PeriodSize } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import type { Voucher } from "@/components/dashboard/shared/types";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useRouter } from "@/components/shared/useAppRouter";
 import dynamic from "next/dynamic";
 import { Trash2, X } from "lucide-react";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
@@ -15,6 +16,7 @@ import { isUsedUp } from "@/components/dashboard/vouchers/usedUp";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { inVoucherTile } from "@/components/dashboard/vouchers/VoucherTiles";
 import { VouchersHeader } from "@/components/dashboard/vouchers/VouchersHeader";
+import { useVoucherRights } from "@/components/dashboard/vouchers/voucherRights";
 import { VouchersTable } from "@/components/dashboard/vouchers/VouchersTable";
 import { ActiveBatchesBalance } from "@/components/dashboard/vouchers/BatchBalance";
 import { RecentBatchesList } from "@/components/dashboard/vouchers/RecentBatchesList";
@@ -56,6 +58,7 @@ export default function VouchersPage() {
 
 function VouchersPageInner() {
   const router = useRouter();
+  const rights = useVoucherRights();
   const searchParams = useSearchParams();
   const { side, agentId, vouchers, batches: voucherBatches, allAgents, counts, open: openSide } = useVoucherSide();
   const { holderOf } = useHolderName();
@@ -189,7 +192,7 @@ function VouchersPageInner() {
         onFilterChange={setFilter}
         onGenerateClick={() =>
           // Voucher screen setting: Classic opens the Create Vouchers page, Studio opens the generator.
-          hotspotPolicySettings.voucherGenerationStyle === "Classic" ? router.push("/dashboards/vouchers/create") : setGenerateOpen(true)
+          hotspotPolicySettings.voucherGenerationStyle === "Classic" && rights.owner ? router.push("/dashboards/vouchers/create") : setGenerateOpen(true)
         }
         salesLine={
           <span data-testid="voucher-sales-line">
@@ -279,7 +282,7 @@ function VouchersPageInner() {
             it no longer works. Only the red ones can be moved to the Trash here (kept 7 days, you can restore them there).
           </InfoTip>
           <span className="text-muted">{filteredVouchers.length} shown{filter === "Used" && finished.length > 0 ? `, ${finished.length} used up` : ""}</span>
-          {finished.length > 0 && (
+          {rights.remove && finished.length > 0 && (
             confirmClearUsed ? (
               <span className="ml-auto flex items-center gap-2">
                 <span className="text-xs text-ink-2">Move {finished.length} to the Trash?</span>

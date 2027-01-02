@@ -213,6 +213,48 @@ try {
   await send("PUT", "/api/state/routers", { value: [] }, agentCookie);
   const routersAfter = (await json(await send("GET", "/api/state/routers", undefined, amaCookie))).value || [];
   check("an agent cannot delete routers", routersAfter.length === 1 && routersAfter[0].provisioningToken === "tok-ama-12345678");
+  // An agent's dashboard shows the business's own pages: what they may see and do is checked here, by permission.
+  {
+    const before = (await json(await send("GET", "/api/state/vouchers", undefined, amaCookie))).value || [];
+    const pkgs = (await json(await send("GET", "/api/state/packages", undefined, amaCookie))).value || [];
+    const who = (permissions) => send("PUT", "/api/state/agents", { value: [
+      { id: "ag-sec1", name: "Sec Agent", email: "sec.agent@ama.test", username: "secagent", password: "••••••••", role: "Agent", status: "Active", walletBalance: 0, routerIp: "10.0.0.1", permissions },
+      { id: "ag-own", name: "Shop Desk", email: "desk@ama.test", username: "shopdesk", password: "Desk-Pass-91", role: "Agent", status: "Active", isDefault: true, portalLoginEnabled: true, walletBalance: 0, permissions: {} },
+    ] }, amaCookie);
+    const v = (code, agentId) => ({ code, password: null, packageName: "Ama Daily", status: "Available", agentId, batchId: null, saleType: "Walk-in", generatedAtMs: Date.now() });
+    await send("PUT", "/api/state/vouchers", { value: [v("RGTMINE1", "ag-sec1"), v("RGTOTHER", "someone-else"), ...before] }, amaCookie);
+    const codes = async () => ((await json(await send("GET", "/api/state/vouchers", undefined, amaCookie))).value || []).map((x) => x.code);
+    const act = async (action, code, cookie) => (await send("POST", "/api/vouchers/action", { action, codes: [code] }, cookie)).status;
+    const usage = async (code, cookie) => (await send("GET", `/api/reports/voucher-usage?code=${code}`, undefined, cookie)).status;
+
+    await who({});
+    check("an agent without permission sees no usage and blocks nothing", (await usage("RGTMINE1", agentCookie)) === 401 && (await act("block", "RGTMINE1", agentCookie)) === 403);
+    await send("PUT", "/api/state/vouchers", { value: [] }, agentCookie);
+    check("without the delete permission an agent's vouchers stay", (await codes()).includes("RGTMINE1") && (await codes()).includes("RGTOTHER"));
+    await send("PUT", "/api/state/packages", { value: [] }, agentCookie);
+    check("without the delete permission the packages stay", ((await json(await send("GET", "/api/state/packages", undefined, amaCookie))).value || []).length === pkgs.length);
+
+    await who({ "users.view": "Allowed", "voucher.view": "Allowed", "voucher.cancel": "Allowed" });
+    const own = [await usage("RGTMINE1", agentCookie), await act("block", "RGTMINE1", agentCookie), await act("unblock", "RGTMINE1", agentCookie)];
+    check("with permission an agent sees and blocks their own voucher", own.every((x) => x === 200), own.join());
+    const others = [await usage("RGTOTHER", agentCookie), await act("block", "RGTOTHER", agentCookie)];
+    check("never another's voucher, and nothing only the owner does", others.every((x) => x >= 400) && (await act("free", "RGTMINE1", agentCookie)) === 403, others.join());
+    await send("PUT", "/api/state/voucherTrash", { value: [{ id: "vt-o", kind: "voucher", label: "x", trashedAtMs: Date.now(), vouchers: [v("RGTGONE", "someone-else")] }] }, amaCookie);
+    const bin = (await json(await send("GET", "/api/state/voucherTrash", undefined, agentCookie))).value || [];
+    await send("PUT", "/api/state/voucherTrash", { value: [{ id: "vt-m", kind: "voucher", label: "y", trashedAtMs: Date.now(), vouchers: [v("RGTMINE1", "ag-sec1")] }] }, agentCookie);
+    await send("PUT", "/api/state/vouchers", { value: [] }, agentCookie);
+    const binAfter = ((await json(await send("GET", "/api/state/voucherTrash", undefined, amaCookie))).value || []).map((e) => e.id).sort().join();
+    check("an agent deletes their own voucher; the rest and the owner's Trash stay", bin.length === 0 && binAfter === "vt-m,vt-o" && !(await codes()).includes("RGTMINE1") && (await codes()).includes("RGTOTHER"), JSON.stringify({ bin: bin.length, binAfter }));
+
+    const desk = cookieOf(await send("POST", "/api/auth/login", { email: "desk@ama.test", password: "Desk-Pass-91" }));
+    await send("PUT", "/api/state/vouchers", { value: [v("RGTDESK1", "ag-own"), ...((await json(await send("GET", "/api/state/vouchers", undefined, desk))).value || [])] }, desk);
+    const made = ((await json(await send("GET", "/api/state/vouchers", undefined, amaCookie))).value || []).find((x) => x.code === "RGTDESK1");
+    check("the business's own agent account makes vouchers with nothing set, kept on the agents' side", made?.agentSide === true, JSON.stringify(made));
+    const deskCan = [await usage("RGTDESK1", desk), await act("block", "RGTDESK1", desk), await act("unblock", "RGTDESK1", desk), (await send("GET", "/api/support", undefined, desk)).status, (await send("GET", "/api/reports/traffic?range=today", undefined, desk)).status];
+    check("the business's own agent account has every permission", deskCan.every((x) => x === 200), deskCan.join());
+    await send("PUT", "/api/state/voucherTrash", { value: [] }, amaCookie);
+    await send("PUT", "/api/state/vouchers", { value: before }, amaCookie);
+  }
   await send("PUT", "/api/state/agents", { value: [] }, amaCookie);
   // The router reports its real ports at check-in; the dashboard lists those.
   await fetch(base + "/api/provision/tok-ama-12345678/control?cpu=5&ports=,ether1,ether2,ether3,sfp-sfpplus1,wifi1");

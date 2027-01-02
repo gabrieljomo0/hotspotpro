@@ -4,13 +4,15 @@
 // From the routers' site reports (traffic flows matched to the names the phones looked up).
 
 import { dataText as bytes } from "@/lib/dataSize";
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { useCallback, useEffect, useState } from "react";
 import { Info, Search } from "lucide-react";
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { UsersNavTabs } from "@/components/dashboard/active-users/UsersNavTabs";
 import { voucherUsageHref } from "@/components/dashboard/active-users/ActiveUserActionsMenu";
+import { usePortal } from "@/components/shared/portalView";
+import { useCodeText } from "@/components/dashboard/vouchers/voucherRights";
 import { TowerLoading } from "@/components/TowerLoader";
 
 type Report = {
@@ -35,6 +37,8 @@ function Figure({ label, value, hint }: { label: string; value: string; hint: st
 }
 
 export default function TrafficAnalyticsPage() {
+  const portal = usePortal();
+  const { shown, usage, codeText } = useCodeText();
   const [range, setRange] = useState<"today" | "7d">("today");
   const [router, setRouter] = useState("");
   const [query, setQuery] = useState("");
@@ -43,7 +47,7 @@ export default function TrafficAnalyticsPage() {
 
   const load = useCallback(async () => {
     try {
-      const r = await fetch(`/api/reports/traffic?range=${range}${router ? `&router=${encodeURIComponent(router)}` : ""}`, { cache: "no-store" });
+      const r = await fetch(`/api/reports/traffic?range=${range}${portal ? `&agent=${encodeURIComponent(portal.agent.id)}` : ""}${router ? `&router=${encodeURIComponent(router)}` : ""}`, { cache: "no-store" });
       const body = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(body.message ?? `Could not load (${r.status})`);
       setData(body as Report);
@@ -51,7 +55,7 @@ export default function TrafficAnalyticsPage() {
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [range, router]);
+  }, [range, router, portal]);
 
   useEffect(() => {
     const first = setTimeout(() => void load(), 0);
@@ -151,8 +155,8 @@ export default function TrafficAnalyticsPage() {
                 <ul className="divide-y divide-line-soft" data-testid="traffic-users">
                   {data.users.slice(0, 30).map((u) => (
                     <li key={u.username}>
-                      <Link href={voucherUsageHref(u.username)} className="block px-5 py-3 hover:bg-soft">
-                        <p className="font-mono font-semibold text-ink">{u.username}</p>
+                      <Link href={shown && usage ? voucherUsageHref(u.username) : "#"} aria-disabled={!(shown && usage)} className={`block px-5 py-3 ${shown && usage ? "hover:bg-soft" : "pointer-events-none"}`}>
+                        <p className="font-mono font-semibold text-ink">{codeText(u.username)}</p>
                         <p className="text-xs text-faint">
                           {bytes(u.bytes)} · {u.sites} site{u.sites === 1 ? "" : "s"} · {pct(u.share)}
                           {u.router ? ` · ${u.router}` : ""}

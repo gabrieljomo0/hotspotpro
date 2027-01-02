@@ -21,12 +21,12 @@ function me(request: Request): Me | null {
   if (session.role === "admin" && !asAgent) return { tenantId, by: session.email ?? "owner" };
   if (session.role === "agent" || asAgent) {
     const id = asAgent ?? session.sub;
-    const agent = listOf<{ id: string; name?: string; isDefault?: boolean; permissions?: Record<string, string> }>(tenantId, "agents").find((a) => a.id === id && !a.isDefault);
+    const agent = listOf<{ id: string; name?: string; isDefault?: boolean; permissions?: Record<string, string> }>(tenantId, "agents").find((a) => a.id === id && (!a.isDefault || !asAgent));
     if (!agent && asAgent) return { tenantId, by: session.email ?? "owner" };
     if (!agent) return null;
     const name = agent.name ?? session.email ?? "agent";
     // Support Tickets is the admin's call: only agents allowed "Contact HotspotPro support" use it.
-    return { tenantId, by: `Agent: ${name}`, agent: { id: agent.id, name, allowed: agent.permissions?.["supportTickets.view"] === "Allowed" } };
+    return { tenantId, by: `Agent: ${name}`, agent: { id: agent.id, name, allowed: agent.isDefault === true || agent.permissions?.["supportTickets.view"] === "Allowed" } };
   }
   return null;
 }

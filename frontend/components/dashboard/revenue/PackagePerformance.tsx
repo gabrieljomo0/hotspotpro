@@ -5,6 +5,7 @@
 
 import { Download } from "lucide-react";
 
+import { usePortal } from "@/components/shared/portalView";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { sym } from "@/components/dashboard/shared/currency";
 import { formatBytes } from "@/components/dashboard/vouchers/voucherLeft";
@@ -31,6 +32,8 @@ function Measure({ label, value, percent, note }: { label: string; value: string
 }
 
 export function PackagePerformance({ rows, label }: { rows: PackageResult[]; label: string }) {
+  const portal = usePortal();
+  const mayExport = !portal || portal.can("sales.export", "reports.export");
   const best = rows[0]?.revenue > 0 ? rows[0].name : null;
 
   function download() {
@@ -54,7 +57,7 @@ export function PackagePerformance({ rows, label }: { rows: PackageResult[]; lab
         </h3>
         <div className="flex items-center gap-3">
           <p className="text-xs text-muted">{label}</p>
-          {rows.length > 0 && (
+          {rows.length > 0 && mayExport && (
             <button type="button" onClick={download} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-bold text-ink-2 hover:bg-soft print:hidden">
               <Download size={13} /> PDF
             </button>

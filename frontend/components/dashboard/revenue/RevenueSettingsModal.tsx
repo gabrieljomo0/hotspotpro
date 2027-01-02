@@ -3,7 +3,7 @@
 // Revenue Settings as a pop-up on top of the Revenue page (not a page of its own).
 
 import { sym } from "@/components/dashboard/shared/currency";
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { useEffect } from "react";
 import { Settings2, AlertTriangle, Target, Percent, X, Clock } from "lucide-react";
 import { WEEKDAY_NAMES, formatDayStart, revenueDay } from "@/components/dashboard/shared/revenueDay";

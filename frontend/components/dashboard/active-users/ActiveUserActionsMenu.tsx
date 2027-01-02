@@ -6,6 +6,7 @@ import { MenuGroup, MenuItem, type Tone } from "../shared/ActionMenu";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import { useDashboard } from "../context/DashboardContext";
 import { FreeVoucherItem } from "../vouchers/freeVoucher";
+import { useVoucherRights } from "../vouchers/voucherRights";
 import { voucherParts } from "../vouchers/voucherLeft";
 import { useUserRoutes, type UserAction } from "./userRoutes";
 
@@ -46,6 +47,7 @@ export function ActiveUserActionsMenu({
 }) {
   const routes = useUserRoutes();
   const can = routes.can;
+  const { owner } = useVoucherRights();
   const href = (action?: UserAction) => routes.href(userId, action);
 
   const allItems: Array<{ action: UserAction; label: string; icon: LucideIcon; tone?: Tone; group: number }> = [
@@ -68,7 +70,7 @@ export function ActiveUserActionsMenu({
     <DropdownMenuPortal anchorRect={anchorRect} onClose={onClose} width={236} minSpace={400}>
       {[0, 1, 2, 3].map((group) => {
         const own = items.filter((item) => item.group === group);
-        if (!own.length && !(group === 0 && usageCode) && !(group === 1 && (onRenew || usageCode))) return null;
+        if (!own.length && !(group === 0 && usageCode) && !(group === 1 && (onRenew || (usageCode && owner)))) return null;
         return (
           <MenuGroup key={group}>
             {group === 0 && usageCode && <MenuItem icon={BarChart3} href={voucherUsageHref(usageCode)} onClick={onClose}>Details, data &amp; sites</MenuItem>}

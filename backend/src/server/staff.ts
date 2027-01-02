@@ -162,6 +162,12 @@ function visibleRow(key: string, row: Row, scope: Extract<Scope, { all: false }>
       // Its batch may be gone: the record kept the batch's routers.
       if (row.soldBatch) return touches((row.soldBatch as Row).routerIps, scope);
       return row.batchId ? ctx.batches.has(String(row.batchId)) : ctx.packages.has(String(row.packageName ?? ""));
+    case "voucherTrash": {
+      // An agent: what was deleted of their own.
+      if (!scope.agent) return true;
+      const { agent } = scope, batch = row.batch as Row | undefined;
+      return (!!batch && agentOwns(batch, agent)) || (Array.isArray(row.vouchers) && (row.vouchers as Row[]).some((v) => agentOwns(v, agent, batch ?? ctx.batch?.get(String(v.batchId ?? "")))));
+    }
     case "vouchers":
       if (scope.agent) return agentOwns(row, scope.agent, ctx.batch?.get(String(row.batchId ?? "")));
       return row.batchId ? ctx.batches.has(String(row.batchId)) : ctx.packages.has(String(row.packageName ?? ""));
@@ -170,7 +176,7 @@ function visibleRow(key: string, row: Row, scope: Extract<Scope, { all: false }>
   }
 }
 
-export const SCOPED_KEYS = new Set(["routers", "businessLocations", "accessPoints", "activeUsers", "packages", "voucherBatches", "voucherPresets", "vouchers", "salesHistory"]);
+export const SCOPED_KEYS = new Set(["routers", "businessLocations", "accessPoints", "activeUsers", "packages", "voucherBatches", "voucherPresets", "vouchers", "voucherTrash", "salesHistory"]);
 /** More lists a system user with some sites / routers sees only their part of (agents keep their own rules above). */
 export const STAFF_SCOPED_KEYS = new Set([
   ...SCOPED_KEYS,

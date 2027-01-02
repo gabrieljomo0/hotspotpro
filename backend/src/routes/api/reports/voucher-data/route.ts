@@ -1,3 +1,4 @@
+import { mayReadUse, reportCodes } from "@/server/agentCustomer";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { findVoucher } from "@/server/packages";
@@ -8,9 +9,11 @@ import { currentTenantId, voucherSpellBytes } from "@/server/store";
 //   GET /api/reports/voucher-data  ->  { data: { "<code lowercase>": bytes } }
 export async function GET(request: Request) {
   const session = sessionFromRequest(request);
-  if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 401 });
+  if (!mayReadUse(session)) return NextResponse.json({ message: "Admin only." }, { status: 401 });
   if (!currentTenantId()) return NextResponse.json({ data: {} });
   const all = voucherSpellBytes();
+  const mine = reportCodes(session);
+  if (mine) return NextResponse.json({ data: Object.fromEntries(Object.entries(all).filter(([code]) => mine.has(code.toLowerCase()))) });
   if (!session.st) return NextResponse.json({ data: all });
   const staff = staffOf(session);
   const data: Record<string, number> = {};

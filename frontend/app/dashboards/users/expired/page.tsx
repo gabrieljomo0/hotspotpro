@@ -4,7 +4,6 @@
 // so it is a real list, filterable by the day their voucher ended.
 
 import { dataText } from "@/lib/dataSize";
-import Link from "next/link";
 import { useState } from "react";
 import { Clock, Search } from "lucide-react";
 
@@ -14,7 +13,8 @@ import { UsersNavTabs } from "@/components/dashboard/active-users/UsersNavTabs";
 import { PeriodPicker, newPeriod, selBounds, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { isUsedUp } from "@/components/dashboard/vouchers/usedUp";
 import { askRenew } from "@/components/dashboard/vouchers/VoucherMenu";
-import { voucherUsageHref } from "@/components/dashboard/active-users/ActiveUserActionsMenu";
+import { VoucherCode } from "@/components/dashboard/vouchers/VoucherCode";
+import { useVoucherRights } from "@/components/dashboard/vouchers/voucherRights";
 
 function formatBytes(bytes?: number) {
   return bytes ? dataText(bytes) : "—";
@@ -22,6 +22,7 @@ function formatBytes(bytes?: number) {
 
 export default function ExpiredUsersPage() {
   const { vouchers, packages, renewUser } = useDashboard();
+  const rights = useVoucherRights();
   const [nowMs] = useState(() => Date.now());
   const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("all"));
   const [query, setQuery] = useState("");
@@ -97,9 +98,7 @@ export default function ExpiredUsersPage() {
                 {shown.map((v) => (
                   <tr key={v.code}>
                     <td className="px-4 py-2.5">
-                      <Link href={voucherUsageHref(v.code)} className="font-mono font-semibold text-ink hover:underline">
-                        {v.code}
-                      </Link>
+                      <VoucherCode code={v.code} />
                     </td>
                     <td className="px-4 py-2.5 text-ink-2">{v.redeemerPhone ?? v.usedByCustomerId ?? "—"}</td>
                     <td className="px-4 py-2.5 text-ink-2">{v.packageName}</td>
@@ -108,7 +107,7 @@ export default function ExpiredUsersPage() {
                       {new Date(endedAt(v)).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
                     </td>
                     <td className="px-4 py-2 text-right">
-                      {v.activatedAtMs && packages.some((p) => p.name === v.packageName) && (
+                      {rights.edit && v.activatedAtMs && packages.some((p) => p.name === v.packageName) && (
                         <button type="button" onClick={() => void askRenew(v, renewUser)} data-testid={`renew-${v.code}`} className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-soft">Renew</button>
                       )}
                     </td>

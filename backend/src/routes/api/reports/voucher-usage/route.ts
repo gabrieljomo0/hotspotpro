@@ -1,3 +1,4 @@
+import { mayReadUse, reportCodes } from "@/server/agentCustomer";
 import { staffMaySeeVoucher, staffOf } from "@/server/staff";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
@@ -20,13 +21,14 @@ import { currentTenantId, nasKeyOf, sessionsFor, usageSnapshot, voucherSpellsFor
 // Sessions (from RADIUS accounting), devices, data used, and the sites visited with data and time on each.
 export async function GET(request: Request) {
   const session = sessionFromRequest(request);
-  if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 401 });
+  if (!mayReadUse(session)) return NextResponse.json({ message: "Admin only." }, { status: 401 });
   const tenantId = currentTenantId();
   const code = (new URL(request.url).searchParams.get("code") ?? "").trim();
   if (!tenantId || !code) return NextResponse.json({ message: "Which voucher?" }, { status: 400 });
   const live = findVoucher(code);
   const past = live ? null : findPastVoucher(code);
   const voucher = live ?? past;
+  if (session.role === "agent" && (!voucher || !reportCodes(session)?.has(voucher.code.toLowerCase()))) return NextResponse.json({ message: "That voucher was not found." }, { status: 404 });
   if (session.st) {
     const staff = staffOf(session);
     if (!staff || !voucher || !staffMaySeeVoucher(staff, voucher as unknown as Record<string, unknown>, !!past)) return NextResponse.json({ message: "That voucher was not found." }, { status: 404 });

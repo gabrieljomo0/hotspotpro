@@ -1,6 +1,5 @@
 "use client";
 
-import { AnnouncementBar } from "@/components/AnnouncementBar";
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
@@ -43,7 +42,6 @@ export function AgentPortalShell({ children }: { children: ReactNode }) {
       {/* Super admin who opened this from Super admin → Businesses: shows whose portal this is and a way back. */}
       <SuperAdminBar />
       <ThemedPortal>
-        <div className="print:hidden"><AnnouncementBar audience="agents" /></div>
         {children}
       </ThemedPortal>
       <ToastHost />

@@ -3,13 +3,18 @@
 import { useState } from "react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { usePortal } from "@/components/shared/portalView";
+import { getSellablePackages } from "@/components/dashboard/agents/agentPackages";
 import { PackagesHeader } from "@/components/dashboard/packages/PackagesHeader";
 import { PackagesTable } from "@/components/dashboard/packages/PackagesTable";
 import { RecentlyDeletedPackages } from "@/components/dashboard/packages/RecentlyDeletedPackages";
 
 export default function PackagesPage() {
-  const { packages, setPackageStatus, routers: ownRouters, cloudGateways, businessLocations } = useDashboard();
+  const { packages: all, setPackageStatus, routers: ownRouters, cloudGateways, businessLocations } = useDashboard();
   const routers = [...ownRouters, ...cloudGateways];
+  // An agent: what they can sell and what they made (not ones they only have old vouchers of).
+  const portal = usePortal();
+  const packages = portal && !portal.agent.isDefault ? [...new Set([...getSellablePackages(all, portal.agent), ...all.filter((p) => p.agentId === portal.agent.id)])] : all;
   const [filter, setFilter] = useState("All");
   const [routerFilter, setRouterFilter] = useState("All");
   const [siteFilter, setSiteFilter] = useState("All");
@@ -43,7 +48,7 @@ export default function PackagesPage() {
         routers={routers}
         onSetStatus={setPackageStatus}
       />
-      <RecentlyDeletedPackages />
+      {!portal && <RecentlyDeletedPackages />}
     </section>
   );
 }

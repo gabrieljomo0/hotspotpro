@@ -4,10 +4,11 @@
 // live count. The tile you are on is highlighted.
 
 import { useLoyaltyStanding } from "../shared/loyalty";
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { usePathname } from "next/navigation";
 import { Activity, Ban, BarChart3, Clock, Gift, PauseCircle, Wifi } from "lucide-react";
 
+import { useAppHref, usePortal } from "@/components/shared/portalView";
 import { useDashboard } from "../context/DashboardContext";
 import { isUsedUp } from "../vouchers/usedUp";
 import { isInUse } from "@/components/dashboard/vouchers/VoucherTiles";
@@ -15,6 +16,10 @@ import { getUserId } from "./userLinks";
 
 export function UsersNavTabs() {
   const pathname = usePathname();
+  const portal = usePortal();
+  const hrefOf = useAppHref();
+  // An agent whose owner turned the lists off sees only who is online.
+  const seesLists = !portal || portal.agent.isDefault || portal.agent.permissions["users.viewLists"] !== "Denied";
   const { users, vouchers, getConnectionState } = useDashboard();
   const standing = useLoyaltyStanding();
 
@@ -41,11 +46,12 @@ export function UsersNavTabs() {
     { href: "/dashboards/users/traffic", label: "Traffic", count: undefined as number | undefined, icon: BarChart3, tone: "text-sky-600 bg-sky-50", note: "Sites & data" },
   ];
 
+  if (!seesLists) return null;
   return (
     <nav className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7" aria-label="User lists" data-testid="users-nav">
       {tabs.map((tab) => {
         const Icon = tab.icon;
-        const isActive = pathname === tab.href;
+        const isActive = pathname === hrefOf(tab.href);
         return (
           <Link
             key={tab.href}

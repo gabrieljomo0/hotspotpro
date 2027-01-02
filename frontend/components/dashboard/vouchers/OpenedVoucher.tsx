@@ -3,9 +3,9 @@
 // A batch page opened from one of its vouchers: that voucher on one line, with its own actions.
 
 import { useHolderName } from "./voucherSide";
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { X } from "lucide-react";
-import { voucherUsageHref } from "../active-users/ActiveUserActionsMenu";
+import { VoucherCode } from "./VoucherCode";
 import { useDashboard } from "../context/DashboardContext";
 import type { Voucher } from "../shared/types";
 import { isUsedUp, voucherState } from "./usedUp";
@@ -31,7 +31,7 @@ export function OpenedVoucher({ voucher, wholeBatchHref, onDelete }: { voucher: 
       <div>
         <p className="text-xs font-semibold text-muted">Voucher you opened</p>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {unused ? <b className="font-mono text-base text-ink">{voucher.code}</b> : <Link href={voucherUsageHref(voucher.code)} className="font-mono text-base font-bold text-ink hover:underline">{voucher.code}</Link>}
+          <VoucherCode code={voucher.code} plain={unused} className="font-mono text-base font-bold text-ink" />
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-2"><span className="h-2 w-2 rounded-full" style={{ background: state.color }} />{state.label}</span>
           {online && <span className="is-on inline-flex items-center gap-1.5 text-xs font-semibold"><span className="is-on-dot h-2 w-2 rounded-full" />Online</span>}
         </p>

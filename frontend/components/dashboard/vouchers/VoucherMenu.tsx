@@ -12,6 +12,7 @@ import { askConfirm, askWithTick } from "../shared/askConfirm";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import type { Voucher } from "../shared/types";
 import { FreeVoucherItem } from "./freeVoucher";
+import { useCodeText, useVoucherRights } from "./voucherRights";
 import { isUsedUp } from "./usedUp";
 import { voucherParts } from "./voucherLeft";
 
@@ -36,14 +37,16 @@ export function VoucherMenu({ voucher, inBatch = false, anchorRect, onClose, onD
   onCopy: () => void;
   onDelete: () => void;
 }) {
-  const { voucherAction, togglePauseUser, toggleBlockUser, renewUser, packages, currentAgent } = useDashboard();
+  const { voucherAction, togglePauseUser, toggleBlockUser, renewUser, packages } = useDashboard();
+  const rights = useVoucherRights();
+  const { shown, usage } = useCodeText();
   const unused = voucher.status === "Available";
   const usedUp = isUsedUp(voucher);
   const started = !!voucher.activatedAtMs;
   // One that expired before anyone used it has nothing to add to.
   const live = !unused && (started || voucher.status === "Used");
   // Only the owner changes one nobody has used yet.
-  const canChange = live || (unused && currentAgent.isDefault);
+  const canChange = rights.edit && (live || (unused && rights.owner));
   const forSale = voucher.saleType !== "Giveaway" && voucher.saleType !== "Free Trial";
   const pkg = packages.find((p) => p.name === voucher.packageName);
   const { time: hasTime, data: hasData } = voucherParts(voucher, pkg);
@@ -67,18 +70,18 @@ export function VoucherMenu({ voucher, inBatch = false, anchorRect, onClose, onD
     <DropdownMenuPortal anchorRect={anchorRect} onClose={onClose} width={236} minSpace={400}>
       <div data-testid={unused ? "unused-menu" : "used-menu"}>
         <MenuGroup>
-          {!unused && <MenuItem icon={BarChart3} href={voucherUsageHref(voucher.code)} onClick={onClose}>Details, data &amp; sites</MenuItem>}
-          {!unused && <MenuItem icon={Printer} testId="menu-usage-print" href={voucherUsageHref(voucher.code, true)} onClick={onClose}>Print usage summary</MenuItem>}
-          <MenuItem icon={Copy} onClick={does(onCopy)}>Copy login</MenuItem>
+          {!unused && usage && <MenuItem icon={BarChart3} href={voucherUsageHref(voucher.code)} onClick={onClose}>Details, data &amp; sites</MenuItem>}
+          {!unused && usage && <MenuItem icon={Printer} testId="menu-usage-print" href={voucherUsageHref(voucher.code, true)} onClick={onClose}>Print usage summary</MenuItem>}
+          {shown && <MenuItem icon={Copy} onClick={does(onCopy)}>Copy login</MenuItem>}
           {voucher.batchId && !inBatch && <MenuItem icon={Layers} href={voucherBatchHref(voucher.batchId, voucher.code)} onClick={onClose}>Open its batch</MenuItem>}
         </MenuGroup>
 
         {!voucher.hold && !usedUp && (
           <MenuGroup>
-            <MenuItem icon={Send} testId="menu-send" onClick={opens("send")}>{unused ? "Send SMS or WhatsApp" : "Send it again"}</MenuItem>
-            {!started && <MenuItem icon={Printer} testId="menu-print" onClick={opens("print")}>Print</MenuItem>}
-            {unused && <MenuItem icon={UserCheck} testId="menu-agent" onClick={opens("agent")}>Give to an agent</MenuItem>}
-            {unused && forSale && (
+            {rights.send && <MenuItem icon={Send} testId="menu-send" onClick={opens("send")}>{unused ? "Send SMS or WhatsApp" : "Send it again"}</MenuItem>}
+            {!started && rights.print && <MenuItem icon={Printer} testId="menu-print" onClick={opens("print")}>Print</MenuItem>}
+            {unused && rights.give && <MenuItem icon={UserCheck} testId="menu-agent" onClick={opens("agent")}>Give to an agent</MenuItem>}
+            {unused && forSale && rights.sell && (
               <MenuItem
                 icon={Tag}
                 tone="green"
@@ -88,7 +91,7 @@ export function VoucherMenu({ voucher, inBatch = false, anchorRect, onClose, onD
                 Mark as sold
               </MenuItem>
             )}
-            {voucher.soldByHandMs && !started && !unused && <MenuItem icon={Undo2} testId="menu-unsold" onClick={does(() => void voucherAction([voucher.code], "unsold"))}>Not sold after all</MenuItem>}
+            {rights.sell && voucher.soldByHandMs && !started && !unused && <MenuItem icon={Undo2} testId="menu-unsold" onClick={does(() => void voucherAction([voucher.code], "unsold"))}>Not sold after all</MenuItem>}
           </MenuGroup>
         )}
 
@@ -105,13 +108,13 @@ export function VoucherMenu({ voucher, inBatch = false, anchorRect, onClose, onD
         )}
 
         <MenuGroup>
-          {live && !usedUp && voucher.hold !== "blocked" && (
+          {rights.pause && live && !usedUp && voucher.hold !== "blocked" && (
             <MenuItem icon={voucher.hold ? Play : Pause} tone={voucher.hold ? "green" : "amber"} testId="menu-pause" onClick={does(() => void hold("pause"))}>{voucher.hold ? "Resume" : "Pause"}</MenuItem>
           )}
-          {(unused || (live && !usedUp)) && (
+          {((unused && rights.block) || (live && !usedUp && rights.blockUsers)) && (
             <MenuItem icon={voucher.hold === "blocked" ? Unlock : Ban} tone={voucher.hold === "blocked" ? "green" : "red"} testId="menu-block" onClick={does(() => void hold("block"))}>{voucher.hold === "blocked" ? "Unblock" : "Block"}</MenuItem>
           )}
-          <MenuItem icon={Trash2} tone="red" testId="menu-delete" onClick={does(onDelete)}>Delete voucher</MenuItem>
+          {rights.remove && <MenuItem icon={Trash2} tone="red" testId="menu-delete" onClick={does(onDelete)}>Delete voucher</MenuItem>}
         </MenuGroup>
       </div>
     </DropdownMenuPortal>

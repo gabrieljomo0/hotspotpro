@@ -4,11 +4,12 @@
 // the filter, like the Routers page) plus the site / router choosers.
 
 import { useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/shared/AppLink";
+import { useRouter } from "@/components/shared/useAppRouter";
 import dynamic from "next/dynamic";
 import { Plus, Zap, HelpCircle } from "lucide-react";
 
+import { usePortal } from "@/components/shared/portalView";
 import type { Package } from "../shared/types";
 import type { RouterInfo } from "../data/dashboard-data";
 import type { PackageTemplate } from "./packageTemplates";
@@ -49,6 +50,9 @@ export function PackagesHeader({
 }) {
   const router = useRouter();
   const { packageTemplates, deletePackageTemplate, setPackageTemplateForAgents, agents } = useDashboard();
+  const portal = usePortal();
+  const ordinary = portal && !portal.agent.isDefault ? portal.agent : null;
+  const canCreate = !portal || portal.can("packages.create");
   const [guideOpen, setGuideOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
 
@@ -79,21 +83,21 @@ export function PackagesHeader({
         </h2>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link
+          {canCreate && <Link
             href="/dashboards/packages/create"
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
           >
             <Plus size={16} />
             Create Package
-          </Link>
-          <button
+          </Link>}
+          {canCreate && <button
             type="button"
             onClick={() => setTemplatesOpen(true)}
             className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-soft"
           >
             <Zap size={16} />
             Quick Templates
-          </button>
+          </button>}
           <button
             type="button"
             onClick={() => setGuideOpen(true)}
@@ -176,11 +180,12 @@ export function PackagesHeader({
         open={templatesOpen}
         onClose={() => setTemplatesOpen(false)}
         onUseTemplate={handleUseTemplate}
-        saved={packageTemplates}
-        canManageSaved
+        saved={ordinary ? packageTemplates.filter((t) => t.forAgents || t.ownerAgentId === ordinary.id) : packageTemplates}
+        canManageSaved={!ordinary}
         onDeleteSaved={deletePackageTemplate}
         onToggleSavedForAgents={setPackageTemplateForAgents}
         ownerName={(id) => {
+          if (id === ordinary?.id) return "you";
           const agent = agents.find((a) => a.id === id);
           return !agent || agent.isDefault ? "Admin" : agent.name;
         }}

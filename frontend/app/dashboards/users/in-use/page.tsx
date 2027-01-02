@@ -3,14 +3,13 @@
 // Vouchers in use: customers who have signed in at least once and still have time or data left, online or not.
 // Built from the vouchers themselves; "online" is what the routers reported a moment ago.
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Search, Wifi } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { UsersNavTabs } from "@/components/dashboard/active-users/UsersNavTabs";
-import { voucherUsageHref } from "@/components/dashboard/active-users/ActiveUserActionsMenu";
+import { VoucherCode } from "@/components/dashboard/vouchers/VoucherCode";
 import { isInUse } from "@/components/dashboard/vouchers/VoucherTiles";
 import { formatBytes, formatLeft, voucherLeft } from "@/components/dashboard/vouchers/voucherLeft";
 
@@ -125,7 +124,7 @@ export default function VouchersInUsePage() {
                 {shown.map(({ v, left, online, router }) => (
                   <tr key={v.code}>
                     <td className="px-4 py-2.5">
-                      <Link href={voucherUsageHref(v.code)} className="font-mono font-semibold text-ink hover:underline">{v.code}</Link>
+                      <VoucherCode code={v.code} />
                     </td>
                     <td className="px-4 py-2.5">
                       <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${online ? "is-on" : "is-off"}`}>

@@ -14,6 +14,7 @@ import { GiveToAgentDialog, SendVoucherDialog } from "./UnusedVoucherDialogs";
 import { AddDialog, useMayAdd } from "./VoucherAllowance";
 import { voucherPrice } from "./voucherFile";
 import { askRenew, VoucherMenu, type VoucherDialog } from "./VoucherMenu";
+import { useCodeText, useVoucherRights } from "./voucherRights";
 import { VoucherPrintPreview } from "./VoucherPrintPreview";
 
 export function VoucherActions({ voucher, onDelete, inBatch = false, labelled = false }: {
@@ -26,6 +27,8 @@ export function VoucherActions({ voucher, onDelete, inBatch = false, labelled = 
 }) {
   const { users, voucherBatches, packages, renewUser, showToast } = useDashboard();
   const may = useMayAdd(voucher);
+  const rights = useVoucherRights();
+  const { usage } = useCodeText();
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [dialog, setDialog] = useState<VoucherDialog | null>(null);
   const closeMenu = useCallback(() => setRect(null), []);
@@ -56,7 +59,7 @@ export function VoucherActions({ voucher, onDelete, inBatch = false, labelled = 
       </button>
 
       {rect && customer && (
-        <ActiveUserActionsMenu userId={getUserId(customer)} anchorRect={rect} onClose={closeMenu} usageCode={voucher.status !== "Available" ? voucher.code : undefined} batchId={inBatch ? undefined : voucher.batchId ?? undefined} onAdd={setDialog} onRenew={may.renew ? () => void askRenew(voucher, renewUser) : undefined} />
+        <ActiveUserActionsMenu userId={getUserId(customer)} anchorRect={rect} onClose={closeMenu} usageCode={usage && voucher.status !== "Available" ? voucher.code : undefined} batchId={inBatch ? undefined : voucher.batchId ?? undefined} onAdd={setDialog} onRenew={may.renew && rights.edit ? () => void askRenew(voucher, renewUser) : undefined} />
       )}
       {rect && !customer && (
         <VoucherMenu voucher={voucher} inBatch={inBatch} anchorRect={rect} onClose={closeMenu} onDialog={setDialog} onCopy={() => void copyLogin()} onDelete={() => onDelete(voucher.code)} />

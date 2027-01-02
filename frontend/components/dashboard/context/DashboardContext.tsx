@@ -151,7 +151,7 @@ import { defaultPermissionsForRole } from "../agents/permissionSchema";
 export type BatchDeleteMode = "full" | "keep" | "preserve";
 export type VouchersAction = "extend" | "topup" | "renew" | "package" | "pause" | "resume" | "block" | "unblock";
 export type UnusedVoucherAction = "block" | "unblock" | "sold" | "unsold" | "free" | "paid" | "extend" | "topup" | "agent";
-type DashboardContextValue = {
+export type DashboardContextValue = {
   // sidebar / theme
   mobileSidebarOpen: boolean;
   setMobileSidebarOpen: (value: boolean) => void;
@@ -710,7 +710,7 @@ type DashboardContextValue = {
   purchaseProduct: (productId: string) => void;
 };
 
-const DashboardContext = createContext<DashboardContextValue | null>(null);
+export const DashboardContext = createContext<DashboardContextValue | null>(null);
 
 // Set to true once the real backend is ready — while false, users are never
 // auto-removed for running out of time or data, so test data stays put.

@@ -1,13 +1,17 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 
 import { quickActions } from "../data/dashboard-data";
+import { portalHref, usePortal } from "@/components/shared/portalView";
 import { keptBack, noConfiguration, staffMenu, useMe } from "../shared/useMe";
+
+const AGENT_NEEDS: Record<string, string[]> = { "Generate Voucher": ["voucher.generate", "voucher.sell"], Packages: ["packages.view"], Report: ["reports.view"] };
 
 export function QuickActionsGrid() {
   // The owner of a business that was set up for them does not add routers (the person who set it up does).
   const me = useMe();
+  const portal = usePortal();
   // A system user without router work (no Configuration menu) does not get "Add Router" either.
   const noRouters = noConfiguration(me) || staffMenu(me).hide.has("Configuration");
   const perms = me?.staff?.perms;
@@ -16,6 +20,8 @@ export function QuickActionsGrid() {
   const noMoney = staffMenu(me).hide.has("Revenue");
   const actions = quickActions.filter(
     (a) =>
+      // An agent: only what their permissions allow; routers and agents are the owner's.
+      (!portal || (!!portalHref(a.href ?? "", portal) && portal.can(...AGENT_NEEDS[a.title] ?? []))) &&
       !keptBack(me, a.href) &&
       !(noRouters && a.href?.startsWith("/dashboards/configuration")) &&
       !(noAgents && a.href?.startsWith("/dashboards/agents")) &&

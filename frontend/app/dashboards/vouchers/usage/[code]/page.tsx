@@ -7,8 +7,10 @@ import { HistoryPanel } from "@/components/dashboard/vouchers/usage/HistoryPanel
 import { dataText as bytes } from "@/lib/dataSize";
 import { dayText } from "@/lib/dates";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
-import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import Link from "@/components/shared/AppLink";
+import { useParams, useSearchParams } from "next/navigation";
+import { useUserRoutes } from "@/components/dashboard/active-users/userRoutes";
+import { useRouter } from "@/components/shared/useAppRouter";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowDown, ArrowUp, Ban, ChevronDown, Copy, Eye, EyeOff, Info, KeyRound, PauseCircle, PlugZap, Plus, Printer, RefreshCw, Repeat, Search, Ticket, Timer,
@@ -243,6 +245,7 @@ export default function VoucherUsagePage() {
   const [printing, setPrinting] = useState(useSearchParams().get("print") === "1");
   const { users, showToast, onlineCodes, outOfRange } = useDashboard();
   const parts = useVoucherParts(code);
+  const { can } = useUserRoutes();
   // Its live session on a router (if any): the actions (extend, top up, pause …) work on that.
   const activeUser = users.find((u) => u.voucherUsername.toLowerCase() === code.toLowerCase()) ?? null;
 
@@ -438,7 +441,7 @@ export default function VoucherUsagePage() {
                 ["pause", "Pause / resume", PauseCircle],
                 ["disconnect", "Disconnect", PlugZap],
                 ["block", "Block", Ban],
-              ] as const).filter(([action]) => (action !== "extend-access" || parts.time) && (action !== "topup-data" || parts.data)).map(([action, label, Icon]) => (
+              ] as const).filter(([action]) => can(action) && (action !== "extend-access" || parts.time) && (action !== "topup-data" || parts.data)).map(([action, label, Icon]) => (
                 <Link
                   key={action}
                   href={userActionHref(getUserId(activeUser), action)}
@@ -448,10 +451,10 @@ export default function VoucherUsagePage() {
                 </Link>
               ))
             ) : (
-              <p className="text-sm text-muted">Extend, top up, pause, disconnect and block show while this voucher has a session on a router.</p>
+              can("extend-access") && <p className="text-sm text-muted">Extend, top up, pause, disconnect and block show while this voucher has a session on a router.</p>
             )}
-            {data.move?.can && !data.move.until && <AllowOtherPhone code={data.code} onDone={() => void load()} className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink-2 hover:bg-soft disabled:opacity-50" />}
-            {data.move?.until && <OtherPhoneAllowed code={data.code} until={data.move.until} byBusiness={data.move.allowed} onDone={() => void load()} />}
+            {can("extend-access") && data.move?.can && !data.move.until && <AllowOtherPhone code={data.code} onDone={() => void load()} className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink-2 hover:bg-soft disabled:opacity-50" />}
+            {can("extend-access") && data.move?.until && <OtherPhoneAllowed code={data.code} until={data.move.until} byBusiness={data.move.allowed} onDone={() => void load()} />}
           </div>}
 
           {(data.voucher?.firstUsedAt || data.devices.length > 0) && <DevicesPanel devices={data.devices.map((d) => ({ ...d, online: d.online && isOnline }))} limit={data.limit ?? null} opened={data.opened} />}

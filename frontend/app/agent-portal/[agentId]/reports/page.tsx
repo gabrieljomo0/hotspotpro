@@ -1,13 +1,13 @@
 "use client";
 import { madeByAgent } from "@/components/dashboard/agents/agentOwns";
 
-// Agent -> Reports: everything this agent did in a period, in one list. Sales, vouchers they made,
-// bought from their wallet or got from the admin, wallet top-ups, payouts and cash handed to the admin.
-// Small totals on top, then the activity list with filters, and Download PDF.
+// Agent -> Reports: the business's Sales report of their own sales, then everything they did in those dates: sales, vouchers
+// they made, bought from their wallet or got from the admin, wallet top-ups, payouts and cash handed to the admin.
 
 import { sym } from "@/components/dashboard/shared/currency";
+import { SalesReport } from "@/components/dashboard/revenue/SalesReport";
 import { use, useMemo, useState } from "react";
-import { Download, Printer, Search } from "lucide-react";
+import { Download, Search } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
@@ -16,8 +16,7 @@ import { saveTable } from "@/lib/pdf";
 import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { settingsOf } from "@/components/dashboard/agents/agentSettings";
-import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
-import { defaultPeriod, inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
+import { inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
 
 type Kind = "sale" | "made" | "bought" | "received" | "topup" | "payout" | "paid";
@@ -43,20 +42,10 @@ const money = (v: number) => `${sym()} ${(Math.round(v * 100) / 100).toLocaleStr
 const whenText = (ms: number) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const PAGE = 50;
 
-function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="rounded-xl border border-line bg-surface px-4 py-3">
-      <p className="text-xs font-semibold text-muted">{label}</p>
-      <p className="mt-1 text-xl font-black text-ink">{value}</p>
-      {hint && <p className="text-[11px] text-faint">{hint}</p>}
-    </div>
-  );
-}
-
-function ReportBody({ agent }: { agent: AgentProfile }) {
+/** Everything this agent did in the dates of the report above it. */
+function AgentActivity({ agent, period }: { agent: AgentProfile; period: RevenuePeriod }) {
   const { salesVouchers: vouchers, voucherBatches, packages, agents, agentPayments, agentCollections } = useDashboard();
   const showCodes = useShowVoucherCodes();
-  const [period, setPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("all");
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(PAGE);
@@ -113,11 +102,6 @@ function ReportBody({ agent }: { agent: AgentProfile }) {
   const q = query.trim().toLowerCase();
   const rows = inRange.filter((r) => kinds.includes(r.kind) && (!q || `${KIND[r.kind]} ${r.details}`.toLowerCase().includes(q)));
 
-  const sum = (k: Kind) => inRange.filter((r) => r.kind === k).reduce((t, r) => t + (r.amount ?? 0), 0);
-  const count = (k: Kind) => inRange.filter((r) => r.kind === k).length;
-  const sales = count("sale");
-  const commission = inRange.reduce((t, r) => t + (r.commission ?? 0), 0);
-  const vouchersIn = inRange.filter((r) => r.kind === "made" || r.kind === "bought" || r.kind === "received").reduce((t, r) => t + (r.count ?? 0), 0);
   const pLabel = periodLabel(period);
 
   function exportPdf() {
@@ -133,32 +117,11 @@ function ReportBody({ agent }: { agent: AgentProfile }) {
     ], pLabel);
   }
 
-  const button = "inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink hover:bg-soft";
   return (
-    <section data-testid="agent-report">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-black tracking-tight text-ink md:text-4xl">Reports</h1>
-          <p className="mt-1 text-sm text-muted">Everything you did: sales, vouchers in, and money. {pLabel}.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
-          <RevenuePeriodPicker period={period} onChange={(p) => { setPeriod(p); setShown(PAGE); }} testId="agent-report-period" />
-          {canExport && <button type="button" onClick={exportPdf} className={button}><Download size={15} /> Download PDF</button>}
-          {!canExport && <button type="button" onClick={() => window.print()} className={button}><Printer size={15} /> Print</button>}
-        </div>
-      </div>
-
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" data-testid="agent-report-tiles">
-        {canSales && <Tile label="Sales" value={sales.toLocaleString()} hint={canMoney ? money(sum("sale")) : "vouchers sold"} />}
-        {showCommission && <Tile label="Commission" value={money(commission)} hint={`${rate}% of sales`} />}
-        <Tile label="Vouchers in" value={vouchersIn.toLocaleString()} hint="made, bought or sent to you" />
-        {canMoney && <Tile label="Bought from wallet" value={money(sum("bought"))} hint={`${count("bought")} batch${count("bought") === 1 ? "" : "es"}`} />}
-        {canMoney && <Tile label="Wallet top-ups" value={money(sum("topup"))} hint={`${count("topup")} top-up${count("topup") === 1 ? "" : "s"}`} />}
-        {canMoney && <Tile label="Cash to admin" value={money(sum("paid"))} hint={count("payout") ? `${money(sum("payout"))} paid to you` : undefined} />}
-      </div>
-
+    <section data-testid="agent-report" className="mt-5">
       <article className="overflow-hidden rounded-2xl border border-line bg-surface">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 print:hidden">
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
+          <h3 className="mr-2 text-base font-bold text-ink">Your activity</h3>
           <div className="flex gap-1 rounded-lg bg-soft p-1">
             {FILTERS.map((f) => {
               const n = inRange.filter((r) => f.kinds.includes(r.kind)).length;
@@ -169,7 +132,8 @@ function ReportBody({ agent }: { agent: AgentProfile }) {
               );
             })}
           </div>
-          <div className="relative ml-auto w-full sm:w-64">
+          {canExport && rows.length > 0 && <button type="button" onClick={exportPdf} className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-bold text-ink-2 hover:bg-soft print:hidden"><Download size={13} /> PDF</button>}
+          <div className={`relative w-full sm:w-64 ${canExport && rows.length > 0 ? "" : "ml-auto"}`}>
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
             <input value={query} onChange={(e) => { setQuery(e.target.value); setShown(PAGE); }} placeholder="Search code, package, phone" className="h-9 w-full rounded-lg border border-line-strong bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus" />
           </div>
@@ -215,5 +179,5 @@ function ReportBody({ agent }: { agent: AgentProfile }) {
 
 export default function AgentReportsPage({ params }: { params: Promise<{ agentId: string }> }) {
   const { agentId } = use(params);
-  return <AgentPortalPage agentId={agentId} permissionKey="reports.view" featureLabel="Reports" render={(agent) => <ReportBody agent={agent} />} />;
+  return <AgentPortalPage agentId={agentId} permissionKey="reports.view" featureLabel="Reports" render={(agent) => <SalesReport after={agent.isDefault ? undefined : (period) => <AgentActivity agent={agent} period={period} />} />} />;
 }

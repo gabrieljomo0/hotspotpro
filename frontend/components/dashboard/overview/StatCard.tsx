@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import type { LucideIcon } from "lucide-react";
 
 /** One small number card at the top of the dashboard: icon and name on one line, the number, then a short detail. */

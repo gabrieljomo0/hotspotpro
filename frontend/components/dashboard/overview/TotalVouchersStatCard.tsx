@@ -1,6 +1,7 @@
 "use client";
 
 import { sidePart } from "../agents/agentOwns";
+import { usePortal } from "@/components/shared/portalView";
 import { useDashboard } from "../context/DashboardContext";
 import { agentVouchersHref } from "../vouchers/voucherSide";
 import { Ticket } from "lucide-react";
@@ -15,7 +16,8 @@ export function TotalVouchersStatCard() {
   const { voucherBatches } = useDashboard();
   // Like the Vouchers page: the business's own, unless an agent is chosen above.
   const agent = resolved.isAdminDirect ? null : scope.agentId;
-  const vouchers = agent ? scoped : sidePart(scoped, voucherBatches, "business").vouchers;
+  const portal = usePortal();
+  const vouchers = portal || agent ? scoped : sidePart(scoped, voucherBatches, "business").vouchers;
 
   const availableCount = vouchers.filter((v) => v.status === "Available").length;
   const usedCount = vouchers.filter(wasUsed).length;

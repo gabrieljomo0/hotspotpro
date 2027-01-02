@@ -13,8 +13,8 @@ type Ticket = {
   createdAt: number; updatedAt: number; messages: ChatMessage[]; readOwner: number;
 };
 
-export function TicketDesk() {
-  const url = "/api/support";
+/** `url`: with ?agentId= when the owner has an agent's dashboard open. */
+export function TicketDesk({ url = "/api/support" }: { url?: string }) {
   const { data, error, reload } = usePoll<{ tickets: Ticket[]; unread: number }>(url, 5000);
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);

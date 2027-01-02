@@ -4,11 +4,12 @@
 // adding more, renewing and the rest are in its three dots.
 
 import { useHolderName } from "./voucherSide";
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { Check, Copy } from "lucide-react";
 import { voucherBatchHref } from "../active-users/ActiveUserActionsMenu";
 import { useDashboard } from "../context/DashboardContext";
 import type { Voucher } from "../shared/types";
+import { useCodeText } from "./voucherRights";
 import { isUsedUp, voucherState } from "./usedUp";
 import { VoucherActions } from "./VoucherActions";
 import { MeterView, voucherMeters } from "./VoucherAllowance";
@@ -18,6 +19,7 @@ export function BatchVoucherRow({ voucher, columns, ticked, copied, soldAt, onTi
 }) {
   const { holderOf } = useHolderName();
   const { onlineCodes, outOfRange, packages } = useDashboard();
+  const { shown, codeText } = useCodeText();
   const key = voucher.code.toUpperCase();
   const state = voucherState(voucher);
   const online = onlineCodes.has(key);
@@ -33,10 +35,10 @@ export function BatchVoucherRow({ voucher, columns, ticked, copied, soldAt, onTi
           <input type="checkbox" checked={ticked} onChange={onTick} aria-label={`Tick ${voucher.code}`} className="h-5 w-5 shrink-0 cursor-pointer accent-focus" />
           <div className="min-w-0">
             <span className="flex items-center gap-1">
-              <Link href={voucherBatchHref(voucher.batchId ?? "", voucher.code)} replace scroll={false} data-testid="voucher-open" title="Open this voucher" className="whitespace-nowrap font-mono text-base font-bold text-ink hover:underline">{voucher.code}</Link>
-              <button type="button" onClick={onCopy} aria-label={`Copy ${voucher.code}`} title="Copy code" className="rounded p-1.5 text-faint hover:bg-soft hover:text-ink">{copied ? <Check size={14} className="tone-green" /> : <Copy size={14} />}</button>
+              {shown ? <Link href={voucherBatchHref(voucher.batchId ?? "", voucher.code)} replace scroll={false} data-testid="voucher-open" title="Open this voucher" className="whitespace-nowrap font-mono text-base font-bold text-ink hover:underline">{voucher.code}</Link> : <span className="whitespace-nowrap font-mono text-base font-bold text-ink">{codeText(voucher.code)}</span>}
+              {shown && <button type="button" onClick={onCopy} aria-label={`Copy ${voucher.code}`} title="Copy code" className="rounded p-1.5 text-faint hover:bg-soft hover:text-ink">{copied ? <Check size={14} className="tone-green" /> : <Copy size={14} />}</button>}
             </span>
-            {voucher.password && voucher.password !== voucher.code && <span className="block text-xs text-muted">Password <span className="font-mono text-ink-2">{voucher.password}</span></span>}
+            {voucher.password && voucher.password !== voucher.code && <span className="block text-xs text-muted">Password <span className="font-mono text-ink-2">{codeText(voucher.password)}</span></span>}
           </div>
         </div>
       </td>

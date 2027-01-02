@@ -3,13 +3,15 @@
 // Revenue → Vouchers bought: every voucher behind the revenue of the chosen dates, day by day, with its details.
 // One stays here after it is cleaned up from the voucher list, until the owner deletes it for good.
 
-import Link from "next/link";
+import { saveTable } from "@/lib/pdf";
+import { usePortal } from "@/components/shared/portalView";
+import { useCodeText } from "../vouchers/voucherRights";
+import { VoucherCode } from "../vouchers/VoucherCode";
 import { useState } from "react";
 import { Search } from "lucide-react";
 
 import { dateTimeText, dayText } from "@/lib/dates";
 import type { AgentSale } from "@/components/agent-portal/salesData";
-import { voucherUsageHref } from "../active-users/ActiveUserActionsMenu";
 import { useDashboard } from "../context/DashboardContext";
 import { sym } from "../shared/currency";
 import { InfoTip } from "../shared/InfoTip";
@@ -28,6 +30,10 @@ const total = (list: AgentSale[]) => list.reduce((sum, s) => sum + s.amount, 0);
 /** `sales`: the paid sales of the chosen dates (and site, router or agent). */
 export function SoldVouchers({ sales, label }: { sales: AgentSale[]; label: string }) {
   const { agents, packages, voucherBatches, voucherTrash, voucherAction, currentAgent } = useDashboard();
+  const portal = usePortal();
+  const { codeText } = useCodeText();
+  // Who bought it: with "view transaction history" only.
+  const seesCustomer = !portal || portal.can("transactions.viewHistory");
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(PAGE);
   const [now] = useState(() => Date.now());
@@ -73,7 +79,7 @@ export function SoldVouchers({ sales, label }: { sales: AgentSale[]; label: stri
     return (
       <tr key={v.code} data-testid="sold-voucher" className="border-t border-line-soft hover:bg-soft/40 max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-3 max-md:px-4 max-md:py-3.5">
         <td className={`${cell} md:pl-5`}>
-          <Link href={voucherUsageHref(v.renewalOf ?? v.code)} title="See its details: times, data used, devices and sites" className="font-mono text-base font-bold text-ink hover:underline">{v.renewalOf ?? v.code}</Link>
+          <VoucherCode code={v.renewalOf ?? v.code} className="font-mono text-base font-bold text-ink" />
           <span className={small}>{[v.packageName, batch].filter(Boolean).join(" · ")}</span>
         </td>
         <td className={`${cell} max-md:text-right md:hidden`}><b className="block text-base text-ink">{money(amount)}</b>{free}</td>
@@ -84,7 +90,7 @@ export function SoldVouchers({ sales, label }: { sales: AgentSale[]; label: stri
         </td>
         <td className={cell}>
           {name("Customer")}
-          <span className="block text-sm text-ink">{v.redeemerPhone ?? (online ? "Online buyer" : "No number")}</span>
+          <span className="block text-sm text-ink">{(seesCustomer && v.redeemerPhone) || (online ? "Online buyer" : "No number")}</span>
           <span className={small}>{online ? "Online" : "Walk-in"}{agentName.get(seller) ? ` · ${agentName.get(seller)}` : ""}</span>
         </td>
         <td className={cell}>
@@ -107,6 +113,13 @@ export function SoldVouchers({ sales, label }: { sales: AgentSale[]; label: stri
     );
   }
 
+  function download() {
+    saveTable("sales", `Sales · ${currentAgent.name}`, [
+      ["Bought", "Voucher", "Package", ...(seesCustomer ? ["Customer"] : []), "Sold", `Amount (${sym()})`],
+      ...found.map(({ voucher: v, amount }) => [dateTimeText(saleTimeMs(v)), codeText(v.renewalOf ?? v.code), v.packageName, ...(seesCustomer ? [v.redeemerPhone ?? ""] : []), channelOf(v), amount.toFixed(2)]),
+    ], label);
+  }
+
   return (
     <article data-testid="sold-vouchers" className="overflow-hidden rounded-2xl border border-line bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
@@ -117,9 +130,10 @@ export function SoldVouchers({ sales, label }: { sales: AgentSale[]; label: stri
             after a clean-up, until you delete it and it leaves the Trash. The money it made always stays in your revenue.
           </InfoTip>
         </h3>
+        {portal?.can("sales.export") && found.length > 0 && <button type="button" data-testid="sales-export" onClick={download} className="ml-auto h-10 rounded-lg border border-line px-4 text-sm font-semibold text-ink-2 hover:bg-soft print:hidden">Download PDF</button>}
         <div className="relative max-sm:w-full print:hidden">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-          <input value={query} onChange={(e) => { setQuery(e.target.value); setShown(PAGE); }} placeholder="Search code, package, customer or agent" aria-label="Search vouchers bought" className="h-10 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus sm:w-80" />
+          <input value={query} onChange={(e) => { setQuery(e.target.value); setShown(PAGE); }} placeholder={portal ? "Search code, package or customer" : "Search code, package, customer or agent"} aria-label="Search vouchers bought" className="h-10 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus sm:w-80" />
         </div>
       </div>
 

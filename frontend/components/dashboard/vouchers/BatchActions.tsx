@@ -15,6 +15,8 @@ import { Dialog, FIELD, MAIN, PLAIN } from "./UnusedVoucherDialogs";
 import { RenameBatch } from "./RenameBatch";
 import { AddDialog } from "./VoucherAllowance";
 import { BatchDetailsPrint } from "./BatchDetailsPrint";
+import { usePortal } from "@/components/shared/portalView";
+import { useVoucherRights } from "./voucherRights";
 import { voucherParts } from "./voucherLeft";
 import { VoucherPrintPreview } from "./VoucherPrintPreview";
 
@@ -29,12 +31,14 @@ export function BatchActions({ batches, vouchers: pool, onCreateMore, onDone }: 
   /** The batch, or all its vouchers, went away; `deleted`: the batch itself. */
   onDone: (deleted: boolean) => void;
 }) {
-  const { vouchers: every, packages, voucherAction, expireVouchers, deleteVoucher, currentAgent } = useDashboard();
+  const { vouchers: every, packages, voucherAction, expireVouchers, deleteVoucher } = useDashboard();
+  const rights = useVoucherRights();
+  const portal = usePortal();
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [open, setOpen] = useState<Open>(null);
   const close = useCallback(() => setOpen(null), []);
 
-  const owner = currentAgent.isDefault;
+  const owner = rights.owner;
   const ids = new Set(batches.map((b) => b.id));
   const inThem = (v: Voucher) => !!v.batchId && ids.has(v.batchId);
   const vouchers = pool.filter(inThem);
@@ -42,6 +46,9 @@ export function BatchActions({ batches, vouchers: pool, onCreateMore, onDone }: 
   const canGive = batches.some((b) => !(b.agentId && madeByAgent(b, b.agentId)) || b.givenAtMs);
   // More vouchers for an agent are made by them, or made here and given to them.
   const isAgents = batches.some((b) => b.assignedAgentIds.length > 0 || (!!b.agentId && madeByAgent(b, b.agentId)));
+  // In an agent's dashboard: the ones they made themselves.
+  const mineAll = !!portal && batches.every((b) => madeByAgent(b, portal.agent.id));
+  const canMore = portal ? mineAll && rights.make : !isAgents;
   const isGiven = batches.some((b) => b.assignedAgentIds.length > 0);
   const unused = vouchers.filter((v) => v.status === "Available");
   const partsOf = (v: Voucher) => voucherParts(v, packages.find((p) => p.name === v.packageName));
@@ -74,12 +81,12 @@ export function BatchActions({ batches, vouchers: pool, onCreateMore, onDone }: 
         <DropdownMenuPortal anchorRect={rect} onClose={() => setRect(null)} width={250} minSpace={400}>
           <div data-testid="batch-menu">
             <MenuGroup>
-              {onCreateMore ? !isAgents && <MenuItem icon={Plus} testId="batch-more" onClick={does(onCreateMore)}>Create more vouchers</MenuItem> : vouchers.length > 0 && <MenuItem icon={Printer} testId="batch-menu-print" onClick={does(() => setOpen("print"))}>Print or PDF</MenuItem>}
-              {vouchers.length > 0 && <MenuItem icon={Download} testId="download-pdf" onClick={does(() => setOpen("download"))}>Download vouchers (PDF)</MenuItem>}
-              {vouchers.length > 0 && <MenuItem icon={FileText} testId="batch-print-details" onClick={does(() => setOpen("details"))}>Print batch details</MenuItem>}
-              {owner && !several && <MenuItem icon={Pencil} testId="batch-rename" onClick={does(() => setOpen("rename"))}>Edit batch name</MenuItem>}
-              {owner && canGive && unused.length > 0 && <MenuItem icon={UserCheck} testId="batch-agents" onClick={does(() => setOpen("agents"))}>{isGiven ? "Give to another agent" : "Give to an agent"}</MenuItem>}
-              {owner && isGiven && canGive && unused.length > 0 && <MenuItem icon={Undo2} testId="batch-take-back" onClick={ask(`Take back ${many(unused.length)}? The agent can no longer sell them. What was sold stays with the agent.`, "Take back", () => voucherAction(codes(unused), "agent", { agentId: "business" }).then((ok) => { if (ok) onDone(false); }), "calm")}>Take back from the agent</MenuItem>}
+              {onCreateMore ? canMore && <MenuItem icon={Plus} testId="batch-more" onClick={does(onCreateMore)}>Create more vouchers</MenuItem> : vouchers.length > 0 && rights.print && <MenuItem icon={Printer} testId="batch-menu-print" onClick={does(() => setOpen("print"))}>Print or PDF</MenuItem>}
+              {vouchers.length > 0 && rights.print && <MenuItem icon={Download} testId="download-pdf" onClick={does(() => setOpen("download"))}>Download vouchers (PDF)</MenuItem>}
+              {vouchers.length > 0 && rights.print && <MenuItem icon={FileText} testId="batch-print-details" onClick={does(() => setOpen("details"))}>Print batch details</MenuItem>}
+              {(owner || mineAll) && !several && <MenuItem icon={Pencil} testId="batch-rename" onClick={does(() => setOpen("rename"))}>Edit batch name</MenuItem>}
+              {rights.give && canGive && unused.length > 0 && <MenuItem icon={UserCheck} testId="batch-agents" onClick={does(() => setOpen("agents"))}>{isGiven ? "Give to another agent" : "Give to an agent"}</MenuItem>}
+              {rights.give && isGiven && canGive && unused.length > 0 && <MenuItem icon={Undo2} testId="batch-take-back" onClick={ask(`Take back ${many(unused.length)}? The agent can no longer sell them. What was sold stays with the agent.`, "Take back", () => voucherAction(codes(unused), "agent", { agentId: "business" }).then((ok) => { if (ok) onDone(false); }), "calm")}>Take back from the agent</MenuItem>}
             </MenuGroup>
             {owner && unused.length > 0 && (
               <MenuGroup>

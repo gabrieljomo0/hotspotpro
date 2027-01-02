@@ -2,13 +2,17 @@
 
 // Small pill: "Working as <agent> (<role>) · Change agent". Links to the Agents page to pick another.
 
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { ArrowLeftRight } from "lucide-react";
 
+import { usePortal } from "@/components/shared/portalView";
 import { useDashboard } from "../context/DashboardContext";
 
 export function ConnectedAgentBanner({ className = "mb-4" }: { className?: string } = {}) {
   const { currentAgent } = useDashboard();
+  const portal = usePortal();
+  // In an agent's own dashboard it is always that agent (named at the top right), with nobody to change to.
+  if (portal) return null;
   const initials = currentAgent.name
     .split(/\s+/)
     .filter(Boolean)

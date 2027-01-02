@@ -4,12 +4,15 @@
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { UsersNavTabs } from "@/components/dashboard/active-users/UsersNavTabs";
+import { useCodeText, useVoucherRights } from "@/components/dashboard/vouchers/voucherRights";
 import { getUserId, userActionHref } from "@/components/dashboard/active-users/userLinks";
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 
 export default function BlockedDevicesPage() {
   const { users, getConnectionState } = useDashboard();
 
+  const rights = useVoucherRights();
+  const { codeText, userText } = useCodeText();
   const blockedUsers = users.filter(
     (user) => getConnectionState(getUserId(user)).blocked,
   );
@@ -47,21 +50,21 @@ export default function BlockedDevicesPage() {
                 return (
                   <tr key={userId} className="border-t border-line-soft">
                     <td className="px-5 py-3 font-semibold text-ink">
-                      {getUserId(user)}
+                      {userText(user, userId)}
                     </td>
                     <td className="px-5 py-3 text-ink-2">
                       {user.package}
                     </td>
                     <td className="px-5 py-3 font-mono text-ink-2">
-                      {user.voucherUsername}
+                      {codeText(user.voucherUsername)}
                     </td>
                     <td className="px-5 py-3">
-                      <Link
+                      {rights.blockUsers && <Link
                         href={userActionHref(userId, "block")}
                         className="text-xs font-semibold text-ink hover:underline"
                       >
                         Manage
-                      </Link>
+                      </Link>}
                     </td>
                   </tr>
                 );

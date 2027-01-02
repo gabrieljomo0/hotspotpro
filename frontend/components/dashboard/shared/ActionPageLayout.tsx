@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/components/shared/useAppRouter";
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 

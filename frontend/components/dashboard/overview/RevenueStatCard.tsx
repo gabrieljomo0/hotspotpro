@@ -4,6 +4,7 @@ import { isPaidSale, saleAmount } from "@/components/dashboard/shared/sale";
 import { sym } from "@/components/dashboard/shared/currency";
 import { Banknote, Ticket, Package as PackageIcon } from "lucide-react";
 
+import { usePortal } from "@/components/shared/portalView";
 import { useDashboard } from "../context/DashboardContext";
 import { StatCard } from "./StatCard";
 import { useDashboardScope } from "./useDashboardScope";
@@ -56,6 +57,7 @@ export function RevenueStatCard() {
   // Only the vouchers inside the dashboard filter (everything, by default).
   const { sales, scope } = useDashboardScope();
   const me = useMe();
+  const portal = usePortal();
   const noRevenuePage = staffMenu(me).hide.has("Revenue") || keptBack(me, "/dashboards/revenue");
   const picked = { site: scope.siteId, router: scope.routerIp, agent: scope.agentId };
   const boughtHref = `/dashboards/revenue?${new URLSearchParams({ tab: "vouchers", ...periodQuery(dashboardPeriod), ...Object.fromEntries(Object.entries(picked).flatMap(([k, v]) => (v ? [[k, v]] : []))) })}`;
@@ -96,10 +98,10 @@ export function RevenueStatCard() {
         <Ticket size={11} />
         Vouchers: {sym()} {voucherRevenue.toLocaleString()}
       </span>
-      <span className="inline-flex items-center gap-1 font-semibold text-emerald-600">
+      {!portal && <span className="inline-flex items-center gap-1 font-semibold text-emerald-600">
         <PackageIcon size={11} />
         PPPoE: {sym()} {packageRevenue.toLocaleString()}
-      </span>
+      </span>}
     </StatCard>
   );
 }

@@ -7,7 +7,6 @@
 // Nothing here leads to the admin dashboard.
 
 import { NavArrows } from "@/components/dashboard/shared/NavArrows";
-import { ThemePicker } from "@/components/dashboard/layout/ThemePicker";
 import { RefreshButton } from "@/components/dashboard/layout/RefreshButton";
 import { sym } from "@/components/dashboard/shared/currency";
 import { useEffect, useState } from "react";
@@ -72,28 +71,25 @@ export function Topbar({
   }, [profileOpen]);
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center border-b bg-surface px-4">
+    <header className="sticky top-0 z-30 flex h-20 items-center border-b border-line bg-surface px-2 transition-colors sm:px-4 md:px-6">
       <button
         type="button"
         onClick={onOpenSidebar}
-        className="mr-3 rounded-lg p-2 hover:bg-soft lg:hidden"
+        className="rounded-xl p-2 text-ink-2 transition hover:bg-soft sm:mr-3 sm:p-2.5 lg:hidden"
         aria-label="Open sidebar"
       >
-        <Menu size={22} />
+        <Menu size={24} />
       </button>
       <NavArrows home={`/agent-portal/${agentId}`} />
 
-      <div className="ml-auto flex items-center gap-3">
-        <div className="hidden sm:block">
-          <ThemePicker compact />
-        </div>
+      <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-3">
         {/* The router admin assigned to this agent — display only. Hidden
             when the organization has switched off "View assigned routers". */}
         {showRouter && (
           <div
             data-testid="topbar-router"
-            className="hidden min-w-[190px] items-center gap-3 rounded-lg px-4 py-2 md:flex"
-            title="The router your admin assigned to you"
+            className="hidden max-w-[260px] items-center gap-3 rounded-xl border border-line bg-surface px-4 py-2 md:flex"
+            title={agent.isDefault ? "The business's own agent account works on every router" : "The router your admin assigned to you"}
           >
             <Router size={18} className="shrink-0 text-ink" />
             <div className="min-w-0 text-left leading-tight">
@@ -103,7 +99,7 @@ export function Topbar({
           </div>
         )}
 
-        <RefreshButton />
+        <RefreshButton size={22} className="rounded-xl sm:p-3" />
 
         <div className="relative">
           <button
@@ -112,12 +108,12 @@ export function Topbar({
               setAlertsMenuRect((event.currentTarget as HTMLElement).getBoundingClientRect());
               setAlertsMenuOpen((current) => !current);
             }}
-            className="relative rounded-lg p-2 hover:bg-soft"
+            className="relative rounded-xl p-2 text-ink-2 transition hover:bg-soft sm:p-3"
             aria-label="Notifications"
           >
-            <Bell size={20} />
+            <Bell size={22} />
             {bellCount > 0 && (
-              <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-on-primary" data-testid="agent-bell-count">
+              <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white" data-testid="agent-bell-count">
                 {bellCount}
               </span>
             )}
@@ -173,14 +169,14 @@ export function Topbar({
               setProfileRect((event.currentTarget as HTMLElement).getBoundingClientRect());
               setProfileOpen((current) => !current);
             }}
-            className={`flex items-center gap-3 rounded-lg p-1.5 transition hover:bg-soft ${ profileOpen ? "bg-soft" : "" }`}
+            className={`flex items-center gap-3 rounded-xl p-1 transition hover:bg-soft sm:p-2 ${profileOpen ? "bg-soft" : ""}`}
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-line font-bold text-ink">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-bold text-on-primary ring-2 ring-line sm:h-11 sm:w-11">
               {agentInitials}
             </div>
-            <div className="hidden text-left sm:block">
-              <p className="text-sm font-semibold">{agentName}</p>
-              <p className="text-xs text-muted">My account</p>
+            <div className="hidden whitespace-nowrap text-left sm:block">
+              <p className="text-sm font-semibold text-ink">{agentName}</p>
+              <p className="mt-0.5 text-xs text-muted">{agentRole}</p>
             </div>
             <ChevronDown
               size={16}
@@ -192,7 +188,7 @@ export function Topbar({
             <DropdownMenuPortal anchorRect={profileRect} onClose={() => setProfileOpen(false)} width={296}>
               <div role="menu" aria-label="Profile">
                 <div className="flex items-center gap-3 border-b border-line-soft bg-soft-2 px-4 py-4">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-line text-base font-bold text-ink">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-base font-bold text-on-primary">
                     {agentInitials}
                   </div>
                   <div className="min-w-0">
@@ -200,7 +196,7 @@ export function Topbar({
                       {agentName}
                     </p>
                     <p className="truncate text-xs text-muted" data-testid="profile-role">
-                      My account
+                      {agentRole}
                     </p>
                     <p className="truncate text-xs text-faint" data-testid="profile-email">
                       {agent.email}

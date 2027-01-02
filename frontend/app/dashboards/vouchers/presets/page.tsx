@@ -6,11 +6,13 @@
 // routers' captive portal, so it is not chosen here.
 
 import { useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { useRouter } from "@/components/shared/useAppRouter";
+import Link from "@/components/shared/AppLink";
 import { Bookmark, Building2, Check, Eye, EyeOff, MoreVertical, Pencil, Plus, Share2, Sparkles, Trash2, X } from "lucide-react";
 import { PresetDetails } from "@/components/dashboard/vouchers/PresetPicker";
 
+import { useVoucherRights } from "@/components/dashboard/vouchers/voucherRights";
+import { usePortal } from "@/components/shared/portalView";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { DropdownMenuPortal } from "@/components/dashboard/shared/DropdownMenuPortal";
@@ -44,7 +46,7 @@ const plainBtn = "inline-flex items-center gap-2 rounded-xl border border-line b
 export default function VoucherPresetsPage() {
   const router = useRouter();
   const {
-    voucherPresets,
+    voucherPresets: allPresets,
     deleteVoucherPreset,
     updateVoucherPreset,
     saveVoucherPreset,
@@ -56,6 +58,13 @@ export default function VoucherPresetsPage() {
     getCaptivePortalConfig,
     hotspotPolicySettings,
   } = useDashboard();
+
+  // An agent: their own presets and those shared with them. They change their own; sharing is the business's.
+  const portal = usePortal();
+  const ordinary = portal && !portal.agent.isDefault ? portal.agent : null;
+  const voucherPresets = ordinary ? allPresets.filter((p) => p.ownerAgentId === ordinary.id || p.pushedToAgentIds.includes(ordinary.id)) : allPresets;
+  const { make } = useVoucherRights();
+  const mayEdit = (p: VoucherPreset) => !ordinary || (portal!.can("voucher.presetsManage") && p.ownerAgentId === ordinary.id);
 
   const [creatingNew, setCreatingNew] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -87,7 +96,7 @@ export default function VoucherPresetsPage() {
 
   function submitCreate(draft: Draft) {
     const loginMethod = loginFor(draft.routerIps);
-    saveVoucherPreset({ ...draft, name: draft.name.trim(), loginMethod, codeLength: codeLengthOf(draft.codeLength, loginMethod) });
+    saveVoucherPreset({ ...draft, name: draft.name.trim(), loginMethod, codeLength: codeLengthOf(draft.codeLength, loginMethod) }, portal?.agent.id);
     setCreatingNew(false);
   }
 
@@ -107,7 +116,8 @@ export default function VoucherPresetsPage() {
       prefix: preset.prefix,
       note: "",
       isGiveaway: preset.isGiveaway,
-      routerIps: preset.routerIps,
+      // An agent makes vouchers for their own router.
+      routerIps: ordinary ? (ordinary.routerIp ? [ordinary.routerIp] : []) : preset.routerIps,
       assignedAgentIds: [],
       loginMethod: preset.loginMethod,
     });
@@ -222,7 +232,7 @@ export default function VoucherPresetsPage() {
                       </span>
                       <span className="rounded-full bg-soft px-2 py-0.5">{portalLoginLabel(preset.routerIps, getCaptivePortalConfig)}</span>
                       {preset.isGiveaway && <span className="rounded-full bg-soft px-2 py-0.5">Giveaway</span>}
-                      {sharedAgents.length > 0 && (
+                      {!portal && sharedAgents.length > 0 && (
                         <span className="rounded-full bg-soft px-2 py-0.5">
                           Shared with {sharedAgents.length} agent{sharedAgents.length === 1 ? "" : "s"}
                         </span>
@@ -230,10 +240,10 @@ export default function VoucherPresetsPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button type="button" data-testid="preset-generate" onClick={() => handleGenerate(preset)} className={primaryBtn}>
+                    {make && <button type="button" data-testid="preset-generate" onClick={() => handleGenerate(preset)} className={primaryBtn}>
                       <Sparkles size={15} />
                       Create {preset.quantity}
-                    </button>
+                    </button>}
                     <button
                       type="button"
                       data-testid="preset-preview-toggle"
@@ -244,11 +254,11 @@ export default function VoucherPresetsPage() {
                       {previewIds.includes(preset.id) ? <EyeOff size={15} /> : <Eye size={15} />}
                       Preview
                     </button>
-                    <button type="button" data-testid="preset-share" onClick={() => openShare(preset.id)} className={plainBtn}>
+                    {!portal && <button type="button" data-testid="preset-share" onClick={() => openShare(preset.id)} className={plainBtn}>
                       <Share2 size={15} />
                       Share
-                    </button>
-                    <button
+                    </button>}
+                    {mayEdit(preset) && <button
                       type="button"
                       onClick={(event) => {
                         setMenuRect((event.currentTarget as HTMLElement).getBoundingClientRect());
@@ -258,7 +268,7 @@ export default function VoucherPresetsPage() {
                       aria-label="More actions"
                     >
                       <MoreVertical size={16} />
-                    </button>
+                    </button>}
                     {openMenuId === preset.id && (
                       <DropdownMenuPortal anchorRect={menuRect} onClose={() => setOpenMenuId(null)} width={170}>
                         <button

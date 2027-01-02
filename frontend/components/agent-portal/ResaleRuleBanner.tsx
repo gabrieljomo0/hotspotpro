@@ -24,7 +24,7 @@ export function ResaleRuleBanner({ agent }: { agent: AgentProfile }) {
 
   if (!agent.resaleRuleAcknowledged) {
     return (
-      <div className="mb-5 overflow-hidden rounded-2xl border-2 bg-soft">
+      <div className="mb-5 overflow-hidden rounded-2xl border border-line bg-soft">
         <div className="flex items-start gap-3 p-5">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary">
             <ShieldAlert size={18} />

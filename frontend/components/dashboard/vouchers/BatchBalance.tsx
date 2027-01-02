@@ -3,11 +3,12 @@
 // Used, lost and left for whole batches: one batch on its own page, and every active batch together on the
 // Vouchers page, where one of them can be picked. The same sums as one voucher's own panel, added up.
 
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { dataText } from "@/lib/dataSize";
 import { useRememberedChoice } from "@/components/dashboard/shared/useRememberedChoice";
+import { usePortal } from "@/components/shared/portalView";
 import { BalancePlain, BalanceRow } from "./usage/BalancePanel";
 import { duration } from "./usage/time";
 
@@ -93,7 +94,8 @@ export function BatchBalancePanel({ batchId }: { batchId: string }) {
 
 /** Every batch that still has a voucher to use, together or one at a time. */
 export function ActiveBatchesBalance({ side, agentId = "" }: { side: "business" | "agents"; agentId?: string }) {
-  const { rows } = useBalances(`?side=${side}${agentId ? `&agent=${encodeURIComponent(agentId)}` : ""}`);
+  const portal = usePortal();
+  const { rows } = useBalances(portal ? `?side=agents&agent=${encodeURIComponent(portal.agent.id)}` : `?side=${side}${agentId ? `&agent=${encodeURIComponent(agentId)}` : ""}`);
   const [picked, setPicked] = useState("");
   const [open, setOpen] = useRememberedChoice("hotspotpro:batch-balance", ["open", "closed"]);
   const [list, setList] = useState(false);

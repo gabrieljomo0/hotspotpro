@@ -10,6 +10,7 @@ import { NetworkStatusCard } from "../routers/NetworkStatusCard";
 import { ChoiceSwitch } from "../shared/ChoiceSwitch";
 import { keptBack, useMe } from "../shared/useMe";
 import { useRememberedChoice } from "../shared/useRememberedChoice";
+import { useAgentSees } from "./useAgentSees";
 import { RecentActivityCard } from "./RecentActivityCard";
 import { RevenueChart } from "./RevenueChart";
 import { ActiveUsersSimple, NetworkSimple } from "./SimpleCards";
@@ -18,7 +19,8 @@ const VIEWS = [{ key: "list", label: "List", Icon: Rows3 }, { key: "cards", labe
 
 export function DashboardSections() {
   const [view, setView] = useRememberedChoice("hotspotpro:home-view", ["list", "cards"]);
-  const noMoney = keptBack(useMe(), "/dashboards/revenue");
+  const see = useAgentSees();
+  const noMoney = keptBack(useMe(), "/dashboards/revenue") || !see.sales;
   // "View all" on a card: the list opens at that section, once it is on the screen.
   const goTo = useRef<string | null>(null);
   useEffect(() => {
@@ -38,16 +40,16 @@ export function DashboardSections() {
       <div data-testid="home-sections" className={`mt-3 grid gap-5 [&>*]:min-w-0 ${view === "cards" ? "lg:grid-cols-2" : ""}`}>
         {view === "cards" ? (
           <>
-            <ActiveUsersSimple onViewAll={() => showList("home-users")} />
+            {see.users && <ActiveUsersSimple onViewAll={() => showList("home-users")} />}
             {!noMoney && <RevenueChart simple />}
-            <NetworkSimple onViewAll={() => showList("home-network")} />
+            {see.routers && <NetworkSimple onViewAll={() => showList("home-network")} />}
             <RecentActivityCard simple />
           </>
         ) : (
           <>
-            <div id="home-users" className="scroll-mt-24"><ActiveUsersCard /></div>
+            {see.users && <div id="home-users" className="scroll-mt-24"><ActiveUsersCard /></div>}
             {!noMoney && <RevenueChart />}
-            <div id="home-network" className="scroll-mt-24"><NetworkStatusCard /></div>
+            {see.routers && <div id="home-network" className="scroll-mt-24"><NetworkStatusCard /></div>}
             <RecentActivityCard />
           </>
         )}

@@ -3,7 +3,7 @@
 // Vouchers that were put together on one phone: the one it started with and every one added to it, what each gave and
 // what of it was used, whether each counts in the revenue, and the phone that used them.
 
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { dataText } from "@/lib/dataSize";
 import { dateTimeText } from "@/lib/dates";
 import { voucherUsageHref } from "@/components/dashboard/active-users/ActiveUserActionsMenu";

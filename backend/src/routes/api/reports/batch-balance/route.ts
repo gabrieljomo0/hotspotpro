@@ -19,9 +19,11 @@ export async function GET(request: Request) {
   let vouchers = allVouchers();
   let batches = list<Batch>("voucherBatches").filter((b) => b?.id && (!wanted || b.id === wanted));
   if (session.role === "agent") {
-    const me = list<{ id?: string; permissions?: Record<string, string> }>("agents").find((a) => a?.id === session.sub);
+    const me = list<{ id?: string; isDefault?: boolean; permissions?: Record<string, string> }>("agents").find((a) => a?.id === session.sub);
     const given = me?.permissions?.["voucher.viewAssignedByAdmin"] === "Allowed";
-    batches = batches.filter((b) => b.agentId === session.sub || (given && b.assignedAgentIds?.includes(session.sub)));
+    const isDefault = me?.isDefault === true, byId = new Map(batches.map((b) => [b.id!, b])), owner = ownerId();
+    batches = batches.filter((b) => b.agentId === session.sub || ((given || isDefault) && b.assignedAgentIds?.includes(session.sub)));
+    vouchers = vouchers.filter((v) => agentsOf(v as never, byId, owner).includes(session.sub));
   }
   else {
     if (!wanted) batches = batches.filter((b) => !b.hiddenFromAdmin);

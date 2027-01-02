@@ -177,7 +177,11 @@ try {
     const give = await call("POST", "/api/vouchers/action", { codes: ["GIVE1"], action: "agent", agentId: "a1" }, own);
     const give1 = await find("GIVE1");
     check("unused: one voucher given to an agent on its router", give.status === 200 && (await get("voucherBatches")).find((b) => b.id === give1.batchId)?.assignedAgentIds.join() === "a1", [give, give1]);
-    check("unused: an agent cannot use the owner's action", (await call("POST", "/api/vouchers/action", { codes: ["GIVE1"], action: "sold" }, a1.cookie)).status === 403);
+    // a1 may sell, and nothing else: not block (no permission), nor what only the owner does.
+    const tries = [];
+    for (const more of [{ action: "free" }, { action: "paid" }, { action: "extend", minutes: 60 }, { action: "topup", gb: 1 }, { action: "agent", agentId: "a2" }, { action: "block" }]) tries.push((await call("POST", "/api/vouchers/action", { codes: ["GIVE1"], ...more }, a1.cookie)).status);
+    check("unused: an agent cannot use the owner's actions", tries.every((s) => s === 403), tries);
+    check("unused: an agent who may sell marks their own voucher sold", (await call("POST", "/api/vouchers/action", { codes: ["GIVE1"], action: "sold" }, a1.cookie)).status === 200);
     await patch("vouchers", { by: "code", remove: ["GIVE1"] });
   }
   check("agents sign in", a1.status === 200 && a2.status === 200, [a1.body, a2.body]);

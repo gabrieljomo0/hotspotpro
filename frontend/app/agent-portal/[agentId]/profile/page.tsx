@@ -17,14 +17,17 @@ import {
   Upload,
   Wifi,
   Building2,
+  LogOut,
 } from "lucide-react";
+
+import { signOutAndLeave } from "@/lib/signOut";
 
 import { compressImage } from "@/components/portal/compressImage";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { normalizeUsername, usernameProblem } from "@/components/dashboard/agents/agentSignup";
 import { isAgentProfileComplete, missingProfileFields } from "@/components/dashboard/agents/agentPackages";
-import type { AgentProfile } from "@/components/dashboard/shared/types";
+import { agentTitleOf, type AgentProfile } from "@/components/dashboard/shared/types";
 
 // A single text field with a save button that only appears once the
 // value has actually changed, so nothing saves on every keystroke.
@@ -49,12 +52,12 @@ function EditableField({
   onSave: (value: string) => void;
   type?: string;
 }) {
-  const [draft, setDraft] = useState(value);
+  const [draft, setDraft] = useState(value ?? "");
   const dirty = draft.trim() !== (value ?? "").trim() && draft.trim() !== "";
   const error = validate ? validate(draft) : null;
   return (
     <label className="block" data-testid={testId}>
-      <span className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-ink-2">
+      <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink-2">
         <Icon size={13} />
         {label}
       </span>
@@ -65,7 +68,7 @@ function EditableField({
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           placeholder={placeholder}
-          className="h-10 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus"
+          className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
         />
         {dirty && (
           <button
@@ -109,7 +112,7 @@ function LockedField({
   if (!value) {
     return (
       <div>
-        <span className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-ink-2">
+        <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink-2">
           <Lock size={13} />
           {label}
         </span>
@@ -118,7 +121,7 @@ function LockedField({
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             placeholder={`Enter your ${label.toLowerCase()}`}
-            className="h-10 w-full rounded-xl border-2 border-line-strong bg-surface px-3 text-sm outline-none focus:border-line-strong"
+            className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
           />
           <button
             type="button"
@@ -138,7 +141,7 @@ function LockedField({
 
   return (
     <div>
-      <span className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-ink-2">
+      <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink-2">
         <Lock size={13} />
         {label}
       </span>
@@ -165,7 +168,7 @@ function LockedField({
           <input
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            className="h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus"
+            className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
           />
           <div className="flex gap-2">
             <button
@@ -315,6 +318,8 @@ function ProfilePage({
   const complete = isAgentProfileComplete(agent);
   const missing = missingProfileFields(agent);
 
+  const initials = (agent.name || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordSaved, setPasswordSaved] = useState(false);
@@ -330,21 +335,30 @@ function ProfilePage({
 
   return (
     <section className="w-full">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
-                  My Profile
-        </h1>
-        <p className="mt-2 text-sm text-muted md:text-base">Your contact details and sign-in.</p>
+      <div className="mb-6 flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm">
+        <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-xl font-black text-on-primary">{initials}</span>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-black text-ink">{agent.name}</h1>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+            <span>{agentTitleOf(agent)}</span>
+            {agent.agentCode && <span>{agent.agentCode}</span>}
+            {agent.email && (
+              <span className="flex items-center gap-1">
+                <Mail size={13} /> {agent.email}
+              </span>
+            )}
+          </p>
+        </div>
       </div>
 
-      {!complete && (
+      {!complete && !agent.isDefault && (
         <div className="mb-6 rounded-2xl border border-line bg-surface p-5">
           <p className="flex items-center gap-2 text-sm font-bold text-ink">
             <AlertTriangle size={16} />
-            Finish your profile before you can sell
+            Finish your profile
           </p>
           <p className="mt-1 text-xs text-ink">
-            You can browse your dashboard, but Generate Vouchers stays locked until every item below is filled in:
+            Your admin still needs these from you:
           </p>
           <ul className="mt-2 flex flex-wrap gap-1.5">
             {missing.map((field) => (
@@ -356,20 +370,12 @@ function ProfilePage({
         </div>
       )}
 
-      <div className="space-y-5">
-        <article className="overflow-hidden rounded-2xl bg-surface shadow-sm">
-          <div className="border-b px-5 py-4">
-            <h2 className="text-sm font-bold text-ink">Contact Details</h2>
+      <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+        <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+          <div className="px-6 pt-6">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-ink"><User size={18} /> Contact details</h2>
           </div>
-          <div className="grid gap-4 p-5 sm:grid-cols-2">
-            <div>
-              <span className="mb-1.5 block text-xs font-semibold text-faint">Full name</span>
-              <p className="text-sm font-semibold text-ink">{agent.name}</p>
-            </div>
-            <div>
-              <span className="mb-1.5 block text-xs font-semibold text-faint">Account code</span>
-              <p className="text-sm font-semibold text-ink">{agent.agentCode}</p>
-            </div>
+          <div className="grid gap-4 p-6 sm:grid-cols-2">
             {canEdit ? (
               <>
                 <EditableField
@@ -389,7 +395,7 @@ function ProfilePage({
                 <EditableField
                   icon={Mail}
                   label="Email"
-                  value={agent.email}
+                  value={agent.email ?? ""}
                   placeholder="you@gmail.com"
                   type="email"
                   onSave={(value) => updateAgentContactDetails(agentId, { email: value })}
@@ -405,19 +411,19 @@ function ProfilePage({
             ) : (
               <>
                 <div>
-                  <span className="mb-1.5 block text-xs font-semibold text-faint">Phone</span>
+                  <span className="mb-1.5 block text-sm font-semibold text-ink-2">Phone</span>
                   <p className="text-sm font-semibold text-ink">{agent.phone ?? "Not set"}</p>
                 </div>
                 <div>
-                  <span className="mb-1.5 block text-xs font-semibold text-faint">WhatsApp</span>
+                  <span className="mb-1.5 block text-sm font-semibold text-ink-2">WhatsApp</span>
                   <p className="text-sm font-semibold text-ink">{agent.whatsapp ?? "Not set"}</p>
                 </div>
                 <div>
-                  <span className="mb-1.5 block text-xs font-semibold text-faint">Email</span>
-                  <p className="text-sm font-semibold text-ink">{agent.email}</p>
+                  <span className="mb-1.5 block text-sm font-semibold text-ink-2">Email</span>
+                  <p className="text-sm font-semibold text-ink">{agent.email || "Not set"}</p>
                 </div>
                 <div>
-                  <span className="mb-1.5 block text-xs font-semibold text-faint">Location</span>
+                  <span className="mb-1.5 block text-sm font-semibold text-ink-2">Location</span>
                   <p className="text-sm font-semibold text-ink">{agent.location ?? "Not set"}</p>
                 </div>
               </>
@@ -425,18 +431,18 @@ function ProfilePage({
           </div>
         </article>
 
-        <article className="overflow-hidden rounded-2xl bg-surface shadow-sm" data-testid="account-network-card">
-          <div className="border-b px-5 py-4">
-            <h2 className="text-sm font-bold text-ink">Username &amp; Network</h2>
+        <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm" data-testid="account-network-card">
+          <div className="px-6 pt-6">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-ink"><Wifi size={18} /> Username &amp; network</h2>
             <p className="text-xs text-muted">What you sign in with, and the names your customers see.</p>
           </div>
-          <div className="grid gap-4 p-5 sm:grid-cols-2">
+          <div className="grid gap-4 p-6 sm:grid-cols-2">
             {canEdit ? (
               <EditableField
                 testId="field-username"
                 icon={User}
                 label="Username"
-                value={agent.username}
+                value={agent.username ?? ""}
                 placeholder="your.username"
                 validate={(draft) => usernameProblem(draft, agents, agentId)}
                 onSave={(value) => {
@@ -448,7 +454,7 @@ function ProfilePage({
               />
             ) : (
               <div>
-                <span className="mb-1.5 block text-xs font-semibold text-faint">Username</span>
+                <span className="mb-1.5 block text-sm font-semibold text-ink-2">Username</span>
                 <p className="text-sm font-semibold text-ink">{agent.username}</p>
               </div>
             )}
@@ -465,7 +471,7 @@ function ProfilePage({
                   />
                 ) : (
                   <div>
-                    <span className="mb-1.5 block text-xs font-semibold text-faint">WiFi network name</span>
+                    <span className="mb-1.5 block text-sm font-semibold text-ink-2">WiFi network name</span>
                     <p data-testid="field-wifi-readonly" className="text-sm font-semibold text-ink">{wifiName}</p>
                     {wifiSharedByAdmin && (
                       <p className="mt-1 text-[11px] text-faint">One name is shared by every network — your admin sets it.</p>
@@ -483,23 +489,23 @@ function ProfilePage({
                   />
                 ) : (
                   <div>
-                    <span className="mb-1.5 block text-xs font-semibold text-faint">Business name</span>
+                    <span className="mb-1.5 block text-sm font-semibold text-ink-2">Business name</span>
                     <p className="text-sm font-semibold text-ink">{businessName || "Not set"}</p>
                   </div>
                 )}
               </>
             ) : (
-              <p className="text-xs text-faint sm:col-span-2">No router is assigned to you yet, so there is no network to name.</p>
+              <p className="text-xs text-faint sm:col-span-2">{agent.isDefault ? "You work on every router. Each router's network name is on its own page." : "No router is assigned to you yet, so there is no network to name."}</p>
             )}
           </div>
         </article>
 
-        <article className="overflow-hidden rounded-2xl bg-surface shadow-sm">
-          <div className="border-b px-5 py-4">
-            <h2 className="text-sm font-bold text-ink">Identity Verification</h2>
+        {!agent.isDefault && <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+          <div className="px-6 pt-6">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-ink"><IdCard size={18} /> Identity verification</h2>
             <p className="text-xs text-muted">Needed once, so admin and customers can trust who they&apos;re dealing with.</p>
           </div>
-          <div className="space-y-3 p-5">
+          <div className="space-y-4 p-6">
             <FileSlot
               icon={IdCard}
               label="ID card, front"
@@ -538,36 +544,36 @@ function ProfilePage({
               />
             </div>
           </div>
-        </article>
+        </article>}
 
         {canChangePassword && (
-          <article className="overflow-hidden rounded-2xl bg-surface shadow-sm">
-            <div className="border-b px-5 py-4">
-              <h2 className="text-sm font-bold text-ink">Change Password</h2>
+          <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+            <div className="px-6 pt-6">
+              <h2 className="flex items-center gap-2 text-lg font-bold text-ink"><Lock size={18} /> Change password</h2>
               <p className="text-xs text-muted">
-                {agent.hasChangedDefaultPassword
+                {agent.hasChangedDefaultPassword || agent.isDefault
                   ? "Set your own password any time."
                   : "You're still using the default password admin gave you — set your own below."}
               </p>
             </div>
-            <div className="space-y-3 p-5">
+            <div className="space-y-4 p-6">
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-ink-2">New password</span>
+                <span className="mb-1.5 block text-sm font-semibold text-ink-2">New password</span>
                 <PasswordInput
                  
                   value={newPassword}
                   onChange={(event) => setNewPassword(event.target.value)}
                   placeholder="At least 6 characters"
-                  className="h-10 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus"
+                  className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
                 />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-ink-2">Confirm new password</span>
+                <span className="mb-1.5 block text-sm font-semibold text-ink-2">Confirm new password</span>
                 <PasswordInput
                  
                   value={confirmPassword}
                   onChange={(event) => setConfirmPassword(event.target.value)}
-                  className="h-10 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus"
+                  className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
                 />
               </label>
               {newPassword && confirmPassword && newPassword !== confirmPassword && (
@@ -577,7 +583,7 @@ function ProfilePage({
                 type="button"
                 disabled={newPassword.length < 6 || newPassword !== confirmPassword}
                 onClick={handlePasswordChange}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Check size={14} />
                 {passwordSaved ? "Saved!" : "Save New Password"}
@@ -586,6 +592,15 @@ function ProfilePage({
           </article>
         )}
       </div>
+
+      <button
+        type="button"
+        data-testid="profile-sign-out"
+        onClick={() => void signOutAndLeave()}
+        className="mt-6 inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-bold text-red-600 hover:bg-soft"
+      >
+        <LogOut size={16} /> Log out
+      </button>
     </section>
   );
 }

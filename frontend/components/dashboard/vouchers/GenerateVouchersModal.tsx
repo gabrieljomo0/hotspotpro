@@ -18,7 +18,7 @@ import { creatorPackageNames } from "@/components/dashboard/agents/agentPackages
 
 import { sym, localizeAmountString } from "@/components/dashboard/shared/currency";
 import { useState, useEffect, type FormEvent, type ReactNode, useMemo } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { X, Sparkles, Wallet, Building2, Plus } from "lucide-react";
 
 import { GroupBox, SectionHead } from "../packages/formBits";

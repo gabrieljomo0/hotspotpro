@@ -7,6 +7,8 @@ import { useSearchParams } from "next/navigation";
 import { Router as RouterIcon, Globe, Store, Settings2 } from "lucide-react";
 import { saveTable } from "@/lib/pdf";
 
+import { usePortal } from "@/components/shared/portalView";
+import { settingsOf } from "@/components/dashboard/agents/agentSettings";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { defaultPeriod, inPeriod, periodFromQuery, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
@@ -53,6 +55,11 @@ function RevenueOverview() {
   const [siteFilter, setSiteFilter] = useState(linked.get("site") ?? "All");
   const [routerFilter, setRouterFilter] = useState(linked.get("router") ?? "All");
   const [agentFilter, setAgentFilter] = useState(linked.get("agent") ?? "All");
+  // An agent: the same page about their own sales; choosers only where there is something to choose.
+  const portal = usePortal();
+  const pickPlace = !portal || routers.length > 1;
+  const pickAgents = !portal || agents.length > 1;
+  const mayExport = !portal || portal.can("sales.export");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tab, setTab] = useState<TabId>(() => TABS.find((t) => t.id === linked.get("tab"))?.id ?? "overview");
 
@@ -131,6 +138,10 @@ function RevenueOverview() {
       commission,
     };
   });
+
+  // An agent's own part: nothing on vouchers they bought from their wallet.
+  const showCommission = !!portal && !portal.agent.isDefault && settingsOf(portal.agent).allowViewSalesCommission;
+  const myCommission = agentSales.find((a) => a.agent.id === portal?.agent.id)?.commission ?? 0;
 
   // Revenue by source: sold by hand (voucher) or bought online on the login page.
   const revenueBySource = (() => {
@@ -234,11 +245,11 @@ function RevenueOverview() {
   };
 
   // Revenue scope filter — site, router, agent. Sits under the figures (Overview) or on top (Breakdowns).
-  const scopeFilter = (
+  const scopeFilter = (pickPlace || pickAgents) && (
     <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-4 shadow-[0_8px_24px_rgba(26,26,26,0.06)] print:hidden">
       <span className="w-full text-xs font-bold uppercase tracking-wide text-faint">Review revenue for</span>
 
-      <div className="flex items-center gap-1.5">
+      {pickPlace && <div className="flex items-center gap-1.5">
         <Store size={14} className="text-blue-500" />
         <select
           value={siteFilter}
@@ -256,9 +267,9 @@ function RevenueOverview() {
             </option>
           ))}
         </select>
-      </div>
+      </div>}
 
-      <div className="flex items-center gap-1.5">
+      {pickPlace && <div className="flex items-center gap-1.5">
         <RouterIcon size={14} className="text-blue-500" />
         <select
           value={routerFilter}
@@ -272,9 +283,9 @@ function RevenueOverview() {
             </option>
           ))}
         </select>
-      </div>
+      </div>}
 
-      <div className="flex items-center gap-1.5">
+      {pickAgents && <div className="flex items-center gap-1.5">
         <Globe size={14} className="text-blue-500" />
         <select
           value={agentFilter}
@@ -288,7 +299,7 @@ function RevenueOverview() {
             </option>
           ))}
         </select>
-      </div>
+      </div>}
 
       {hasRevenueFilter && (
         <button
@@ -312,7 +323,7 @@ function RevenueOverview() {
         <h2 className="text-3xl font-bold tracking-tight md:text-4xl">
           Revenue Overview
         </h2>
-        <button
+        {!portal && <button
           type="button"
           data-testid="open-revenue-settings"
           onClick={() => setSettingsOpen(true)}
@@ -320,10 +331,10 @@ function RevenueOverview() {
         >
           <Settings2 size={15} />
           Revenue Settings
-        </button>
+        </button>}
       </div>
       <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
-        Pick the dates at the top right and the site, router or agent under the figures: every chart, table and figure follows them.
+        {scopeFilter ? "Pick the dates at the top right and the site, router or agent under the figures: every chart, table and figure follows them." : "Pick the dates at the top right: every chart, table and figure follows them."}
       </p>
 
       {/* The page's one date picker: top right, just above the Overview / Breakdowns tabs. */}
@@ -368,15 +379,21 @@ function RevenueOverview() {
             {sym()} {(soldInPeriod.length ? Math.round((periodRevenue / soldInPeriod.length) * 100) / 100 : 0).toLocaleString()}
           </p>
         </div>
-        <div className="rounded-2xl border border-line bg-surface p-5">
+        {portal && showCommission && (
+          <div className="rounded-2xl border border-line bg-surface p-5">
+            <p className="text-xs font-medium text-muted">Your commission ({portal.agent.commissionRatePercent ?? 0}%)</p>
+            <p className="mt-1 text-2xl font-bold text-ink" data-testid="sales-commission">{sym()} {(Math.round(myCommission * 100) / 100).toLocaleString()}</p>
+          </div>
+        )}
+        {pickAgents && <div className="rounded-2xl border border-line bg-surface p-5">
           <p className="text-xs font-medium text-muted">Agents earning revenue</p>
           <p className="mt-1 text-2xl font-bold text-ink">
             {agentSales.filter((a) => a.revenue > 0).length} / {hasRevenueFilter ? scopedAgents.length : agents.length}
           </p>
-        </div>
+        </div>}
       </div>
 
-      {(goal > 0 || yesterdayLow) && (
+      {!portal && (goal > 0 || yesterdayLow) && (
         <div className="mb-5 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-2xl border border-line bg-surface p-5 print:hidden" data-testid="revenue-goal">
           {goal > 0 && (
             <div className="min-w-[240px] flex-1">
@@ -433,7 +450,7 @@ function RevenueOverview() {
       <div className="space-y-3">
       {scopeFilter}
       <RevenueInsights part="breakdowns" {...insightProps} />
-            <Fold testId="sales-by-agent" title="Sales by agent" subtitle="Vouchers generated, sold, revenue, and the router each agent works from." count={agentSales.length}>
+            {pickAgents && <Fold testId="sales-by-agent" title="Sales by agent" subtitle="Vouchers generated, sold, revenue, and the router each agent works from." count={agentSales.length}>
         <div className="overflow-x-auto bg-surface">
           <table className="w-full text-left text-sm">
             <thead className="bg-surface text-muted">
@@ -487,7 +504,7 @@ function RevenueOverview() {
             </tbody>
           </table>
         </div>
-      </Fold>
+      </Fold>}
 
       <Fold testId="revenue-history" title="Revenue by day" subtitle={`Each day's revenue · total ${sym()} ${periodRevenue.toLocaleString()}`} count={filteredRevenueHistory.length}>
         <div className="flex flex-wrap items-end gap-3 border-b border-blue-200 bg-surface px-5 py-4 print:hidden">
@@ -515,13 +532,13 @@ function RevenueOverview() {
             Clear minimum
           </button>
 
-          <button
+          {mayExport && <button
             type="button"
             onClick={handleHistoryPdf}
             className="ml-auto h-10 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover"
           >
             Download PDF
-          </button>
+          </button>}
         </div>
 
         <div className="overflow-x-auto bg-surface">
@@ -554,7 +571,7 @@ function RevenueOverview() {
                     </td>
                     <td className="px-5 py-3 text-ink-2">
                       {sym()} {day.revenue.toLocaleString()}
-                      {day.low && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" data-testid="low-day">Low</span>}
+                      {!portal && day.low && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" data-testid="low-day">Low</span>}
                     </td>
                     <td className="px-5 py-3 text-muted">
                       {((day.revenue / (periodRevenue || 1)) * 100).toFixed(1)}%

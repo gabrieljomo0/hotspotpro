@@ -6,9 +6,10 @@ import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { channelOf } from "@/components/dashboard/revenue/sales";
 import { sym } from "@/components/dashboard/shared/currency";
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { Gift, Package, Router as RouterIcon, Users, UserCog, Settings, Clock, Receipt } from "lucide-react";
 
+import { usePortal } from "@/components/shared/portalView";
 import { useDashboard } from "../context/DashboardContext";
 import { useDashboardScope } from "./useDashboardScope";
 import type { ActivityLogEntry } from "../shared/types";
@@ -41,12 +42,14 @@ type View = "transactions" | "activities";
 /** simple: fewer lines, for the dashboard's Cards look. */
 export function RecentActivityCard({ simple = false }: { simple?: boolean } = {}) {
   const shown = simple ? 4 : 6;
+  const portal = usePortal();
+  const noSales = !!portal && !portal.can("sales.viewOwn");
   const { packages, agents, voucherBatches } = useDashboard();
   const batchById = new Map(voucherBatches.map((b) => [b.id, b]));
   // Only what falls inside the dashboard filter (everything, by default).
   const { activity: activityLog, sales, resolved } = useDashboardScope();
   // Defaults to Recent Transactions, per how this card is meant to open.
-  const [view, setView] = useState<View>("transactions");
+  const [view, setView] = useState<View>(noSales ? "activities" : "transactions");
 
   const recentActivity = activityLog.slice(0, shown);
 
@@ -60,7 +63,7 @@ export function RecentActivityCard({ simple = false }: { simple?: boolean } = {}
     <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
         <div className="flex gap-2">
-          <button
+          {!noSales && <button
             type="button"
             onClick={() => setView("transactions")}
             className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-bold transition ${
@@ -71,7 +74,7 @@ export function RecentActivityCard({ simple = false }: { simple?: boolean } = {}
           >
             <Receipt size={15} />
             Recent Transactions
-          </button>
+          </button>}
           <button
             type="button"
             onClick={() => setView("activities")}
@@ -86,12 +89,12 @@ export function RecentActivityCard({ simple = false }: { simple?: boolean } = {}
           </button>
         </div>
 
-        <Link
-          href={view === "transactions" ? "/dashboards/revenue/router-agent-breakdown" : "/dashboards/settings/activity-logs"}
+        {(!portal || view === "transactions") && <Link
+          href={portal ? "/dashboards/revenue?tab=vouchers" : view === "transactions" ? "/dashboards/revenue/router-agent-breakdown" : "/dashboards/settings/activity-logs"}
           className="text-xs font-semibold text-ink hover:underline"
         >
           {view === "transactions" ? "View all transactions" : "View full history"}
-        </Link>
+        </Link>}
       </div>
 
       {view === "transactions" ? (

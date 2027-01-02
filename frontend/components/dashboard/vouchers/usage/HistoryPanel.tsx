@@ -6,7 +6,7 @@
 import { dataText } from "@/lib/dataSize";
 import { dateTimeText } from "@/lib/dates";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { voucherUsageHref } from "@/components/dashboard/active-users/ActiveUserActionsMenu";
 import { CountedCell, type Counted } from "./Counted";
 import { duration } from "./time";

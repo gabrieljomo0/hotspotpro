@@ -3,12 +3,14 @@
 // Top of the Vouchers page: title and a slim sales line, buttons on the right (same size as the Packages page) (Create
 // first, then Presets, Full form, Assign, Report), and status tiles that are also the filter.
 
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { BarChart3, Bookmark, FilePlus2, Plus, Users2 } from "lucide-react";
 
 import type { Voucher } from "../shared/types";
 import { useDashboard } from "../context/DashboardContext";
 import { VoucherTiles } from "./VoucherTiles";
+import { usePortal } from "@/components/shared/portalView";
+import { useVoucherRights } from "./voucherRights";
 import { InfoTip } from "../shared/InfoTip";
 import { ConnectedAgentBanner } from "../agents/ConnectedAgentBanner";
 
@@ -48,6 +50,10 @@ export function VouchersHeader({
 }) {
   const { onlineCodes } = useDashboard();
 
+  const rights = useVoucherRights();
+  const portal = usePortal();
+  // Agents: presets with that permission; the full form (giveaways, own limits) for the business's own agent account.
+  const allowed = (label: string) => !portal || (label === "Presets" ? rights.presets && rights.make : label === "Full form" ? rights.owner : label === "Report");
   return (
     <div className="mb-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -66,7 +72,7 @@ export function VouchersHeader({
           <ConnectedAgentBanner className="" />
           {periodPicker}
           <div className="flex flex-wrap items-center gap-2 sm:justify-end" data-testid="voucher-actions">
-          {side === "business" && <button
+          {side === "business" && rights.make && <button
             type="button"
             data-testid="vouchers-create"
             onClick={onGenerateClick}
@@ -75,7 +81,7 @@ export function VouchersHeader({
             <Plus size={16} />
             Create vouchers
           </button>}
-          {ACTIONS.filter((a) => side === "business" || a.label === "Report").map((action) => {
+          {ACTIONS.filter((a) => (side === "business" || a.label === "Report") && allowed(a.label)).map((action) => {
             const Icon = action.icon;
             return (
               <Link key={action.href} href={side === "agents" ? `${action.href}?side=agents` : action.href} title={action.hint} className={smallButton}>

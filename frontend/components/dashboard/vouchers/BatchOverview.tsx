@@ -3,7 +3,7 @@
 // The top of a batch page (admin and agent): its name on one small line, one row of figures that also
 // filters the list below, and the sales details behind a click. Every figure is shown once.
 
-import Link from "next/link";
+import Link from "@/components/shared/AppLink";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { dataText } from "@/lib/dataSize";

@@ -1,9 +1,11 @@
 "use client";
 
 import { Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useRouter } from "@/components/shared/useAppRouter";
+import Link from "@/components/shared/AppLink";
 
+import { usePortal } from "@/components/shared/portalView";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { PackageForm } from "@/components/dashboard/packages/PackageForm";
 import { templateInput } from "@/components/dashboard/packages/packageTemplates";
@@ -14,7 +16,11 @@ function CreatePackageForm() {
   const searchParams = useSearchParams();
   const { addPackage, routers, cloudGateways, businessLocations, agents, packageTemplates, savePackageTemplate } = useDashboard();
 
-  const initialValues: Partial<PackageInput> | undefined = templateInput(searchParams.get("template"), packageTemplates);
+  // An agent makes packages for their own router; the business's own agent account like the owner.
+  const portal = usePortal();
+  const ordinary = portal && !portal.agent.isDefault ? portal.agent : undefined;
+
+  const initialValues: Partial<PackageInput> | undefined = templateInput(searchParams.get("template"), ordinary ? packageTemplates.filter((t) => t.forAgents || t.ownerAgentId === ordinary.id) : packageTemplates);
 
   function handleSubmit(input: PackageInput) {
     addPackage(input);
@@ -39,8 +45,9 @@ function CreatePackageForm() {
         onSubmitAndCreateAnother={handleSubmitAndCreateAnother}
         routers={[...routers, ...cloudGateways]}
         businessLocations={businessLocations}
-        agents={agents}
-        onSaveTemplate={(input, forAgents) => savePackageTemplate(input, forAgents)}
+        agents={portal ? [] : agents}
+        actingAgent={ordinary}
+        onSaveTemplate={(input, forAgents) => savePackageTemplate(input, ordinary ? false : forAgents, ordinary?.id)}
       />
 
       <div className="mt-4">

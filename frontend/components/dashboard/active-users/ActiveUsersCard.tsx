@@ -11,7 +11,7 @@ import { money } from "../shared/currency";
 import { isFreeVoucher, saleAmount } from "../shared/sale";
 import { LengthFields, NO_LENGTH, lengthText, minutesOf, type Length } from "@/components/dashboard/shared/LengthFields";
 import { forEachCustomer } from "@/components/dashboard/active-users/bulk";
-import { useState, type MouseEvent } from "react";
+import { useState } from "react";
 import { Search } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
@@ -19,6 +19,9 @@ import { ActiveUserActionsMenu } from "./ActiveUserActionsMenu";
 import { customerIdFor, getUserId } from "./userLinks";
 import { connectionStatus, endsText, routerForUser } from "./sessionInsights";
 import { agentsOf } from "../agents/agentOwns";
+import { usePortal } from "@/components/shared/portalView";
+import { useCodeText } from "../vouchers/voucherRights";
+import { useUserRoutes } from "./userRoutes";
 import { useDashboardScope } from "../overview/useDashboardScope";
 
 type StatusFilter = "All" | "Online" | "Offline" | "Paused" | "Disconnected" | "Blocked";
@@ -76,6 +79,7 @@ export function ActiveUsersCard({
     currentAgent,
     packages,
   } = useDashboard();
+  const portal = usePortal();
   const idPrefix = hotspotPolicySettings.customerIdPrefix;
 
   // On the main dashboard (the small version) the list follows the dashboard
@@ -93,7 +97,7 @@ export function ActiveUsersCard({
     return owner === "All" || (owner === "business" ? !sellers.length : owner === "agents" ? sellers.length > 0 : sellers.includes(owner));
   });
   const users = ofOwner(ownerFilter);
-  const showOwners = currentAgent.isDefault && (agents.some((a) => !a.isDefault) || ofOwner("agents").length > 0);
+  const showOwners = !portal && currentAgent.isDefault && (agents.some((a) => !a.isDefault) || ofOwner("agents").length > 0);
 
   const prices = priceLookup(packages);
   /** "Sold by Ama Seller, GH₵ 10" for a customer on an agent's voucher. */
@@ -116,7 +120,12 @@ export function ActiveUsersCard({
   };
   const [packageFilter, setPackageFilter] = useState<string>("All");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [bulkAction, setBulkAction] = useState<BulkAction>("extend");
+  // An agent: only the actions their permissions allow, on one customer or on many.
+  const { can } = useUserRoutes();
+  const { codeText, userText, usage } = useCodeText();
+  const bulkActions = BULK_ACTIONS.filter((a) => can(a.key === "extend" ? "extend-access" : a.key === "topup" ? "topup-data" : a.key));
+  const [chosenAction, setBulkAction] = useState<BulkAction | null>(null);
+  const bulkAction = chosenAction ?? bulkActions[0]?.key;
   const [extendBy, setExtendBy] = useState<Length>({ ...NO_LENGTH, hours: "1" });
   const [topUpAmount, setTopUpAmount] = useState("1");
 
@@ -357,7 +366,7 @@ export function ActiveUsersCard({
             onChange={(event) => setBulkAction(event.target.value as BulkAction)}
             className="h-9 rounded-lg border border-blue-200 bg-surface px-3 text-xs outline-none focus:border-focus"
           >
-            {BULK_ACTIONS.map((action) => (
+            {bulkActions.map((action) => (
               <option key={action.key} value={action.key}>
                 {action.label}
               </option>
@@ -405,12 +414,12 @@ export function ActiveUsersCard({
           <thead className="sticky top-0 z-10 bg-surface text-muted">
             <tr>
               <th className="px-4 py-4">
-                <input
+                {bulkActions.length > 0 && <input
                   type="checkbox"
                   checked={allVisibleSelected}
                   onChange={toggleSelectAllVisible}
                   aria-label="Select all visible users"
-                />
+                />}
               </th>
               <th className="px-4 py-4 font-semibold">Phone Number</th>
               <th className="px-3 py-4 font-semibold">Router</th>
@@ -466,12 +475,12 @@ export function ActiveUsersCard({
                   }`}
                 >
                   <td className="px-4 py-4">
-                    <input
+                    {bulkActions.length > 0 && <input
                       type="checkbox"
                       checked={selectedIds.includes(userId)}
                       onChange={() => toggleSelectOne(userId)}
-                      aria-label={`Select ${userId}`}
-                    />
+                      aria-label={`Select ${userText(user, userId)}`}
+                    />}
                   </td>
                   <td className="px-4 py-4 font-semibold">
                     <span className={`mr-2 inline-block h-2 w-2 rounded-full ${dotClasses}`} />
@@ -509,11 +518,11 @@ export function ActiveUsersCard({
                     {showOwners && soldBy(user) && <span className="mt-0.5 block whitespace-nowrap text-[11px] font-semibold text-muted" data-testid="user-sold-by">{soldBy(user)}</span>}
                   </td>
                   <td className="px-3 py-4 font-mono font-semibold">
-                    {user.voucherUsername}
+                    {codeText(user.voucherUsername)}
                     <span className="block text-[11px] font-normal text-faint" title="Customer ID">{customerIdFor(user, idPrefix)}</span>
                   </td>
                   <td className="px-3 py-4 font-mono font-semibold">
-                    {user.voucherPassword}
+                    {codeText(user.voucherPassword)}
                   </td>
                   <td className="px-3 py-4">{user.duration}</td>
                   <td className="px-3 py-4 font-semibold text-ink-2">
@@ -558,7 +567,7 @@ export function ActiveUsersCard({
                         userId={userId}
                         anchorRect={menuRect}
                         onClose={closeAllActionMenus}
-                        usageCode={user.voucherUsername}
+                        usageCode={usage ? user.voucherUsername : undefined}
                       />
                     )}
                   </td>
