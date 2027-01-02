@@ -53,7 +53,7 @@ export type Place = {
   allow?: boolean;
 };
 /** Set by the owner, so it is equipment whatever else it does. */
-export const ownerSet = (p: Place | undefined) => !!p && !!(p.name || p.kind || p.under || p.hidden || p.alert || p.allow);
+export const ownerSet = (p: Place | undefined) => !!p && !!(p.name || p.kind || p.under || p.hidden || p.alert !== undefined || p.allow);
 /** A device not heard from for this long is forgotten (the same as the router's own neighbour list). */
 export const SEEN_KEEP_MS = 7 * 86_400_000;
 export type Neighbor = { mac: string; address: string; identity: string; board: string; platform: string; iface: string; firstSeenAt?: string; lastSeenAt?: string; online?: boolean };
@@ -262,7 +262,8 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     d.addedId = added?.id ?? null;
     d.found = !added && !heard && !report && (!!silent || !!seen?.brand);
     d.allowed = d.place.allow === true;
-    d.alert = d.place.alert === true;
+    // An access point that goes off is told about unless you said no.
+    d.alert = d.place.alert ?? (d.kind === "ap" && !d.place.hidden);
     const table = [...d.macs].map((m) => live?.hosts.get(m)).find(Boolean);
     d.port = table ?? (heard ? portOfIface(heard.iface) : "") ?? "";
     if (!d.port) d.port = d.place.lastPort ?? "";

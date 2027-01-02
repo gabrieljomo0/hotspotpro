@@ -1440,6 +1440,7 @@ try {
   c = await conn({ action: "sms", gateway: "arkesel", key: "", senderId: "GreatPJ", enabled: true });
   check("saving without typing the key keeps the saved one", c.body.sms?.saved.arkesel.last4 === "1234" && c.body.sms.senderId === "GreatPJ");
 
+  await conn({ action: "welcome", kind: "owner", sms: true, email: true, text: "Hi {name}, {business} is ready." });
   const nEvil = sentSms().length;
   await send("POST", "/api/auth/register", { name: "Esi Web", businessName: "Best evil.com/x", email: "esi.web@wifi.test", phone: "0247000012", password: "esi-password-1" }, "", { "x-forwarded-for": "10.99.0.3" });
   const evil = sentSms().slice(nEvil);

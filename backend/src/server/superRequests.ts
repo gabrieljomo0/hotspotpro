@@ -12,7 +12,7 @@ import { gatewayRequests, ownerOf } from "./superStats";
 export type RequestItem = {
   /** Unique, and what a tick-off is remembered by (estimates and gateways). */
   key: string;
-  kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway" | "password" | "code" | "review";
+  kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway" | "password" | "code" | "review" | "sender";
   /** The record itself, for the action buttons. */
   id: string; reference?: string;
   at: string;
@@ -88,6 +88,16 @@ export function requestItems(now = Date.now()): RequestItem[] {
       key: `code:${a.id}`, kind: "code", id: a.id, at: code.askedAt, from: listTenants().find((x) => x.id === a.tenantId)?.name || a.name || a.email, tenantId: a.tenantId,
       contact: person(a.name ?? "", a.phone, a.email, a.phone),
       what: "Wants to set up payments", detail: "Make sure the number is the owner's, not the installer's, then send them the code", amount: null, waiting: true, state: "Waiting",
+    });
+  }
+  // SMS sender names businesses ask for: created at the SMS company first, then approved here.
+  for (const t of listTenants()) {
+    const b = t.buyerSms;
+    if (!b?.name || !b.askedAt) continue;
+    const o = ownerOf(t);
+    out.push({
+      key: `sender:${t.id}`, kind: "sender", id: b.name, at: b.askedAt, from: t.name, tenantId: t.id, contact: person(o?.name ?? "", o?.phone, o?.email, o?.whatsapp || o?.phone),
+      what: `Wants the SMS sender name ${b.name}`, detail: `Message: ${b.message}`, amount: null, waiting: b.status === "pending", state: b.status === "pending" ? "Waiting" : cap(b.status ?? ""),
     });
   }
   for (const g of gatewayRequests(handled)) out.push({

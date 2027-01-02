@@ -5,7 +5,7 @@
 // (the super admin's own gateway) and joins with it. No link saved in Settings = nothing is sent.
 //   Business owner: at sign-up, or when an installer hands the business over.
 //   Agent: when the business approves them (not when they only apply).
-//   Installer: when a business adds them, or when the super admin certifies them.
+//   Installer: when they apply, when a business adds them, or when the super admin certifies them.
 // Each person is texted once per kind of account, and never twice with the same link.
 
 import { cleanGroupLink, phoneKey } from "./community";
@@ -20,9 +20,10 @@ import { addAudit, getState, getTenant, listAccounts, listTenants, platformSetti
 export type ContactKind = "owner" | "agent" | "installer";
 export const CONTACT_KINDS: ContactKind[] = ["owner", "agent", "installer"];
 /** Everyone who is greeted when their account is created: also learners (courses) and shop customers. They have no group of their own. */
-export type WelcomeKind = ContactKind | "learner" | "customer";
-export const WELCOME_KINDS: WelcomeKind[] = [...CONTACT_KINDS, "learner", "customer"];
-const groupKind = (kind: WelcomeKind) => CONTACT_KINDS.find((k) => k === kind);
+export type WelcomeKind = ContactKind | "applicant" | "learner" | "customer";
+export const WELCOME_KINDS: WelcomeKind[] = [...CONTACT_KINDS, "applicant", "learner", "customer"];
+/** The group a welcome invites to. Somebody who applies as an installer joins the installers. */
+export const groupKind = (kind: WelcomeKind): ContactKind | undefined => (kind === "applicant" ? "installer" : CONTACT_KINDS.find((k) => k === kind));
 export type ContactRow = {
   id: string; kind: ContactKind; name: string;
   /** With the country code, e.g. +233244123456 ("" when they gave none). */
@@ -39,10 +40,10 @@ const inviteKey = (kind: ContactKind, phone: string) => `${kind}:${phoneKey(phon
 const intl = (phone: string) => (hasNumber(phone) ? `+${toInternational(phone)}` : "");
 const rowPhone = (r: Row) => str(r.phone) || str(r.whatsapp);
 
-/** The invite link each kind of account is sent. */
+/** The invite link each kind of account is sent. Business owners join the installers' group, unless a group of their own is saved. */
 export function inviteLinks(): Record<ContactKind, string> {
   const p = platformSettings();
-  return { owner: cleanGroupLink(p.ownersGroupLink), agent: cleanGroupLink(p.agentsGroupLink), installer: cleanGroupLink(p.installersGroupLink) };
+  return { owner: cleanGroupLink(p.ownersGroupLink) || cleanGroupLink(p.installersGroupLink), agent: cleanGroupLink(p.agentsGroupLink), installer: cleanGroupLink(p.installersGroupLink) };
 }
 
 function isoDate(value: unknown): string | null {
@@ -88,8 +89,10 @@ export function contactBook(): ContactRow[] {
   return rows.sort((a, b) => (b.joinedAt ?? "").localeCompare(a.joinedAt ?? ""));
 }
 
+/** "installers' " for the installers' group; nothing for another one. */
+const groupName = (link: string) => (link && link === inviteLinks().installer ? "installers' " : "");
 const WELCOME: Record<ContactKind, (first: string, link: string) => string> = {
-  owner: (first, link) => `Welcome to HotspotPro, ${first}! Join the HotspotPro business owners' WhatsApp group for updates and support: ${link}`,
+  owner: (first, link) => `Welcome to HotspotPro, ${first}! Join our ${groupName(link)}WhatsApp group for updates and support: ${link}`,
   agent: (first, link) => `Hi ${first}, your agent account is ready. Join the HotspotPro agents' WhatsApp group for updates and support: ${link}`,
   installer: (first, link) => `Hi ${first}, your installer account is ready. Join the HotspotPro installers' WhatsApp group for updates and support: ${link}`,
 };
@@ -117,14 +120,15 @@ export async function inviteToGroup(kind: ContactKind, phone: string, name: stri
 
 export type Welcome = { sms: boolean; email: boolean; text: string };
 export const WELCOME_TEXT: Record<WelcomeKind, string> = {
-  owner: "Welcome to HotspotPro, {name}! Your account for {business} is ready. We are here to help you get your WiFi business running.",
+  owner: "Congratulations {name}! Your HotspotPro business account is created. You can now add a router and start your WiFi business. Thank you for joining us.",
   agent: "Hi {name}, your agent account with {business} is ready.",
   installer: "Hi {name}, your HotspotPro installer account is ready.",
+  applicant: "Hi {name}, we have received your application to be a HotspotPro installer. Thank you. We will contact you soon.",
   learner: "Hi {name}, your HotspotPro learning account is ready. Sign in any time to continue your courses.",
   customer: "Hi {name}, your HotspotPro Shop account is ready. We will tell you here about your orders.",
 };
 /** People who open the account themselves get the text unless the super admin switched it off; agents and installers are added by a business, so theirs starts off. */
-const SMS_AT_FIRST = new Set<WelcomeKind>(["owner", "learner", "customer"]);
+const SMS_AT_FIRST = new Set<WelcomeKind>(["owner", "applicant", "learner", "customer"]);
 /** What each kind of new account is sent. Owners have always had the email. */
 export function welcomeSettings(): Record<WelcomeKind, Welcome> {
   const saved = platformSettings().welcome ?? {};
@@ -155,18 +159,19 @@ export async function welcomeAccount(kind: WelcomeKind, who: { phone: string; em
   const person = phoneKey(who.phone), smsKey = `sms:${kind}:${person}`;
   if (!w.sms) sms = !!group && (await inviteToGroup(group, who.phone, who.name));
   // Anyone can type a number on the public forms, and each text costs the platform.
-  else if (!group && limited("welcome-public", 100, 3_600_000)) sms = false;
+  else if ((!group || kind === "applicant") && limited("welcome-public", 100, 3_600_000)) sms = false;
   else if (hasNumber(who.phone) && !done(smsKey) && !sending.has(person)) {
     sending.add(person);
     try {
       const sent = platformSettings().groupInvites ?? {};
-      const withLink = !!link && !CONTACT_KINDS.some((k) => sent[`${k}:${person}`]?.link === link);
+      // Somebody who applies gets the installers' link again even if their business account was sent it.
+      const withLink = !!link && (kind === "applicant" || !CONTACT_KINDS.some((k) => sent[`${k}:${person}`]?.link === link));
       const wa = whatsappReady("welcome") && (await sendWhatsApp("welcome", who.phone, { name: plain(who.name, 60).split(" ")[0] || "there", business: plain(who.business, 40) || "HotspotPro" })).ok;
-      const texted = (!wa || withLink || whatsappSettings().alsoSms) && (await platformSms(who.phone, withLink ? `${text} Join our WhatsApp group: ${link}` : text));
+      const texted = (!wa || withLink || whatsappSettings().alsoSms) && (await platformSms(who.phone, withLink ? `${text} Join our ${groupName(link)}WhatsApp group: ${link}` : text));
       sms = wa || texted;
       if (sms) {
         mark(smsKey);
-        if (withLink && texted) setPlatformSettings({ groupInvites: { ...(platformSettings().groupInvites ?? {}), [`${kind}:${person}`]: { at: new Date().toISOString(), link } } });
+        if (withLink && texted) setPlatformSettings({ groupInvites: { ...(platformSettings().groupInvites ?? {}), [`${group}:${person}`]: { at: new Date().toISOString(), link } } });
       }
     } finally {
       sending.delete(person);
@@ -176,7 +181,7 @@ export async function welcomeAccount(kind: WelcomeKind, who: { phone: string; em
   let email = false;
   const address = who.email.trim().toLowerCase(), mailKey = `mail:${kind}:${address}`;
   if (w.email && address && !done(mailKey)) {
-    const message = link ? `${text}\n\nJoin our WhatsApp group: ${link}` : text;
+    const message = link ? `${text}\n\nJoin our ${groupName(link)}WhatsApp group: ${link}` : text;
     email = kind === "owner" ? await sendWelcomeEmail(address, plain(who.name, 60) || "there", message) : await sendMail(address, "Your account is ready", `${message}\n`);
     if (email) mark(mailKey);
   }

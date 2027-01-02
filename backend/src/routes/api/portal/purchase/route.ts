@@ -20,6 +20,7 @@ export async function POST(request: Request) {
   // Top up: more for the voucher this phone has, found by its code or by the phone itself.
   const topUp = body.topUp && typeof body.topUp === "object" && routerIp && runningOutOn() ? voucherAsking(body.topUp, routerIp) : null;
   if (body.topUp && !topUp) return NextResponse.json({ message: "We could not find your voucher on this WiFi. Buy a new one instead." }, { status: 404 });
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase().slice(0, 120) : "";
   const buyerType = topUp ? "self" : body.buyerType === "other" || body.buyerType === "device" ? body.buyerType : "self";
   const result = await createPurchase({
     packageId: String(body.packageId),
@@ -29,6 +30,8 @@ export async function POST(request: Request) {
     deviceMac: body.deviceMac,
     routerIp,
     origin: publicOrigin(request),
+    // A mistyped email must not stop the sale: it is only kept when it looks right.
+    email: /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(email) ? email : undefined,
     marketingOptIn: String(body.marketingOptIn) === "true",
     topUpFor: topUp?.code,
     autoRenew: String(body.autoRenew) === "true" && autoRenewOn(routerIp),

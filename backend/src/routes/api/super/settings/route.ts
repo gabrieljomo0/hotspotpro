@@ -52,7 +52,7 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
-  const body = (await request.json().catch(() => ({}))) as { signupOpen?: boolean; signupAlerts?: boolean; ownersGroupLink?: string; installersGroupLink?: string; agentsGroupLink?: string; clientsGroupLink?: string; publicPages?: boolean; watermark?: boolean; deviceAlerts?: { sms?: unknown; email?: unknown; phone?: unknown } };
+  const body = (await request.json().catch(() => ({}))) as { signupOpen?: boolean; signupAlerts?: boolean; ownersGroupLink?: string; installersGroupLink?: string; agentsGroupLink?: string; publicPages?: boolean; watermark?: boolean; deviceAlerts?: { sms?: unknown; email?: unknown; phone?: unknown } };
   if (body.deviceAlerts && typeof body.deviceAlerts === "object") {
     const { sms, email, phone } = body.deviceAlerts;
     const next = { ...platformSettings().deviceAlerts };
@@ -70,12 +70,12 @@ export async function PATCH(request: Request) {
     setPlatformSettings({ signupAlerts: body.signupAlerts });
     addAudit({ type: "settings", text: `${guard.email} turned sign-up alerts ${body.signupAlerts ? "ON" : "OFF"}`, actor: guard.email });
   }
-  for (const key of ["ownersGroupLink", "agentsGroupLink", "installersGroupLink", "clientsGroupLink"] as const) {
+  for (const key of ["ownersGroupLink", "agentsGroupLink", "installersGroupLink"] as const) {
     if (typeof body[key] !== "string") continue;
     const link = cleanGroupLink(body[key]);
     if (body[key]!.trim() && !link) return NextResponse.json({ message: "Use the group's invite link, like https://chat.whatsapp.com/AbC123…" }, { status: 400 });
     setPlatformSettings({ [key]: link });
-    addAudit({ type: "settings", text: `${guard.email} set the ${key === "ownersGroupLink" ? "business owners" : key === "agentsGroupLink" ? "agents" : key === "installersGroupLink" ? "installers" : "WiFi clients"} WhatsApp group link`, actor: guard.email });
+    addAudit({ type: "settings", text: `${guard.email} set the ${key === "ownersGroupLink" ? "business owners" : key === "agentsGroupLink" ? "agents" : "installers"} WhatsApp group link`, actor: guard.email });
   }
   if (typeof body.publicPages === "boolean") {
     setPlatformSettings({ publicPages: body.publicPages });

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
+import { welcomeAccount } from "@/server/groupInvites";
 import { onDefaultLogin } from "@/server/defaultLogin";
 import { moneyLocked } from "@/server/moneyCode";
 import { phoneFrom } from "@/server/openAccount";
@@ -75,6 +76,8 @@ export async function PUT(request: Request) {
     saveAccount({ ...account, email });
   }
   if (account) saveAccount({ ...(listAccounts().find((a) => a.id === owner) ?? account), businessName, ...(name ? { name } : {}), ...(phone && !account.phone ? { phone, whatsapp: account.whatsapp || phone } : {}) });
+  // They signed up with an email only: the welcome text goes out now that there is a number.
+  if (account && phone && !account.phone && account.role !== "superadmin") void welcomeAccount("owner", { phone, email: "", name: name || account.name || "", business: businessName }).catch(() => undefined);
   const branding = (getState("branding")?.value ?? {}) as Record<string, unknown>;
   setState("branding", { ...branding, businessName, address: location }, `admin:${session.sub}`);
   // Keep the region and city from Settings → General; only the country is set here.

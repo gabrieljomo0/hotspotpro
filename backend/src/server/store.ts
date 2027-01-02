@@ -111,6 +111,8 @@ export type TenantRecord = {
   billCredit?: number;
   /** SMS bought from (or given by) the platform: what is left, and everything ever added. */
   smsCredit?: { left: number; added: number };
+  /** What online buyers are texted, and the sender name it comes from (buyerSms.ts). */
+  buyerSms?: import("./buyerSms").BuyerSms;
   /** Site blocking add-on: paid up to this time (Super admin charges for it separately). */
   siteBlockUntilMs?: number;
   /** The browsers each person of this business has signed in on, hashed (signInDevices.ts). */
@@ -210,7 +212,9 @@ export type PaymentRecord = {
   commission?: number;
   createdAt: string;
   paidAt?: string;
-  /** The buyer ticked "Send me offers" at checkout (consent for offers by SMS). */
+  /** Typed by the buyer if they wanted to. For the platform only, like the phone. */
+  email?: string;
+  /** The buyer ticked "Send me offers" at checkout (consent for offers by SMS, WhatsApp or email). */
   marketingOptIn?: boolean;
   /** Which payment account the money went into ("Main account", "Site …", "Router …"). */
   paidTo?: string;
@@ -734,7 +738,7 @@ type Root = {
   version: 2;
   /** Platform settings the super admin controls. */
   platform: {
-    signupOpen: boolean; ownersGroupLink?: string; installersGroupLink?: string; agentsGroupLink?: string; clientsGroupLink?: string;
+    signupOpen: boolean; ownersGroupLink?: string; installersGroupLink?: string; agentsGroupLink?: string;
     /** Who was texted a WhatsApp group link, by "<kind>:<phone key>" (groupInvites.ts). */
     groupInvites?: Record<string, { at: string; link: string }>;
     /** Account keys pasted by the super admin, encrypted (vault.ts). */
@@ -762,6 +766,8 @@ type Root = {
     textBuyersOff?: boolean;
     /** Texts to business owners the platform does not send (ownerTexts.ts). Missing = all are sent. */
     ownerTextsOff?: string[];
+    /** The super admin's own words for a router or an access point that is off (ownerTexts.ts). Missing = the first wording. */
+    alertWords?: { router?: string; ap?: string };
     /** SMS sold to businesses that have no SMS company of their own. */
     smsBundles?: { id: string; sms: number; price: number }[];
     /** WhatsApp through Arkesel KOVA IQ (see whatsappSend.ts); the token is in the vault. */

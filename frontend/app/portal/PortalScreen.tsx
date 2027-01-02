@@ -498,6 +498,8 @@ function BuyForm({
   plans,
   offersOptIn,
   onOffersOptInChange,
+  email,
+  onEmailChange,
   payMethod,
   onPayMethodChange,
   autoRenew,
@@ -510,6 +512,8 @@ function BuyForm({
   onAutoRenewChange: (value: boolean) => void;
   offersOptIn: boolean;
   onOffersOptInChange: (value: boolean) => void;
+  email: string;
+  onEmailChange: (value: string) => void;
   selectedPackageId: string;
   buyerType: BuyerType;
   recipientPhone: string;
@@ -674,6 +678,11 @@ function BuyForm({
             )}
           </span>
         </label>
+
+        <label className="mt-5 block">
+          <span className="mb-2 block text-sm font-bold text-link">Email <span className="font-normal text-muted">(optional)</span></span>
+          <input type="email" inputMode="email" autoComplete="email" maxLength={120} value={email} onChange={(e) => onEmailChange(e.target.value)} placeholder="you@example.com" data-testid="buy-email" className="w-full rounded-xl border border-line-strong bg-surface px-4 py-3.5 text-base text-link outline-none transition placeholder:text-faint focus:border-focus focus:ring-4 focus:ring-blue-100" />
+        </label>
       </div>
 
       {autoRenew !== null && buyerType === "self" && <AutoRenewTick checked={autoRenew} onChange={onAutoRenewChange} />}
@@ -706,7 +715,7 @@ function BuyForm({
 
       <label data-testid="offers-optin" className="flex cursor-pointer items-start gap-2 text-xs text-ink-2">
         <input type="checkbox" checked={offersOptIn} onChange={(e) => onOffersOptInChange(e.target.checked)} className="mt-0.5 h-4 w-4 accent-focus" />
-        <span>Send me offers and the WhatsApp group link by SMS. Stop any time.</span>
+        <span>Send me offers by SMS, WhatsApp or email. Stop any time.</span>
       </label>
     </div>
   );
@@ -1512,6 +1521,7 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
 
   const [deviceMac, setDeviceMac] = useState("");
   const [offersOptIn, setOffersOptIn] = useState(false);
+  const [buyerEmail, setBuyerEmail] = useState("");
 
   const [
     recipientPhone,
@@ -2112,6 +2122,7 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
           deviceMac: buyerType === "device" ? deviceMac : undefined,
           routerIp: portalRouterIp,
           marketingOptIn: offersOptIn,
+          email: buyerEmail.trim() || undefined,
           autoRenew: buyerType === "self" && autoRenewOffered && autoRenew,
           method: payCountry() ? detectedPaymentNetworkId : undefined,
         }),
@@ -2587,6 +2598,8 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
               allowDevice={design?.buyForDevice !== false}
               offersOptIn={offersOptIn}
               onOffersOptInChange={setOffersOptIn}
+              email={buyerEmail}
+              onEmailChange={setBuyerEmail}
               deviceMac={deviceMac}
               onDeviceMacChange={setDeviceMac}
               error={purchaseError}

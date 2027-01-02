@@ -493,7 +493,7 @@ export function setPlace(router: RouterRow, macRaw: unknown, change: Record<stri
   if ("name" in change) p.name = text(String(change.name ?? ""), 60) || undefined;
   if ("kind" in change) p.kind = KINDS.find((k) => k === change.kind);
   if ("hidden" in change) p.hidden = change.hidden === true || undefined;
-  if ("alert" in change) p.alert = change.alert === true || undefined;
+  if ("alert" in change) p.alert = change.alert === true ? true : map.devices.find((d) => d.mac === mac)?.kind === "ap" ? false : undefined;
   if (("ignore" in change || "allow" in change) && !foundOn()) return "This is not available yet.";
   if ("ignore" in change) p.ignore = change.ignore === true || undefined;
   if ("allow" in change) {

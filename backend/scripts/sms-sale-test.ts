@@ -146,7 +146,7 @@ const settle = () => new Promise((r) => setTimeout(r, 30));
   await settle();
   check("a new learner is texted", reg.status === 200 && /Hi Yaw, .*learning account/.test(texts.at(-1)!.text) && texts.at(-1)!.to === "233244000004", texts.at(-1));
   await G.welcomeAccount("owner", { phone: "0244000005", email: "", name: "Kojo evil.com", business: "K Net" });
-  check("a new business owner is texted", /Welcome to HotspotPro, Kojo!/.test(texts.at(-1)!.text));
+  check("a new business owner is texted", /Congratulations Kojo! Your HotspotPro business account is created/.test(texts.at(-1)!.text));
   const n1 = texts.length;
   await G.welcomeAccount("agent", { phone: "0244000006", email: "", name: "Ag", business: "K Net" });
   await post(conn, { action: "welcome", kind: "learner", sms: false, email: false, text: "Hello {name}" });

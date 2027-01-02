@@ -2,7 +2,7 @@
 //
 // WhatsApp does not let an app put someone into a group: the person joins with the group's link. So each
 // group has an invite link, and HotspotPro hands it to the right people automatically.
-//   Platform groups (super admin): business owners, installers, WiFi clients (everyone who buys online).
+//   Platform groups (super admin): business owners, installers, agents. People who buy WiFi online join no group.
 //   Business group (each business): its agents only.
 //
 // Customer contacts (the numbers typed when buying online) are for the super admin only: the platform's
@@ -29,15 +29,17 @@ export function businessGroups(): BusinessGroups {
 }
 
 /** The platform's group links (super admin). New accounts are texted theirs: see groupInvites.ts. */
-export function platformGroups(): { owners: string; installers: string; clients: string } {
+export function platformGroups(): { owners: string; installers: string } {
   const p = platformSettings();
-  return { owners: cleanGroupLink(p.ownersGroupLink), installers: cleanGroupLink(p.installersGroupLink), clients: cleanGroupLink(p.clientsGroupLink) };
+  return { owners: cleanGroupLink(p.ownersGroupLink), installers: cleanGroupLink(p.installersGroupLink) };
 }
 
 // ---------- customer contacts ----------
 
 export type Contact = {
   phone: string;
+  /** The last one they typed when buying ("" = none). */
+  email: string;
   /** "buyer": paid with this number; "recipient": someone bought for this number; or both. */
   roles: ("buyer" | "recipient")[];
   purchases: number;
@@ -70,13 +72,14 @@ export function customerContacts(): Contact[] {
   const offers = (getState("offerLog")?.value ?? {}) as Record<string, string>;
   const optOuts = (getState("offerOptOuts")?.value ?? {}) as Record<string, string>;
   const map = new Map<string, Contact>();
-  const touch = (phone: string | null | undefined, role: "buyer" | "recipient", p: { amount: number; createdAt: string; packageName: string; marketingOptIn?: boolean; routerIp: string | null; voucherCode?: string }) => {
+  const touch = (phone: string | null | undefined, role: "buyer" | "recipient", p: { amount: number; createdAt: string; packageName: string; marketingOptIn?: boolean; email?: string; routerIp: string | null; voucherCode?: string }) => {
     if (!phone || digits(phone).length < 9) return;
     const key = phoneKey(phone);
-    const c: Contact = map.get(key) ?? { phone: phone.trim(), roles: [], purchases: 0, spent: 0, firstAt: p.createdAt, lastAt: p.createdAt, lastPackage: p.packageName, optIn: false, lastOfferAt: offers[key] ?? null, routerIp: p.routerIp, routerName: "", siteId: null, siteName: "", lastVoucher: p.voucherCode ?? "" };
+    const c: Contact = map.get(key) ?? { phone: phone.trim(), email: "", roles: [], purchases: 0, spent: 0, firstAt: p.createdAt, lastAt: p.createdAt, lastPackage: p.packageName, optIn: false, lastOfferAt: offers[key] ?? null, routerIp: p.routerIp, routerName: "", siteId: null, siteName: "", lastVoucher: p.voucherCode ?? "" };
     if (!c.roles.includes(role)) c.roles.push(role);
     c.purchases += 1;
     if (role === "buyer") c.spent = Math.round((c.spent + p.amount) * 100) / 100;
+    if (role === "buyer" && p.email && (!c.email || p.createdAt >= c.lastAt)) c.email = p.email;
     if (p.createdAt < c.firstAt) c.firstAt = p.createdAt;
     if (p.createdAt >= c.lastAt) {
       c.lastAt = p.createdAt;

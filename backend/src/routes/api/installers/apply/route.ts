@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { listAccounts } from "@/server/store";
 import { clientIp, limited } from "@/server/limit";
+import { welcomeAccount } from "@/server/groupInvites";
+import { toInternational } from "@/server/sms";
 import { applyAsInstaller, GHANA_REGIONS, INSTALLER_BRANDS, myInstallerApp } from "@/server/certifiedInstallers";
 
 // Signed-in account owners apply to be listed as a certified installer (Client Sites → Certified installer).
@@ -35,5 +37,8 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const result = applyAsInstaller(session.sub, body);
   if ("error" in result) return NextResponse.json({ message: result.error }, { status: 400 });
+  const mine = myInstallerApp(session.sub);
+  // Inside their business, so a number without a country code gets their own country's.
+  if (mine) void welcomeAccount("applicant", { phone: `+${toInternational(mine.phone)}`, email: mine.email ?? "", name: mine.name, business: mine.business ?? "" }).catch(() => undefined);
   return NextResponse.json(result);
 }

@@ -6,7 +6,7 @@ import type { Session } from "./auth";
 import { currentTenantId, getTenant, listAccounts, platformSettings, setPlatformSettings } from "./store";
 
 /** Every switchable feature. Keep in step with frontend/components/dashboard/shared/features.ts. */
-export const FEATURE_KEYS = ["virtual-gateway", "analysis", "marketing", "client-sites", "isp-subscription", "arkesel-sms", "network-map", "tplink-cudy", "found-aps", "ip-binding", "rewards", "voucher-move", "running-out", "device-page", "slow-down", "more-sms", "buy-sms", "invoices", "portal-ads"] as const;
+export const FEATURE_KEYS = ["virtual-gateway", "analysis", "marketing", "client-sites", "isp-subscription", "arkesel-sms", "network-map", "tplink-cudy", "found-aps", "ip-binding", "rewards", "voucher-move", "running-out", "device-page", "slow-down", "more-sms", "buy-sms", "invoices", "portal-ads", "buyer-sms"] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
 export type FeatureState = {
@@ -20,7 +20,7 @@ export type FeatureState = {
 };
 
 /** Released with the update itself. The switch on the New features page still turns it off and on afterwards. */
-const RELEASED_BY_UPDATE: Partial<Record<FeatureKey, string>> = { "network-map": "2026-12-23T15:00:00.000Z", "ip-binding": "2026-12-24T14:00:00.000Z", "device-page": "2026-12-27T12:32:00.000Z", invoices: "2026-12-29T21:53:00.000Z", "portal-ads": "2026-12-29T22:01:00.000Z", "client-sites": "2026-12-29T22:01:00.000Z" };
+const RELEASED_BY_UPDATE: Partial<Record<FeatureKey, string>> = { "network-map": "2026-12-23T15:00:00.000Z", "ip-binding": "2026-12-24T14:00:00.000Z", "device-page": "2026-12-27T12:32:00.000Z", invoices: "2026-12-29T21:53:00.000Z", "portal-ads": "2026-12-29T22:01:00.000Z", "client-sites": "2026-12-29T22:01:00.000Z", "buyer-sms": "2027-01-02T16:00:00.000Z" };
 
 export function featureStates(): Record<FeatureKey, FeatureState> {
   const saved = platformSettings().features ?? {};

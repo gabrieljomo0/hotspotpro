@@ -26,7 +26,7 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-1 pl-5">
           <li>Account details: name, business name, email address, phone and WhatsApp number, and a scrambled (hashed) password. We never store your password in readable form.</li>
           <li>Business data you add: routers, packages, vouchers, agents, sales and settings.</li>
-          <li>WiFi customer data: phone number used to pay, device (MAC) address, the package bought, and when and how much it was used.</li>
+          <li>WiFi customer data: phone number used to pay, email if they typed one, device (MAC) address, the package bought, and when and how much it was used.</li>
           <li>When you ask for a hotspot estimate or order from the shop: your name, phone number, place and, only if you press &quot;Use my location&quot;, your phone&apos;s location. We use it to prepare the estimate and to reach you.</li>
           <li>Payment records: amount, reference and status. Card and Mobile Money details are handled by the payment provider (Paystack or Hubtel); we do not see or store full card numbers or Mobile Money PINs.</li>
           <li>Technical data: IP address, browser type and sign-in times, used to keep accounts secure.</li>
@@ -37,10 +37,10 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-1 pl-5">
           <li>To run the service: sign you in, connect your routers, sell vouchers and give customers internet access.</li>
           <li>To take payments for subscriptions and for WiFi packages.</li>
-          <li>To send messages you ask for or need: sign-in links, password resets, receipts, alerts and voucher codes by SMS, email or WhatsApp.</li>
+          <li>To send messages you ask for or need: sign-in links, password resets, receipts, alerts and voucher codes by SMS, email or WhatsApp. Offers go only to WiFi customers who ticked that they want them.</li>
           <li>To help you when you ask for support, and to prevent fraud and abuse.</li>
         </ul>
-        <p>We do not sell personal data, and we do not use it for advertising.</p>
+        <p>We do not sell personal data or give it to advertisers.</p>
       </LegalSection>
 
       <LegalSection title="Who we share it with">

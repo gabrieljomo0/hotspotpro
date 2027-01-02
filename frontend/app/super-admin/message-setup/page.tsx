@@ -28,7 +28,7 @@ const GATEWAYS: Record<string, { name: string; key: string; user?: string; where
   pandora: { name: "Pandora SMS (Uganda)", key: "Password", user: "Username", where: "Use the username and password of your Pandora SMS account. It texts MTN and Airtel numbers in Uganda." },
   julysms: { name: "JulySMS (Uganda)", key: "Client secret", user: "Client ID", where: "Sign in at julysms.com and copy the Client ID and Client secret. JulySMS chooses the sender name itself." },
 };
-const WHO: Record<Kind, string> = { owner: "New business owners", agent: "New agents", installer: "New installers", learner: "New learners", customer: "New shop customers" };
+const WHO: Record<Kind, string> = { owner: "New business owners", agent: "New agents", installer: "New installers", applicant: "People who apply as an installer", learner: "New learners", customer: "New shop customers" };
 const label = "block text-xs font-semibold text-ink-2";
 
 function SmsCard({ data, reload }: { data: Connections; reload: () => Promise<void> }) {
@@ -51,6 +51,12 @@ function SmsCard({ data, reload }: { data: Connections; reload: () => Promise<vo
 
   return (
     <Card title="SMS account" action={<Badge tone={working ? "green" : "amber"}>{working ? `Sending with ${GATEWAYS[sms.gateway]?.name}` : "Off"}</Badge>}>
+      {!working && last4 && gateway === sms.gateway && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="sms-off">
+          <span className="min-w-0 flex-1"><b>Texts are switched off.</b> Your {g.name} account is saved, but nobody gets any text until you switch it on.</span>
+          <button type="button" disabled={busy} className={primaryButton} data-testid="sms-switch-on" onClick={() => void run({ action: "sms", gateway, key: "", username, senderId, enabled: true }, "On. Send yourself a test now.").then((ok) => { if (ok) setEnabled(true); })}>Switch on</button>
+        </div>
+      )}
       <form onSubmit={save} className="space-y-4">
         <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className={label}>
@@ -167,6 +173,28 @@ function WelcomeBox({ kind, data, reload }: { kind: Kind; data: Connections; rel
   );
 }
 
+/** The super admin's own words for something that is off. */
+function WordsBox({ kind, data, reload }: { kind: "router" | "ap"; data: Connections; reload: () => Promise<void> }) {
+  const saved = data.ownerTexts.words[kind], first = data.ownerTexts.words.first[kind];
+  const [text, setText] = useState(saved);
+  const { busy, note, run } = useAction(reload);
+  const what = kind === "ap" ? "an access point is off" : "a router is off";
+  return (
+    <div className="min-w-0" data-testid={`words-${kind}`}>
+      <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-ink">
+        Words when {what}
+        <InfoTip label={`Words when ${what}`}>{"{name}"} becomes the name of the {kind === "ap" ? "access point and {router} the router it is on" : "router and {time} when it was last heard"}.</InfoTip>
+      </p>
+      <textarea value={text} maxLength={200} rows={3} onChange={(e) => setText(e.target.value)} aria-label={`Message when ${what}`} className={inputClass} />
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <button type="button" disabled={busy || text.trim() === saved} className={primaryButton} onClick={() => void run({ action: "alert-words", kind, text }, "Saved.")}>Save</button>
+        {text !== first && <button type="button" className="text-xs font-semibold text-muted underline" onClick={() => setText(first)}>Use the first wording</button>}
+        {note && <span className="text-sm font-semibold text-ink" role="status">{note}</span>}
+      </div>
+    </div>
+  );
+}
+
 function OwnersCard({ data, reload }: { data: Connections; reload: () => Promise<void> }) {
   const { busy, note, run } = useAction(reload);
   return (
@@ -192,6 +220,10 @@ function OwnersCard({ data, reload }: { data: Connections; reload: () => Promise
         ))}
       </div>
       {note && <p className="mt-3 text-sm font-semibold text-ink" role="status">{note}</p>}
+      <div className="mt-5 grid gap-6 md:grid-cols-2">
+        <WordsBox kind="router" data={data} reload={reload} />
+        <WordsBox kind="ap" data={data} reload={reload} />
+      </div>
     </Card>
   );
 }
@@ -205,7 +237,7 @@ function BuyersCard({ data, reload }: { data: Connections; reload: () => Promise
         <Toggle on={data.textBuyers} onChange={(on) => !busy && void run({ action: "text-buyers", on }, on ? "On. Buyers get their code from your account." : "Off. Buyers only get a text from a business that has its own SMS.")} label="Send the voucher code to online buyers" testId="text-buyers" />
         <span className="font-semibold text-ink">Send the voucher code to online buyers</span>
         <InfoTip label="Who pays for these texts">
-          When someone buys a voucher online, the code goes to their phone. If the business has its own SMS company switched on, that one is used. If not, the code goes from your account.
+          When someone buys a voucher online, the code goes to their phone. If the business has its own SMS company switched on, that one is used. If not, the code goes from your account. A business can write its own words and ask for its own sender name: those come to Requests.
           Every other text a business sends its customers needs its own SMS company, or SMS it bought from you.
         </InfoTip>
         {data.textBuyers && !smsReady && <span className="text-xs text-muted">Waiting for the SMS account above.</span>}

@@ -137,7 +137,7 @@ function DeviceSettings({ device: d, map, save, busy }: { device: MapDevice; map
         <label className="flex h-9 cursor-pointer items-center gap-2 text-sm text-ink">
           <input type="checkbox" checked={d.alert} disabled={busy} data-testid="map-alert" onChange={(e) => save({ alert: e.target.checked })} className="h-4 w-4 accent-current" />
           Text and email
-          <InfoTip label="Who is told" align="right">Goes to the same phones and emails as &quot;router offline&quot; (Settings → SMS), after it has been off for three minutes. It is always written in Activity, with this on or off.</InfoTip>
+          <InfoTip label="Who is told" align="right">Goes to the same phones and emails as &quot;router offline&quot; (Settings → SMS), after it has been off for three minutes. Access points start with this on. It is always written in Activity, with this on or off.</InfoTip>
         </label>
       </div>
       {map.canAllow && (

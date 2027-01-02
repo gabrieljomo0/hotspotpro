@@ -13,6 +13,7 @@ import { currentTenantId, getState, getTenant, listAccounts, platformSettings, s
 
 export const OWNER_TEXTS = [
   { key: "routers", label: "A router goes off", about: "And when it comes back on" },
+  { key: "aps", label: "An access point goes off", about: "And when it comes back on" },
   { key: "routerAdded", label: "A router is connected", about: "The first time a new router checks in" },
   { key: "packages", label: "A package is created", about: "Also when an admin of the business makes it" },
   { key: "stock", label: "Vouchers are finishing", about: "A package is running low or sold out" },
@@ -20,6 +21,7 @@ export const OWNER_TEXTS = [
   { key: "feedback", label: "A customer sends feedback", about: "From the WiFi login page" },
   { key: "unused", label: "Old vouchers will be deleted", about: "Not used for 3 months" },
   { key: "subscription", label: "The subscription is ending", about: "3 days before, and when the login page locks" },
+  { key: "senderName", label: "The SMS name is answered", about: "Your sender name is ready, or was not accepted" },
   { key: "password", label: "The password is changed", about: "So a stranger cannot do it unseen" },
 ] as const;
 export type OwnerText = (typeof OWNER_TEXTS)[number]["key"];
@@ -34,7 +36,7 @@ const offHere = () => ((getState(STATE)?.value as { off?: string[] } | undefined
 const notify = () => (getState("notificationSettings")?.value ?? {}) as Notify;
 export const platformSends = (key: OwnerText) => !(platformSettings().ownerTextsOff ?? []).includes(key);
 /** "A router goes off" is the switch of the card with the same name. */
-const wanted = (key: OwnerText) => (key === "routers" ? notify().mikrotikStatusEnabled !== false : !offHere().includes(key));
+export const wanted = (key: OwnerText) => (key === "routers" ? notify().mikrotikStatusEnabled !== false : !offHere().includes(key));
 
 /** The owner's own number; without one, the first number that is told about routers. */
 export function ownerPhone(): string {
@@ -119,6 +121,23 @@ export const ownerTextsView = () => ({
 export function setOwnerText(key: OwnerText, on: boolean, by: string) {
   const off = offHere().filter((k) => k !== key);
   setState(STATE, { off: on ? off : [...off, key] }, by);
+}
+
+/** The words for something that is off. The super admin can write their own (Message setup). */
+export const ALERT_WORDS = {
+  router: "HotspotPro: {name} is OFFLINE (no check-in since {time} UTC). Customers there may have no internet. Check its power and internet.",
+  ap: "HotspotPro: access point {name} on {router} is OFF. Check its power and cable.",
+};
+export type AlertWord = keyof typeof ALERT_WORDS;
+export const alertWord = (kind: AlertWord, values: Record<string, string>) =>
+  (platformSettings().alertWords?.[kind] || ALERT_WORDS[kind]).replace(/\{(\w+)\}/g, (all, k: string) => values[k] ?? all);
+export const alertWordsView = () => ({ router: platformSettings().alertWords?.router || ALERT_WORDS.router, ap: platformSettings().alertWords?.ap || ALERT_WORDS.ap, first: ALERT_WORDS });
+/** Empty or the first wording = back to the first wording. */
+export function setAlertWord(kind: AlertWord, text: string): string | null {
+  const clean = text.replace(/\s+/g, " ").trim().slice(0, 200);
+  if (clean && !clean.includes("{name}")) return "Keep {name} in the message: it becomes the name of the router or access point.";
+  setPlatformSettings({ alertWords: { ...platformSettings().alertWords, [kind]: clean && clean !== ALERT_WORDS[kind] ? clean : undefined } });
+  return null;
 }
 
 /** Super admin → Message setup. */

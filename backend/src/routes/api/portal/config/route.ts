@@ -1,4 +1,3 @@
-import { platformGroups } from "@/server/community";
 import { region } from "@/server/region";
 import { NextResponse } from "next/server";
 import { lockedContact } from "@/server/supportContact";
@@ -92,7 +91,6 @@ export async function GET(request: Request) {
   const place = region();
   return NextResponse.json({
     currency: { code: place.currency, symbol: place.symbol },
-    customersGroupLink: platformGroups().clients || null,
     routerIp,
     cloud,
     packages,

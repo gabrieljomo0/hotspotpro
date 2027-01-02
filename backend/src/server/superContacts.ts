@@ -1,7 +1,7 @@
 // Super admin -> Messages: the people on the platform and how to reach them.
 //   Account holders: business owners who created an account (name, email, phone, WhatsApp).
 //   Installers: installers added by businesses.
-//   WiFi clients: everyone who bought a voucher online at any business (their Mobile Money number).
+//   WiFi clients: everyone who bought a voucher online at any business (their Mobile Money number, and email if they typed one).
 // Texts go through the super admin's own SMS gateway. WiFi clients only get texts if they ticked
 // "Send me offers" when buying (data-protection law).
 
@@ -13,7 +13,7 @@ import { addAudit, getState, listAccounts, listTenants, platformSettings, withTe
 
 export type Holder = { name: string; email: string; phone: string; business: string; tenantId: string; createdAt: string };
 export type InstallerRow = { name: string; email: string; phone: string; business: string; tenantId: string };
-export type ClientRow = { phone: string; business: string; tenantId: string; purchases: number; lastAt: string; optIn: boolean };
+export type ClientRow = { phone: string; email: string; business: string; tenantId: string; purchases: number; lastAt: string; optIn: boolean };
 
 export function platformContacts() {
   const tenants = listTenants();
@@ -28,7 +28,7 @@ export function platformContacts() {
       if (Array.isArray(rows))
         for (const r of rows as Record<string, unknown>[])
           installers.push({ name: String(r.name ?? ""), email: String(r.email ?? ""), phone: String(r.phone ?? ""), business: t.name, tenantId: t.id });
-      for (const c of customerContacts()) clients.push({ phone: c.phone, business: t.name, tenantId: t.id, purchases: c.purchases, lastAt: c.lastAt, optIn: c.optIn });
+      for (const c of customerContacts()) clients.push({ phone: c.phone, email: c.email, business: t.name, tenantId: t.id, purchases: c.purchases, lastAt: c.lastAt, optIn: c.optIn });
     });
   }
   holders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -39,10 +39,10 @@ export function platformContacts() {
 
 export type Audience = "holders" | "agents" | "installers" | "clients";
 
-/** Email an audience (or only the addresses given). WiFi clients have no email on file. */
+/** Email an audience (or only the addresses given). WiFi clients: only those who typed one and agreed to offers. */
 export async function emailAudience(audience: Audience, subject: string, message: string, by: string, only?: string[]) {
   const all = platformContacts();
-  const rows = audience === "holders" ? all.holders : audience === "agents" ? all.agents : audience === "installers" ? all.installers : [];
+  const rows = audience === "holders" ? all.holders : audience === "agents" ? all.agents : audience === "installers" ? all.installers : all.clients.filter((c) => c.optIn);
   // An empty list means nobody was chosen, never everybody.
   const wanted = only ? new Set(only.map((e) => e.trim().toLowerCase())) : null;
   const list = [...new Set(rows.map((r) => r.email.trim().toLowerCase()))].filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && (!wanted || wanted.has(e))).slice(0, 1000);

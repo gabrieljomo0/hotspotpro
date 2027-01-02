@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { aiKeyOnServer, aiSupportConfigured, askAiSupport, checkAiKey } from "@/server/aiSupport";
 import { verifyPassword, type Session } from "@/server/auth";
 import { billingCurrency, monthlyPrice, monthlyPriceChosen, paystackEnabled, paystackKey, setMonthlyPrice } from "@/server/billing";
-import { inviteLinks, WELCOME_KINDS, WELCOME_TEXT, welcomeSettings } from "@/server/groupInvites";
+import { groupKind, inviteLinks, WELCOME_KINDS, WELCOME_TEXT, welcomeSettings } from "@/server/groupInvites";
 import { EXTRAS, pricing, setPricing } from "@/server/pricing";
 import { limited } from "@/server/limit";
 import { mailConfig, sendMailDetailed } from "@/server/mail";
@@ -11,7 +11,7 @@ import { checkPaystackKey } from "@/server/payments";
 import { SMS_GATEWAYS, arkeselBalance, senderMax, sendSms, type SmsSettings } from "@/server/sms";
 import { giveSms, saveSmsBundles, smsBundles, smsHolders } from "@/server/smsCredit";
 import { ORG_ID, saveWhatsApp, sendWhatsApp, whatsappInboxes, whatsappSettings, whatsappTemplates, WHATSAPP_USES, type WhatsAppUse } from "@/server/whatsappSend";
-import { isOwnerText, PLATFORM_DAILY, platformTextsView, setPlatformText } from "@/server/ownerTexts";
+import { alertWordsView, isOwnerText, PLATFORM_DAILY, platformTextsView, setPlatformText, setAlertWord } from "@/server/ownerTexts";
 import { saveShopPay, shopPay } from "@/server/shop";
 import { siteView } from "@/server/siteSettings";
 import { addAudit, getState, listAccounts, listTenants, platformSettings, setPlatformSettings, setState, withTenant } from "@/server/store";
@@ -34,8 +34,8 @@ function smsSettings(): SmsSettings {
 
 /** Which kinds of account have a WhatsApp group link. Learners and shop customers have no group. */
 function inviteGroups() {
-  const links: Record<string, string> = inviteLinks();
-  return Object.fromEntries(WELCOME_KINDS.map((k) => [k, k in links ? !!links[k] : null]));
+  const links = inviteLinks();
+  return Object.fromEntries(WELCOME_KINDS.map((k) => { const g = groupKind(k); return [k, g ? !!links[g] : null]; }));
 }
 
 function view() {
@@ -64,7 +64,7 @@ function view() {
     groups: inviteGroups(),
     // Who the platform texts besides new accounts, and the SMS it sells to businesses.
     textBuyers: !platformSettings().textBuyersOff,
-    ownerTexts: { daily: PLATFORM_DAILY, texts: platformTextsView() },
+    ownerTexts: { daily: PLATFORM_DAILY, texts: platformTextsView(), words: alertWordsView() },
     smsSale: { bundles: smsBundles(), holders: smsHolders(), currency: billingCurrency(), businesses: listTenants().filter((t) => t.id !== superAccount()?.tenantId).map((t) => ({ id: t.id, name: t.name })) },
     whatsapp: { ...keyInfo("whatsapp", false), ...whatsappSettings(), uses: WHATSAPP_USES },
   };
@@ -277,6 +277,14 @@ export async function POST(request: Request) {
       setPlatformText(body.key, body.on === true);
       log(`switched the text to business owners "${body.key}" ${body.on === true ? "on" : "off"}`);
       break;
+    case "alert-words": {
+      const kind = (["router", "ap"] as const).find((k) => k === body.kind);
+      if (!kind) return fail("Unknown text.");
+      const no = setAlertWord(kind, text("text", 400));
+      if (no) return fail(no);
+      log(`changed the text sent when ${kind === "ap" ? "an access point" : "a router"} goes off`);
+      break;
+    }
     case "sms-bundles": {
       const r = saveSmsBundles(body.bundles);
       if ("error" in r) return fail(r.error);

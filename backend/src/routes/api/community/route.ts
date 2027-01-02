@@ -4,7 +4,7 @@ import { businessGroups, cleanGroupLink, platformGroups } from "@/server/communi
 import { getState, setState } from "@/server/store";
 
 // The WhatsApp groups for the person signed in:
-//   owner  -> the business owners' group (platform) and their own business's groups (to manage)
+//   owner  -> the business owners' group (platform; the installers' group when there is none) and their own business's groups (to manage)
 //   agent  -> their business's agents group
 //   installer -> the installers' group (platform)
 export async function GET(request: Request) {
@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   if (!session) return NextResponse.json({ message: "Sign in first." }, { status: 401 });
   const platform = platformGroups();
   const business = businessGroups();
-  if (session.role === "admin") return NextResponse.json({ join: platform.owners || null, business });
+  if (session.role === "admin") return NextResponse.json({ join: platform.owners || platform.installers || null, business });
   if (session.role === "agent") return NextResponse.json({ join: business.agents || null });
   return NextResponse.json({ join: platform.installers || null });
 }

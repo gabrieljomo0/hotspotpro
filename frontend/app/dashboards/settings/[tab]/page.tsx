@@ -10,6 +10,7 @@ import { PaymentSettingsPanel } from "@/components/dashboard/settings/PaymentSet
 import { SecuritySettingsPanel } from "@/components/dashboard/settings/SecuritySettingsPanel";
 import { WebAddressCard } from "@/components/dashboard/settings/WebAddressCard";
 import { NotificationsSettingsPanel } from "@/components/dashboard/settings/NotificationsSettingsPanel";
+import { BuyerSmsCard } from "@/components/dashboard/settings/BuyerSmsCard";
 import { OwnerTextsCard } from "@/components/dashboard/settings/OwnerTextsCard";
 import { AlertsSettingsPanel } from "@/components/dashboard/settings/AlertsSettingsPanel";
 import { VoucherCleanupSettingsPanel } from "@/components/dashboard/settings/VoucherCleanupSettingsPanel";
@@ -48,6 +49,7 @@ export default function SettingsTabPage({
         <SmsSettingsPanel
           middle={
             <>
+              <BuyerSmsCard />
               <NotificationsSettingsPanel />
               <OwnerTextsCard />
               <AlertsSettingsPanel />

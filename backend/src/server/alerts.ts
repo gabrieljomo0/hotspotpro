@@ -9,7 +9,7 @@
 import { syncRouterPresenceFromBeats } from "./control";
 import { sendMail } from "./mail";
 import { sendSms } from "./sms";
-import { checkSubscriptionTexts, ownerPhone, said, tellOwner, textOwner } from "./ownerTexts";
+import { alertWord, checkSubscriptionTexts, ownerPhone, said, tellOwner, textOwner, wanted } from "./ownerTexts";
 import { platformTenant } from "./sms";
 import { addAudit, beatOf, currentTenantId, forEachTenant, getState, listTenants, pruneOrphanRouterRecords, setState, withTenant } from "./store";
 import { logActivity } from "./packages";
@@ -45,11 +45,12 @@ function agentPhonesFor(row: Row): string[] {
 
 const split = (text: string | undefined) => (text ?? "").split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
 
-function contactsFor(row: Row): { phones: string[]; emails: string[] } | null {
+/** `always`: for something with a switch of its own (access points), also when texts about routers are off. */
+function contactsFor(row: Row, always = false): { phones: string[]; emails: string[] } | null {
   const own = { phones: (row.notificationPhones ?? []).filter(Boolean), emails: (row.notificationEmails ?? []).filter(Boolean) };
   if (own.phones.length || own.emails.length) return own;
   const account = (getState("notificationSettings")?.value ?? {}) as Notify;
-  if (account.mikrotikStatusEnabled === false) return null;
+  if (account.mikrotikStatusEnabled === false && !always) return null;
   const phones = split(account.mikrotikNotificationPhones);
   const emails = split(account.mikrotikNotificationEmails).filter((e) => e.includes("@"));
   // Nobody chosen: the owner. (The super admin already gets the platform's own message about every router.)
@@ -62,7 +63,7 @@ async function notify(row: Row, offline: boolean, since: string) {
   const name = said((row.name ?? row.ip ?? "A router").split(" (")[0]) || "A router";
   const when = new Date(since).toISOString().slice(11, 16);
   const text = offline
-    ? `HotspotPro: ${name} is OFFLINE (no check-in since ${when} UTC). Customers there may have no internet. Check its power and internet.`
+    ? alertWord("router", { name, time: when })
     : `HotspotPro: ${name} is back ONLINE.`;
   addAudit({ type: offline ? "router-offline" : "router-online", text: `${name} ${offline ? "went offline" : "is back online"}`, actor: "system" });
   const agentPhones = agentPhonesFor(row);
@@ -74,17 +75,18 @@ async function notify(row: Row, offline: boolean, since: string) {
 
 const KIND_NAME: Record<DeviceKind, string> = { ap: "access point", link: "point-to-point link", switch: "switch", router: "router", other: "device" };
 
-/** An access point, link or switch went off or came back (network map). Texted and emailed only where the owner switched that on for the device. */
+/** An access point, link or switch went off or came back (network map). Access points are told about unless that is switched off; the others only where the owner switched it on for the device. */
 async function notifyDevice(c: DeviceChange) {
   const at = (c.router.name ?? c.router.ip ?? "the router").split(" (")[0];
   const what = `${KIND_NAME[c.kind]} ${c.name}`;
   logActivity(`${what[0].toUpperCase()}${what.slice(1)} on ${at}${c.port ? ` (${c.port})` : ""} ${c.off ? "went off" : "is back on"}.`, "Router", c.router.ip);
-  const who = c.alert ? contactsFor(c.router as Row) : null;
+  const ap = c.kind === "ap";
+  const who = c.alert && (!ap || wanted("aps")) ? contactsFor(c.router as Row, ap) : null;
   if (!who) return;
-  const text = c.off
+  const text = c.off && ap ? alertWord("ap", { name: said(c.name) || "without a name", router: `${said(at)}${c.port ? ` (${said(c.port)})` : ""}` }) : c.off
     ? `HotspotPro: ${what} on ${at}${c.port ? `, port ${c.port},` : ""} is OFF. Check its power and cable.`
     : `HotspotPro: ${what} on ${at} is back ON.`;
-  if (who.phones.length) await textOwner("routers", text, who.phones.slice(0, 5));
+  if (who.phones.length) await textOwner(ap ? "aps" : "routers", text, who.phones.slice(0, 5));
   for (const email of who.emails.slice(0, 5)) await sendMail(email, c.off ? `${c.name} is off` : `${c.name} is back on`, text);
 }
 

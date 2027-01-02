@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CreditCard, HandCoins, HardHat, KeyRound, ShieldCheck, ReceiptText, ShoppingBag, Star, Wifi, type LucideIcon } from "lucide-react";
+import { CreditCard, HandCoins, HardHat, KeyRound, MessageSquareText, ShieldCheck, ReceiptText, ShoppingBag, Star, Wifi, type LucideIcon } from "lucide-react";
 
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { newPeriod, selBounds, selLabel, within, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
@@ -15,7 +15,7 @@ import { ListBar } from "../ListBar";
 import { Badge, Card, ContactLinks, Loading, PageInfo, api, dangerButton, primaryButton, quietButton, useApi, when, type Owner } from "../ui";
 
 export type RequestItem = {
-  key: string; kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway" | "password" | "code" | "review"; id: string; reference?: string;
+  key: string; kind: "withdrawal" | "order" | "estimate" | "installer" | "isp" | "gateway" | "password" | "code" | "review" | "sender"; id: string; reference?: string;
   at: string; from: string; tenantId?: string; contact: { name: string; phone: string; whatsapp: string; email: string };
   what: string; detail: string; amount: number | null; currency?: string; waiting: boolean; state: string;
 };
@@ -28,6 +28,7 @@ const KINDS: { id: RequestItem["kind"]; label: string; page: string; open: strin
   { id: "isp", label: "ISP bills", page: "/super-admin/isp", open: "Open ISP bills", icon: ReceiptText },
   { id: "installer", label: "Installers", page: "/super-admin/installers", open: "Open application", icon: HardHat },
   { id: "review", label: "Device reviews", page: "/super-admin/reviews", open: "Open review", icon: Star },
+  { id: "sender", label: "SMS names", page: "", open: "", icon: MessageSquareText },
   { id: "password", label: "Password links", page: "", open: "", icon: KeyRound },
   { id: "code", label: "Payment codes", page: "", open: "", icon: ShieldCheck },
   { id: "gateway", label: "Payment gateways", page: "", open: "", icon: CreditCard },
@@ -104,9 +105,19 @@ export default function RequestsPage() {
     }
   }
 
+  /** Only after the name exists at the SMS company: before that its texts are refused (buyers then get the usual one). */
+  async function approveSender(r: RequestItem) {
+    if (await askConfirm(`Has your SMS company accepted the sender name ${r.id}? Create it there first. After this, people who buy online at ${r.from} get their text from ${r.id}.`, "Yes, approve it"))
+      void run(r, "/api/super/sender-names", "POST", { tenantId: r.tenantId, name: r.id, action: "approve" }, `Approved. Buyers at ${r.from} now get texts from ${r.id}.`);
+  }
+
   function actions(r: RequestItem) {
     const main = (label: string, onClick: () => void) => <button type="button" disabled={!!busy} onClick={onClick} className={`${primaryButton} ${small}`} data-testid="request-main">{label}</button>;
     const no = (label: string, onClick: () => void) => <button type="button" disabled={!!busy} onClick={onClick} className={`${dangerButton} ${small}`}>{label}</button>;
+    const sender = (action: string, done: string) => run(r, "/api/super/sender-names", "POST", { tenantId: r.tenantId, name: r.id, action }, done);
+    if (!r.waiting && r.kind === "sender") return r.state === "Approved"
+      ? no("Stop", async () => { if (await askConfirm(`Stop texts from ${r.id}? Buyers at ${r.from} get the usual text from your own name again.`, "Stop")) void sender("stop", "Stopped."); })
+      : <button type="button" disabled={!!busy} onClick={() => void approveSender(r)} className={`${quietButton} ${small}`}>Approve after all</button>;
     if (!r.waiting) return (r.kind === "gateway" || r.kind === "estimate") && r.state === "Done" ? <button type="button" disabled={!!busy} onClick={() => void tick(r, false)} className={`${quietButton} ${small}`}>Reopen</button> : null;
     const cash = platformMoney(r.amount ?? 0);
     switch (r.kind) {
@@ -125,6 +136,11 @@ export default function RequestsPage() {
         {no("Reject", () => void run(r, "/api/super/reviews", "POST", { action: "reject", id: r.id }, "Rejected. It is not shown."))}
       </>;
       case "isp": return main("I paid the bill", async () => { if (await askConfirm(`Have you paid ${cash} to the provider for ${r.from}? They get an SMS that it is paid.`, "Yes, I paid it")) void run(r, "/api/super/isp", "POST", { action: "forwarded", subId: r.id, reference: r.reference }, `Marked as paid. ${r.from} is told by SMS.`); });
+      case "sender": return <>
+        <button type="button" onClick={() => void navigator.clipboard.writeText(r.id).then(() => setMsg({ ok: true, text: `Copied ${r.id}. Create it at your SMS company, then approve it here.` }))} className={`${quietButton} ${small}`}>Copy name</button>
+        {main("Approve", () => void approveSender(r))}
+        {no("Reject", async () => { if (await askConfirm(`Reject the sender name ${r.id}? ${r.from} is told to choose another one.`, "Reject")) void sender("reject", "Rejected."); })}
+      </>;
       case "password": return main("Send link", () => void sendPasswordLink(r));
       case "code": return main("Send code", () => void sendPasswordLink(r));
       default: return main("Done", () => void tick(r, true));
@@ -133,7 +149,7 @@ export default function RequestsPage() {
 
   return (
     <>
-      <PageInfo>Everything that waits on you, from every page: shop orders, people who want a hotspot set up, owners asking for their referral money, owners who forgot their password, ISP bills to pay on, and installers to approve. Use the button on the row when you have dealt with it. The number beside Requests in the menu is how many are waiting.</PageInfo>
+      <PageInfo>Everything that waits on you, from every page: shop orders, people who want a hotspot set up, owners asking for their referral money, owners who forgot their password, ISP bills to pay on, SMS names to create, and installers to approve. Use the button on the row when you have dealt with it. The number beside Requests in the menu is how many are waiting.</PageInfo>
       <DateBar value={period} onChange={setPeriod} nowMs={nowMs} testId="requests-period">
         <div className="inline-flex rounded-lg border border-line bg-surface p-1" role="tablist">
           {([["waiting", "Waiting"], ["done", "Done"]] as const).map(([id, label]) => (

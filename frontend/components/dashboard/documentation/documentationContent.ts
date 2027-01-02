@@ -639,7 +639,8 @@ export const DOCUMENTATION: DocCategory[] = [
         points: [
           "Alerts in the bell: an agent makes vouchers, an agent is running out, a package is running low, a package is sold out. Each can be switched on or off, limited to one site or router, given a number to warn at, and shown to you, the agent, or both.",
           "When a router goes off: if a router stops checking in for 5 minutes, a text (and email) goes to the phones you set, once, and another when it comes back. Switch on \"Also text the agents on that router\" to tell them too. With no phone set, the owner's own phone gets it.",
-          "Texts to you: a router is connected, a package is created, vouchers are finishing, someone wants to be an agent, a customer sends feedback, old vouchers will be deleted, the subscription is ending, the password is changed. All are on; switch off the ones you do not want. They go out through your own SMS gateway, or HotspotPro sends them for you when you have none.",
+          "Texts to online buyers: write the text people get with their voucher code and choose the name it comes from. A new name is a request: HotspotPro registers it and texts you when it is ready.",
+          "Texts to you: an access point goes off, a router is connected, a package is created, vouchers are finishing, someone wants to be an agent, a customer sends feedback, old vouchers will be deleted, the subscription is ending, the password is changed. All are on; switch off the ones you do not want. They go out through your own SMS gateway, or HotspotPro sends them for you when you have none.",
         ],
       },
     ],

@@ -1,5 +1,5 @@
 // What /api/super/connections answers (Receive payments and Message setup). Keys are never in it.
-export type Kind = "owner" | "agent" | "installer" | "learner" | "customer";
+export type Kind = "owner" | "agent" | "installer" | "applicant" | "learner" | "customer";
 export type WhatsAppUse = "signup" | "welcome" | "voucher";
 export type Welcome = { sms: boolean; email: boolean; text: string };
 type KeyInfo = { connected: boolean; source: "saved" | "server" | null; last4: string; at: string | null };
@@ -32,7 +32,7 @@ export type Connections = {
   groups: Record<Kind, boolean | null>;
   textBuyers: boolean;
   /** Texts to business owners the platform sends when a business has no SMS company of its own. */
-  ownerTexts: { daily: number; texts: { key: string; label: string; about: string; on: boolean }[] };
+  ownerTexts: { daily: number; texts: { key: string; label: string; about: string; on: boolean }[]; /** The words for a router or access point that is off. */ words: { router: string; ap: string; first: { router: string; ap: string } } };
   smsSale: {
     bundles: { id: string; sms: number; price: number }[]; holders: { id: string; name: string; left: number; added: number }[];
     currency: string; businesses: { id: string; name: string }[];

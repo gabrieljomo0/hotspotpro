@@ -15,8 +15,8 @@ import { Badge, Card, Loading, Table, Td, api, inputClass, downloadPdf, intlDigi
 
 type Holder = { name: string; email: string; phone: string; business: string; tenantId: string; createdAt: string };
 type Installer = { name: string; email: string; phone: string; business: string; tenantId: string };
-type Client = { phone: string; business: string; tenantId: string; purchases: number; lastAt: string; optIn: boolean };
-type Data = { holders: Holder[]; agents: Installer[]; installers: Installer[]; clients: Client[]; groups: { owners: string; agents: string; installers: string; clients: string }; emailReady: boolean };
+type Client = { phone: string; email: string; business: string; tenantId: string; purchases: number; lastAt: string; optIn: boolean };
+type Data = { holders: Holder[]; agents: Installer[]; installers: Installer[]; clients: Client[]; groups: { owners: string; agents: string; installers: string }; emailReady: boolean };
 type Audience = "holders" | "agents" | "installers" | "clients";
 
 const LABEL: Record<Audience, string> = { holders: "Account holders", agents: "Agents", installers: "Installers", clients: "WiFi clients" };
@@ -40,16 +40,15 @@ export default function MessagesPage() {
         ? data.holders.map((h, i) => ({ key: `h${i}`, name: h.name, phone: h.phone, email: h.email, business: h.business, extra: `Joined ${when(h.createdAt)}`, ok: true }))
         : audience === "agents" || audience === "installers"
           ? data[audience].map((r, i) => ({ key: `i${i}`, name: r.name, phone: r.phone, email: r.email, business: r.business, extra: "", ok: true }))
-          : data.clients.map((c, i) => ({ key: `c${i}`, name: "", phone: c.phone, email: "", business: c.business, extra: `${c.purchases} purchase${c.purchases === 1 ? "" : "s"} · last ${when(c.lastAt)}`, ok: c.optIn }));
+          : data.clients.map((c, i) => ({ key: `c${i}`, name: "", phone: c.phone, email: c.email, business: c.business, extra: `${c.purchases} purchase${c.purchases === 1 ? "" : "s"} · last ${when(c.lastAt)}`, ok: c.optIn }));
     return list.filter((r) => !q || `${r.name} ${r.phone} ${r.email} ${r.business}`.toLowerCase().includes(q));
   }, [data, audience, query]);
 
   if (!data) return <Loading error={error} />;
 
-  const link = audience === "holders" ? data.groups.owners : data.groups[audience];
-  // WiFi clients leave only a number.
-  const email = by === "email" && audience !== "clients";
-  const emails = [...new Set(rows.map((r) => r.email.trim().toLowerCase()).filter((e) => e.includes("@")))];
+  const link = audience === "holders" ? data.groups.owners || data.groups.installers : audience === "clients" ? "" : data.groups[audience]; // people who buy WiFi join no group
+  const email = by === "email";
+  const emails = [...new Set(rows.filter((r) => r.ok).map((r) => r.email.trim().toLowerCase()).filter((e) => e.includes("@")))];
   const reachable = email ? emails.length : new Set(rows.filter((r) => r.ok).map((r) => intlDigits(r.phone)).filter((p) => p.length >= 9)).size;
 
   async function send() {
@@ -74,7 +73,7 @@ export default function MessagesPage() {
   return (
     <>
       <PageInfo>Reach the people on HotspotPro: account holders (businesses that created an account), agents, installers, and WiFi clients (everyone who bought a voucher
-        online). Texts go through your own SMS account and start with &quot;HotspotPro:&quot;. Connect it, and email, under Message setup.</PageInfo>
+        online, also in the list when they did not agree to messages). The WhatsApp button beside a person opens a chat with the message you wrote. Texts go through your own SMS account and start with &quot;HotspotPro:&quot;. Connect it, and email, under Message setup.</PageInfo>
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {(Object.keys(LABEL) as Audience[]).map((a) => {
@@ -104,15 +103,13 @@ export default function MessagesPage() {
             <p className="text-sm font-bold text-ink">
               {email ? "Email" : "Text"} {query.trim() ? `the ${rows.length} shown` : `all ${LABEL[audience].toLowerCase()}`} ({reachable} with {email ? "an email" : "a number"}{audience === "clients" ? " who agreed to messages" : ""})
             </p>
-            {audience !== "clients" && (
-              <span className="inline-flex overflow-hidden rounded-lg border border-line-strong text-sm font-semibold">
-                {(["sms", "email"] as const).map((x) => (
-                  <button key={x} type="button" aria-pressed={by === x} data-testid={`by-${x}`} onClick={() => { setBy(x); setResult(""); if (x === "sms") setMessage((m) => m.slice(0, 300)); }} className={`px-3 py-1.5 ${by === x ? "bg-primary text-on-primary" : "bg-surface text-ink-2 hover:bg-soft"}`}>
-                    {x === "sms" ? "SMS" : "Email"}
-                  </button>
-                ))}
-              </span>
-            )}
+            <span className="inline-flex overflow-hidden rounded-lg border border-line-strong text-sm font-semibold">
+              {(["sms", "email"] as const).map((x) => (
+                <button key={x} type="button" aria-pressed={by === x} data-testid={`by-${x}`} onClick={() => { setBy(x); setResult(""); if (x === "sms") setMessage((m) => m.slice(0, 300)); }} className={`px-3 py-1.5 ${by === x ? "bg-primary text-on-primary" : "bg-surface text-ink-2 hover:bg-soft"}`}>
+                  {x === "sms" ? "SMS" : "Email"}
+                </button>
+              ))}
+            </span>
             {audience === "holders" && (
               <Link href="/super-admin/announcements" className="ml-auto inline-flex items-center gap-1 text-sm font-semibold text-ink hover:underline">
                 <Megaphone size={14} /> Dashboard notice instead
@@ -133,7 +130,7 @@ export default function MessagesPage() {
               <label className="inline-flex items-center gap-2 text-sm text-ink-2">
                 <input type="checkbox" checked={addLink} onChange={(e) => setAddLink(e.target.checked)} /> Add the WhatsApp group invite link
               </label>
-            ) : (
+            ) : audience !== "clients" && (
               <span className="text-xs text-muted">
                 No WhatsApp group link for {LABEL[audience].toLowerCase()} yet. Add it in <Link href="/super-admin/settings" className="font-semibold underline">Settings</Link>.
               </span>
@@ -158,12 +155,13 @@ export default function MessagesPage() {
       </div>
 
       <Card flush>
-        <Table head={audience === "clients" ? ["Number", "Business", "Purchases", "Messages", ""] : ["Name", "Number", "Email", "Business", ""]} empty={rows.length ? undefined : "No one here yet."}>
+        <Table head={audience === "clients" ? ["Number", "Email", "Business", "Purchases", "Messages", ""] : ["Name", "Number", "Email", "Business", ""]} empty={rows.length ? undefined : "No one here yet."}>
           {rows.map((r) => (
             <tr key={r.key}>
               {audience === "clients" ? (
                 <>
                   <Td className="font-mono font-semibold text-ink">{r.phone}</Td>
+                  <Td>{r.email || "—"}</Td>
                   <Td>{r.business}</Td>
                   <Td>{r.extra}</Td>
                   <Td>{r.ok ? <Badge tone="green">Agreed</Badge> : <Badge tone="grey">No</Badge>}</Td>
@@ -178,7 +176,7 @@ export default function MessagesPage() {
               )}
               <Td>
                 {intlDigits(r.phone) ? (
-                  <a href={`https://wa.me/${intlDigits(r.phone)}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${r.phone}`} className="inline-flex rounded-md border border-line p-1.5 text-ink-2 hover:bg-soft">
+                  <a href={`https://wa.me/${intlDigits(r.phone)}${message.trim() ? `?text=${encodeURIComponent(message.trim())}` : ""}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${r.phone}`} className="inline-flex rounded-md border border-line p-1.5 text-ink-2 hover:bg-soft">
                     <MessageCircle size={14} />
                   </a>
                 ) : null}

@@ -1,4 +1,3 @@
-import { platformGroups } from "./community";
 // A customer buying a package online: create the payment, and — once the
 // money is confirmed — issue the voucher exactly once, record the sale, and
 // text the code.
@@ -15,6 +14,7 @@ import { ownSmsReady, platformTenant, sendSms, toInternational } from "./sms";
 import { sendWhatsApp, whatsappReady, whatsappSettings } from "./whatsappSend";
 import { pourIn, toppedUp, topUpPackages } from "./runningOut";
 import { senderNameFor } from "./senderName";
+import { buyerSmsFor } from "./buyerSms";
 
 const now = () => new Date().toISOString();
 const note = (p: PaymentRecord, text: string) => p.log.push({ at: now(), text });
@@ -31,6 +31,7 @@ export type PurchaseInput = {
   deviceMac?: string;
   routerIp?: string | null;
   origin: string;
+  email?: string;
   /** "Send me offers" ticked at checkout. */
   marketingOptIn?: boolean;
   /** Outside Ghana: how the customer chose to pay (M-PESA, Orange Money, …). */
@@ -90,6 +91,7 @@ export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; 
     recipientPhone: input.recipientPhone?.trim() || null,
     deviceMac: input.deviceMac?.trim() || null,
     commissionRate: rate,
+    ...(input.email ? { email: input.email } : {}),
     marketingOptIn: input.marketingOptIn === true,
     paidTo: account.label,
     ...(target ? { topUpFor: target.code } : {}),
@@ -156,21 +158,28 @@ function businessId() {
 /**
  * The code to someone who just paid online. By the business's own SMS account; when it has none or it does not work, by the
  * platform's (WhatsApp too, when that is connected), so a buyer always gets the code. The super admin can switch the
- * platform's part off; then SMS the business bought are used. The buyer's number is not shown in the business's log.
+ * platform's part off; then SMS the business bought are used. `mine`: the business's own words and approved sender name.
+ * The buyer's number is not shown in the business's log.
  */
-export async function textBuyer(to: string, text: string, whatsapp?: Record<string, string>): Promise<{ ok: boolean; detail: string; platform?: boolean }> {
+export async function textBuyer(to: string, text: string, whatsapp?: Record<string, string>, mine?: { text: string; sender?: string } | null): Promise<{ ok: boolean; detail: string; platform?: boolean }> {
   const hidden = { shownTo: "Online buyer" };
-  const own = ownSmsReady() ? await sendSms(to, text, hidden) : null;
+  const own = ownSmsReady() ? await sendSms(to, mine?.text ?? text, hidden) : null;
   if (own?.ok) return own;
   const platform = platformTenant();
   if (platform && platform !== currentTenantId() && !platformSettings().textBuyersOff) {
     const number = `+${toInternational(to)}`;
     const wa = whatsapp && whatsappReady("voucher") ? await sendWhatsApp("voucher", number, whatsapp) : null;
-    const sms = (!wa?.ok || whatsappSettings().alsoSms) && withTenant(platform, ownSmsReady) ? await withTenant(platform, () => sendSms(number, text)) : null;
+    const sms = (!wa?.ok || whatsappSettings().alsoSms) && withTenant(platform, ownSmsReady) ? await withTenant(platform, async () => {
+      const named = mine?.sender ? await sendSms(number, mine.text, { sender: mine.sender }) : null;
+      // A name the SMS company does not take (any more) must not cost the buyer their code.
+      return named?.ok ? named : sendSms(number, text);
+    }) : null;
     if (wa?.ok) return { ...wa, platform: true };
     if (sms) return { ...sms, platform: true };
   }
-  return own ?? sendSms(to, text, hidden);
+  if (own) return own;
+  const named = mine?.sender ? await sendSms(to, mine.text, { ...hidden, sender: mine.sender }) : null;
+  return named?.ok ? named : sendSms(to, text, hidden);
 }
 
 /** Money confirmed. Safe to call many times — the voucher is issued only once. */
@@ -244,12 +253,12 @@ export function markPaid(id: string, details: { providerTxId?: string; amount?: 
     : deviceMac
     ? `Your ${payment.packageName} is ready for device ${deviceMac}. Code ${code} (only that device). Ref ${payment.id}.`
     : `Your ${payment.packageName} internet voucher: ${code}. Enter it on the WiFi login page. Ref ${payment.id}.`);
-  // The platform's WiFi clients group (super admin → Settings), only for buyers who said yes to offers.
-  const group = payment.marketingOptIn ? platformGroups().clients : "";
-  const words = group ? `${sms} Join our WhatsApp group: ${group}` : sms;
+  // A top-up or another device keeps the usual words, which say what to do; the name is the business's either way.
+  const mine = buyerSmsFor({ code, package: payment.packageName });
+  const own = mine && (added || deviceMac) ? { ...mine, text: sms } : mine;
   // A trial payment (sandbox) is not a real buyer: the platform's SMS are not spent on it.
-  const sending = payment.gateway === "sandbox" ? sendSms(to, words, { shownTo: "Online buyer" })
-    : textBuyer(to, words, added || deviceMac ? undefined : { code, package: payment.packageName, from, ref: payment.id });
+  const sending = payment.gateway === "sandbox" ? sendSms(to, ownSmsReady() && own ? own.text : sms, { shownTo: "Online buyer" })
+    : textBuyer(to, sms, added || deviceMac ? undefined : { code, package: payment.packageName, from, ref: payment.id }, own);
   void sending.then((r: { ok: boolean; detail: string; platform?: boolean }) => {
     const p = getPayment(id);
     if (p) {

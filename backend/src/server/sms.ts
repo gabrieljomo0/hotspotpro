@@ -153,7 +153,7 @@ export function ownSmsReady(): boolean {
   return !!s.enabled && !!g && !!c[g.secret] && (!g.user || !!c.username) && (s.gateway !== "bulkclix" || !!s.senderId);
 }
 
-export async function sendSms(to: string, message: string, meta: { agentId?: string; /** What the log shows instead of a number the business may not see. */ shownTo?: string; /** What the log keeps when the text holds something private. */ shownText?: string } = {}): Promise<{ ok: boolean; detail: string }> {
+export async function sendSms(to: string, message: string, meta: { agentId?: string; /** An approved sender name for a text that goes out through the platform's account. */ sender?: string; /** What the log shows instead of a number the business may not see. */ shownTo?: string; /** What the log keeps when the text holds something private. */ shownText?: string } = {}): Promise<{ ok: boolean; detail: string }> {
   const settings = (getState("smsSettings")?.value ?? {}) as SmsSettings;
   const keep = (gateway: string, status: Tried["status"], detail: string) => {
     addSms({ id: crypto.randomUUID(), to: meta.shownTo ?? to, text: meta.shownText ?? message, gateway: gateway || "none", status, detail: meta.shownTo ? detail.replace(/\d{6,}/g, "…") : detail, createdAt: new Date().toISOString(), ...(meta.agentId ? { agentId: meta.agentId } : {}) });
@@ -170,7 +170,7 @@ export async function sendSms(to: string, message: string, meta: { agentId?: str
     const number = `+${toInternational(to)}`;
     let r: Tried = { status: "failed", detail: "" };
     try {
-      r = await withTenant(platform, () => deliver((getState("smsSettings")?.value ?? {}) as SmsSettings, number, message));
+      r = await withTenant(platform, () => deliver(from(getState("smsSettings")?.value, meta.sender), number, message));
     } finally {
       if (r.status !== "sent") putBackSms(buyer, parts);
     }
@@ -179,9 +179,11 @@ export async function sendSms(to: string, message: string, meta: { agentId?: str
     return keep("hotspotpro", "sent", `${parts} SMS used, ${smsLeft(buyer)} left.`);
   }
   if (!settings.enabled) return keep(settings.gateway ?? "", "skipped", "SMS is switched off in Settings → SMS.");
-  const r = await deliver(settings, to, message);
+  const r = await deliver(from(settings, meta.sender), to, message);
   return keep(settings.gateway ?? "", r.status, r.detail);
 }
+
+const from = (settings: unknown, sender?: string): SmsSettings => ({ ...((settings ?? {}) as SmsSettings), ...(sender ? { senderId: sender } : {}) });
 
 type Tried = { status: "sent" | "failed" | "skipped"; detail: string };
 /** One text through one SMS account. The country code is that of the business it runs in. */

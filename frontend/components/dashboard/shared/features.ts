@@ -7,7 +7,7 @@ import type { Me } from "./useMe";
 /** One thing to try yourself on the live site before releasing. */
 export type TestStep = { id: string; text: string; href?: string };
 
-export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps" | "ip-binding" | "rewards" | "voucher-move" | "running-out" | "device-page" | "slow-down" | "more-sms" | "buy-sms" | "invoices" | "portal-ads";
+export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps" | "ip-binding" | "rewards" | "voucher-move" | "running-out" | "device-page" | "slow-down" | "more-sms" | "buy-sms" | "invoices" | "portal-ads" | "buyer-sms";
 
 export type Feature = {
   key: FeatureKey;
@@ -111,6 +111,19 @@ export const FEATURES: Feature[] = [
       { id: "own", text: "Add an advert with a picture, then open the login page on a phone.", href: "/dashboards/settings/adverts" },
       { id: "accept", text: "Post an advert to the captive portals. It must not show until you accept HotspotPro adverts on that page.", href: "/super-admin/announcements" },
     ],
+  },
+  {
+    key: "buyer-sms",
+    name: "Texts to online buyers",
+    about: "Settings → Messages & alerts: a business writes the text its online buyers get and asks for its own sender name. You create the name at your SMS company and approve it under Requests.",
+    tryHref: "/dashboards/settings/sms",
+    paths: [],
+    steps: [
+      { id: "ask", text: "In your own business, write a message, type a sender name and save.", href: "/dashboards/settings/sms" },
+      { id: "approve", text: "Create the name at Arkesel, wait until Arkesel accepts it, then approve it.", href: "/super-admin/requests" },
+      { id: "buy", text: "Buy a small voucher online with your own phone. The text should come from that name." },
+    ],
+    checkedOnTestCopy: ["Asking, approving, a refused name falling back to the usual sender, and the switch, against a stand-in for Arkesel"],
   },
   {
     key: "isp-subscription",

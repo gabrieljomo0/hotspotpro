@@ -107,7 +107,7 @@ function Row({ icon: Icon, label, value, sub }: { icon: typeof Timer; label: str
   );
 }
 
-type LoadedConfig = { design?: Partial<PortalBranding> & { template: string }; currency?: unknown; customersGroupLink?: string | null; runningOut?: boolean; payCountry?: unknown };
+type LoadedConfig = { design?: Partial<PortalBranding> & { template: string }; currency?: unknown; runningOut?: boolean; payCountry?: unknown };
 
 function StatusInner({ initial }: { initial: LoadedConfig | null }) {
   const searchParams = useSearchParams();
@@ -121,7 +121,6 @@ function StatusInner({ initial }: { initial: LoadedConfig | null }) {
   const [error, setError] = useState("");
   const [loadedAt, setLoadedAt] = useState(0);
   const [now, setNow] = useState(0);
-  const [groupLink, setGroupLink] = useState<string | null>(initial?.customersGroupLink ?? null);
 
   const [runningOut, setRunningOut] = useState(false);
   const [topUps, setTopUps] = useState(0);
@@ -162,7 +161,6 @@ function StatusInner({ initial }: { initial: LoadedConfig | null }) {
         applyBusinessCurrency(config?.currency);
         setPayCountry(config?.payCountry);
         setRunningOut(config?.runningOut === true);
-        if (typeof config?.customersGroupLink === "string") setGroupLink(config.customersGroupLink);
       })
       .catch(() => undefined)
       .finally(() => setLoaded(true));
@@ -337,11 +335,6 @@ function StatusInner({ initial }: { initial: LoadedConfig | null }) {
             <a href={design?.browseUrl || "https://www.google.com/"} data-testid="status-browse" className="pt-btn flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold" style={{ background: "var(--pt-accent)", color: "var(--pt-on-accent)" }}>
               <Wifi size={16} /> {design?.browseText || t("startBrowsing")}
             </a>
-            {groupLink && (
-              <a href={groupLink} target="_blank" rel="noopener noreferrer" data-testid="status-whatsapp" className="block w-full rounded-xl bg-[#16a34a] px-4 py-3 text-center text-sm font-bold text-white">
-                Join our WhatsApp group for offers
-              </a>
-            )}
             <a href={buyUrl} className="block w-full rounded-xl border border-line-strong px-4 py-3 text-center text-sm font-bold text-ink">
               {t("buyMore")}
             </a>
