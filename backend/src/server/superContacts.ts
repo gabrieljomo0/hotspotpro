@@ -6,7 +6,7 @@
 // "Send me offers" when buying (data-protection law).
 
 import { cleanGroupLink, customerContacts, phoneKey, platformGroups } from "./community";
-import { contactBook } from "./groupInvites";
+import { contactBook, fill } from "./groupInvites";
 import { sendMailToMany } from "./mail";
 import { sendSms } from "./sms";
 import { addAudit, getState, listAccounts, listTenants, platformSettings, withTenant } from "./store";
@@ -51,16 +51,16 @@ export async function emailAudience(audience: Audience, subject: string, message
   return { sent: r.sent, skipped: 0, failed: r.failed, detail: r.detail };
 }
 
-/** Text everyone in an audience (or only the numbers given). */
+/** Text everyone in an audience (or only the numbers given). {name} becomes each person's first name, {business} their business. */
 export async function textAudience(audience: Audience, message: string, by: string, only?: string[]): Promise<{ sent: number; skipped: number; failed: number }> {
   const all = platformContacts();
   const wanted = only ? new Set(only.map(phoneKey)) : null;
   const list =
     audience === "holders"
-      ? all.holders.map((h) => ({ phone: h.phone, ok: true }))
+      ? all.holders.map((h) => ({ phone: h.phone, name: h.name, business: h.business, ok: true }))
       : audience === "agents" || audience === "installers"
-        ? all[audience].map((i) => ({ phone: i.phone, ok: true }))
-        : all.clients.map((c) => ({ phone: c.phone, ok: c.optIn }));
+        ? all[audience].map((i) => ({ phone: i.phone, name: i.name, business: i.business, ok: true }))
+        : all.clients.map((c) => ({ phone: c.phone, name: "", business: c.business, ok: c.optIn }));
   const superAccount = listAccounts().find((a) => a.role === "superadmin");
   if (!superAccount) return { sent: 0, skipped: 0, failed: 0 };
   const seen = new Set<string>();
@@ -76,7 +76,7 @@ export async function textAudience(audience: Audience, message: string, by: stri
       continue;
     }
     if (sent + failed >= 1000) break;
-    const r = await withTenant(superAccount.tenantId, () => sendSms(row.phone, `HotspotPro: ${message.trim()}`.slice(0, 450)));
+    const r = await withTenant(superAccount.tenantId, () => sendSms(row.phone, `HotspotPro: ${fill(message.trim(), row.name, row.business === "—" ? "" : row.business)}`.slice(0, 450)));
     if (r.ok) sent += 1;
     else failed += 1;
   }

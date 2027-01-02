@@ -137,7 +137,7 @@ export function welcomeSettings(): Record<WelcomeKind, Welcome> {
 /** Names are typed by strangers: nothing in them can turn into a web address inside our message. */
 const plain = (v: string, max: number) => v.replace(/[<>/\\:]|\.(?=\S)/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 /** Somebody who signed up with only an email or phone has no name yet: the words around it go too ("Welcome to HotspotPro!"). */
-const fill = (text: string, name: string, business: string) => {
+export const fill = (text: string, name: string, business: string) => {
   const first = plain(name, 60).split(" ")[0], shop = plain(business, 40);
   const named = first ? text.replaceAll("{name}", first) : text.replace(/,?\s*\{name\}/g, "").replace(/^[\s,!.]+/, "");
   return (shop ? named : named.replace(/ (?:for|with|at) \{business\}/g, "")).replaceAll("{business}", shop || "HotspotPro");

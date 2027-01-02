@@ -4,7 +4,9 @@
 // the form with every automatic message (MessagesForm), and SMS sold to businesses.
 
 import { confirmThen } from "@/components/dashboard/shared/askConfirm";
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { CheckCircle2, ExternalLink, RefreshCw } from "lucide-react";
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { PasswordInput } from "@/components/shared/PasswordInput";
@@ -14,7 +16,7 @@ import { MessagesForm } from "./MessagesForm";
 import { SellSmsCard } from "./SellSmsCard";
 import { useAction } from "./useAction";
 import { WhatsAppCard } from "./WhatsAppCard";
-import { Badge, Card, Loading, PageInfo, dangerButton, inputClass, primaryButton, quietButton, useApi } from "../ui";
+import { Badge, Card, Loading, PageInfo, api, dangerButton, inputClass, primaryButton, quietButton, useApi } from "../ui";
 
 const GATEWAYS: Record<string, { name: string; key: string; user?: string; where: string }> = {
   arkesel: { name: "Arkesel", key: "API key", where: "Sign in at sms.arkesel.com and open SMS API in the menu. Copy the main API key." },
@@ -29,6 +31,39 @@ const GATEWAYS: Record<string, { name: string; key: string; user?: string; where
   julysms: { name: "JulySMS (Uganda)", key: "Client secret", user: "Client ID", where: "Sign in at julysms.com and copy the Client ID and Client secret. JulySMS chooses the sender name itself." },
 };
 const label = "block text-xs font-semibold text-ink-2";
+
+/** How many SMS are left at Arkesel, and the way to buy more. Looked up again when the person comes back from paying there. */
+function SmsCredit() {
+  const [left, setLeft] = useState("");
+  const [problem, setProblem] = useState("");
+  const look = useCallback(async () => {
+    try {
+      const r = await api<{ sms: string }>(CONNECTIONS, { method: "POST", body: JSON.stringify({ action: "sms-balance" }) });
+      setLeft(r.sms);
+      setProblem("");
+    } catch (e) {
+      setProblem((e as Error).message);
+    }
+  }, []);
+  useEffect(() => {
+    const first = setTimeout(() => void look(), 0);
+    const back = () => { if (document.visibilityState === "visible") void look(); };
+    document.addEventListener("visibilitychange", back);
+    return () => { clearTimeout(first); document.removeEventListener("visibilitychange", back); };
+  }, [look]);
+  const low = left !== "" && Number(left.replace(/,/g, "")) < 50;
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-soft px-4 py-3" data-testid="sms-credit">
+      <p className="min-w-0 flex-1 text-sm text-ink-2">
+        {problem || <><b className="text-2xl text-ink" data-testid="sms-left">{left || "…"}</b> SMS left on Arkesel{low && <b className="text-red-700"> · almost finished, buy more</b>}</>}
+      </p>
+      <button type="button" aria-label="Check the balance again" title="Check again" onClick={() => void look()} className={`${quietButton} px-2.5!`}><RefreshCw size={15} /></button>
+      <Link href="/super-admin/messages" className={quietButton}>Write to people</Link>
+      <a href="https://sms.arkesel.com/" target="_blank" rel="noreferrer" className={`inline-flex items-center gap-1.5 ${primaryButton}`} data-testid="sms-buy"><ExternalLink size={14} /> Buy more SMS</a>
+      <InfoTip label="How to buy more SMS">It opens your Arkesel account. Sign in, choose Bulk SMS, then open Recharge and buy an SMS plan with Mobile Money or a card. You pay Arkesel there. Come back to this page and the new number shows by itself.</InfoTip>
+    </div>
+  );
+}
 
 function SmsCard({ data, reload }: { data: Connections; reload: () => Promise<void> }) {
   const { sms } = data;
@@ -56,6 +91,7 @@ function SmsCard({ data, reload }: { data: Connections; reload: () => Promise<vo
           <button type="button" disabled={busy} className={primaryButton} data-testid="sms-switch-on" onClick={() => void run({ action: "sms", gateway, key: "", username, senderId, enabled: true }, "On. Send yourself a test now.").then((ok) => { if (ok) setEnabled(true); })}>Switch on</button>
         </div>
       )}
+      {last4 && gateway === "arkesel" && sms.gateway === "arkesel" && <SmsCredit />}
       <form onSubmit={save} className="space-y-4">
         <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className={label}>
@@ -87,12 +123,14 @@ function SmsCard({ data, reload }: { data: Connections; reload: () => Promise<vo
             <input value={senderId} maxLength={uuid ? 40 : 11} onChange={(e) => setSenderId(e.target.value)} placeholder={uuid ? "Paste the ID" : "HotspotPro"} className={inputClass} data-testid="sms-sender" />
           </label>
         </div>
+        {last4 && (
+          <p className="flex items-center gap-1.5 text-xs text-ink-2" data-testid="key-saved">
+            <CheckCircle2 size={14} className="shrink-0 text-emerald-700" /> <span>Your {g.key} is saved and ends in <b>{last4}</b>. It stays hidden, so the box looks empty. Paste a new one only to change it.</span>
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-2 text-sm text-ink-2"><Toggle on={enabled} onChange={setEnabled} label="Send texts" testId="sms-on" /> Send texts</span>
           <button type="submit" disabled={busy} className={primaryButton} data-testid="sms-save">{busy ? "Working…" : "Save"}</button>
-          {working && sms.gateway === "arkesel" && (
-            <button type="button" disabled={busy} className={quietButton} onClick={() => void run<{ sms: string }>({ action: "sms-balance" }, (r) => `${r.sms} SMS left on Arkesel.`)}>Check balance</button>
-          )}
           {working && (
             <span className="flex items-center gap-2 md:ml-auto">
               <input value={to} onChange={(e) => setTo(e.target.value)} inputMode="tel" placeholder="Your phone number" aria-label="Phone number for the test" className={`${inputClass} max-w-44`} />

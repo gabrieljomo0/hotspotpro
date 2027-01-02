@@ -17,6 +17,7 @@ import { useAction } from "./useAction";
 const WELCOME: Record<Kind, string> = {
   owner: "New business owner", applicant: "Asks for installer access", installer: "New installer", agent: "New agent", learner: "New learner", customer: "New shop customer",
 };
+const LINK_ROOM = " Join our installers' WhatsApp group: https://chat.whatsapp.com/".padEnd(88, "x");
 const GROUPS = [["new", "New accounts"], ["routers", "Routers and access points"], ["sales", "Vouchers and customers"], ["account", "Account and payments"]] as const;
 type Group = (typeof GROUPS)[number][0];
 const GROUP_OF: Record<string, Group> = { routers: "routers", aps: "routers", routerAdded: "routers", subscription: "account", senderName: "account", installer: "account", password: "account" };
@@ -74,8 +75,9 @@ export function MessagesForm({ data, reload }: { data: Connections; reload: () =
       </div>
       <div className="grid gap-x-8 gap-y-7 lg:grid-cols-2" data-testid="messages-form">
         {rows.filter((r) => r.group === group).map((r) => {
-          const text = typed[r.key] ?? r.text, { parts } = smsParts(text);
-          const link = r.kind ? data.groups[r.kind] : null;
+          const text = typed[r.key] ?? r.text, link = r.kind ? data.groups[r.kind] : null;
+          // The group link goes in the same text and takes room too.
+          const { parts } = smsParts(link ? text + LINK_ROOM : text);
           return (
             <div key={r.key} className="min-w-0" data-testid={`message-${r.key}`}>
               <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">

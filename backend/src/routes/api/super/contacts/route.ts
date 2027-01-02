@@ -32,7 +32,8 @@ export async function POST(request: Request) {
   }
   const message = String(body.message ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, 430); // room for the group link the page adds
   if (message.length < 5) return NextResponse.json({ message: "Write the message first." }, { status: 400 });
-  if (limited(`broadcast|${guard.email}`, 3, 60_000)) return NextResponse.json({ message: "Wait a minute before sending again." }, { status: 429 });
   const phones = Array.isArray(body.phones) ? body.phones.map(String).slice(0, 2000) : undefined;
+  // Writing to people one by one is not a campaign.
+  if (phones?.length === 1 ? limited(`text-one|${guard.email}`, 20, 60_000) : limited(`broadcast|${guard.email}`, 3, 60_000)) return NextResponse.json({ message: "Wait a minute before sending again." }, { status: 429 });
   return NextResponse.json(await textAudience(audience as Audience, message, guard.email ?? "super admin", phones));
 }

@@ -1482,6 +1482,10 @@ try {
   const text1 = await json(await send("POST", "/api/super/contacts", { audience: "holders", message: "Read this https://books.test/a?b=1", phones: [adwoa?.phone, "+233249999999"] }, superCookie));
   const out1 = sentSms().slice(n3);
   check("a text with a link goes to the chosen owners only", text1.sent === 1 && out1.length === 1 && out1[0].text === "HotspotPro: Read this https://books.test/a?b=1", JSON.stringify([text1, out1]));
+  const n4 = sentSms().length;
+  await send("POST", "/api/super/contacts", { audience: "holders", message: "Hello {name}, how is {business}?", phones: [adwoa?.phone] }, superCookie);
+  const out2 = sentSms().slice(n4);
+  check("a text to one person uses their own name and business", out2.length === 1 && out2[0].text === `HotspotPro: Hello ${adwoa.name.split(" ")[0]}, how is ${adwoa.business}?`, JSON.stringify(out2));
   await sleep(600);
   const onDisk = fs.readdirSync(data).filter((f) => f.endsWith(".json")).map((f) => fs.readFileSync(path.join(data, f), "utf8")).join("");
   check("the data file holds the Paystack and email keys only locked", onDisk.includes('"vault"') && !onDisk.includes(good) && !onDisk.includes("re_smoketest123"));
