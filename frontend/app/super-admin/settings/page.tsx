@@ -126,6 +126,44 @@ function MyAccount() {
   );
 }
 
+type Blocked = { address: string; why: string; at: number; until: number; refused: number };
+
+/** Who the server turned away (backend: server/guard.ts). */
+function Protection() {
+  const { data, error, reload } = useApi<{ refused: number; blocked: Blocked[]; past: Blocked[] }>("/api/super/protection", 30_000);
+  const [msg, setMsg] = useState("");
+  if (!data) return <Card flush title="Protection"><Loading error={error} /></Card>;
+  async function letIn(address: string) {
+    setMsg("");
+    try {
+      await api("/api/super/protection", { method: "POST", body: JSON.stringify({ address }) });
+      await reload();
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  }
+  const line = (b: Blocked, now: boolean) => (
+    <div key={`${b.address}-${b.at}`} className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft px-5 py-3 text-sm">
+      <div className="min-w-0">
+        <p className="break-all font-mono text-xs font-semibold text-ink">{b.address}</p>
+        <p className="text-xs text-muted">{b.why} · {when(new Date(b.at).toISOString())} · {b.refused.toLocaleString()} turned away</p>
+      </div>
+      {now ? <button type="button" onClick={() => void letIn(b.address)} className="rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft">Let in</button> : <Badge tone="grey">Over</Badge>}
+    </div>
+  );
+  return (
+    <div data-testid="protection-card">
+      <Card flush title="Protection" subtitle="An address that sends far too many requests, or keeps trying what it may not do, is turned away by itself: 1 minute the first time, up to 2 hours when it goes on. Routers, the customers' login page and people who are signed in are not blocked with it.">
+        {row("Requests turned away in 24 hours", data.refused.toLocaleString())}
+        {row("Blocked now", data.blocked.length)}
+        {data.blocked.map((b) => line(b, true))}
+        {data.past.map((b) => line(b, false))}
+        {msg && <p className="px-5 pb-3 text-xs font-semibold text-red-600">{msg}</p>}
+      </Card>
+    </div>
+  );
+}
+
 function Services({ services }: { services: Info["services"] }) {
   const missing = services.filter((s) => !s.ok).length;
   return (
@@ -209,6 +247,8 @@ export default function SettingsPage() {
       </Card>
 
       <GroupLinks settings={settings} onSaved={reload} />
+
+      <Protection />
 
       <Card flush title="This server">
         {row("Businesses", system.businesses)}

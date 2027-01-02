@@ -64,7 +64,8 @@ function chargeAgentForNewVouchers(session: Session, incoming: Row[], stored: un
   const policy = policyForAgent(agent, (getState("hotspotPolicySettings")?.value ?? {}) as Policy);
   // What the agent may make at all (Agent page -> Permissions), checked here and not only on screen.
   const perms = (agent?.permissions ?? {}) as Record<string, string>;
-  const mayMake = !!agent && agent.status === "Active" && (agent.isDefault === true || perms["voucher.generate"] === "Allowed" || perms["voucher.sell"] === "Allowed");
+  const getsOnly = (agent?.settings as { allowCreateVouchers?: boolean } | undefined)?.allowCreateVouchers === false;
+  const mayMake = !!agent && agent.status === "Active" && (agent.isDefault === true || (!getsOnly && (perms["voucher.generate"] === "Allowed" || perms["voucher.sell"] === "Allowed")));
   const allowed = agent?.isDefault !== true && Array.isArray(agent?.allowedPackageNames) && (agent!.allowedPackageNames as unknown[]).length > 0 ? new Set((agent!.allowedPackageNames as unknown[]).map(String)) : null;
   const max = Number(policy.voucherMaxQuantity) > 0 ? Number(policy.voucherMaxQuantity) : 0;
   const perBatch = new Map<string, number>();

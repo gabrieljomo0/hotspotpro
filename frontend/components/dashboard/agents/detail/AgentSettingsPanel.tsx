@@ -1,11 +1,11 @@
 "use client";
 
-// Settings for ONE agent: whether they can sign in, what they may see and do
-// on top of their permissions, and how you want to hear about what they do.
+// Settings for ONE agent: reselling prices, messages to them, and how you want to hear about what they do.
+// What they may do is on the Permissions tab, and who can sign in on Access.
 // Everything here applies to this agent only.
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
-import { Bell, Eye, MessageSquare, Send, ShoppingCart, StickyNote, Ticket } from "lucide-react";
+import { Bell, MessageSquare, Send, ShoppingCart, StickyNote } from "lucide-react";
 import { useState } from "react";
 import Link from "next/link";
 import { Choice, Panel, Row, SaveBar, Toggle } from "./ui";
@@ -19,20 +19,11 @@ import {
   resolveVoucherAlertDeliveries,
   settingsOf,
   validateAgentSettings,
-  VOUCHER_MODES,
-  voucherModeOf,
   type AgentSettings,
-  type AgentVoucherMode,
 } from "../agentSettings";
 
-const SHORT_MODE: Record<string, string> = {
-  self: "Free, as many as they need.",
-  prepaid: "Paid from their wallet.",
-  admin: "You send them their vouchers.",
-};
-
 export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
-  const { updateAgentSettings, voucherAlertLog, paymentSettings, momoSettings, branding, toggleWalletFundingRequirement, hotspotPolicySettings } =
+  const { updateAgentSettings, voucherAlertLog, paymentSettings, momoSettings, branding, hotspotPolicySettings } =
     useDashboard();
 
   const saved = settingsOf(agent);
@@ -45,18 +36,6 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
   if (draftFor !== savedKey) {
     setDraftFor(savedKey);
     setDraft(saved);
-  }
-
-  const mode = voucherModeOf(agent);
-  // Saved straight away: "Create vouchers" lives in the settings, "pays first" is the wallet-funding switch.
-  function setMode(next: AgentVoucherMode) {
-    if (next === mode) return;
-    const create = next !== "admin";
-    if (create !== saved.allowCreateVouchers) {
-      updateAgentSettings(agent.id, { ...saved, allowCreateVouchers: create });
-      setDraft((current) => ({ ...current, allowCreateVouchers: create }));
-    }
-    if ((next === "prepaid") !== agent.requiresWalletFunding) toggleWalletFundingRequirement(agent.id);
   }
 
   function change<K extends keyof AgentSettings>(key: K, value: AgentSettings[K]) {
@@ -83,70 +62,7 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
 
       {!isOwner && (
         <Panel
-          title="How they get vouchers"
-          icon={Ticket}
-          note="Saved as soon as you pick."
-          testId="voucher-mode-panel"
-          info={
-            <span className="block space-y-1.5">
-              {VOUCHER_MODES.map((m) => (
-                <span key={m.value} className="block"><strong>{m.label}:</strong> {m.description}</span>
-              ))}
-            </span>
-          }
-        >
-          <div className="flex flex-wrap items-center gap-3 py-3">
-            <div role="radiogroup" aria-label="How this agent gets vouchers" className="grid flex-1 gap-2 md:grid-cols-3" data-testid="agent-voucher-mode">
-              {VOUCHER_MODES.map((m) => (
-                <label key={m.value} className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-2.5 ${mode === m.value ? "border-focus bg-tint" : "border-line hover:bg-soft"}`}>
-                  <input
-                    type="radio"
-                    name={`voucher-mode-${agent.id}`}
-                    checked={mode === m.value}
-                    onChange={() => setMode(m.value)}
-                    className="h-4 w-4 shrink-0 accent-focus"
-                    data-testid={`voucher-mode-${m.value}`}
-                  />
-                  <span>
-                    <span className="block text-sm font-semibold text-ink">{m.label}</span>
-                    <span className="block text-xs text-muted">{SHORT_MODE[m.value]}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-            <label className="flex items-center gap-3 rounded-xl border border-line px-4 py-2.5">
-              <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-                Own voucher codes
-                <InfoTip label="Own voucher codes">{draft.allowCreateVouchers ? "They choose their own codes; otherwise codes are made for them." : "Only when they make their own vouchers."}</InfoTip>
-              </span>
-              <Toggle label="Choose their own voucher codes" on={draft.allowCustomVoucherCredentials} disabled={!draft.allowCreateVouchers} onChange={(v) => change("allowCustomVoucherCredentials", v)} />
-            </label>
-          </div>
-        </Panel>
-      )}
-
-      <Panel title="What they can see" icon={Eye} info="On top of their permissions. For finer control use the Permissions tab.">
-        <div className="grid gap-3 py-3 md:grid-cols-2" data-testid="what-they-see">
-          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 hover:bg-soft">
-            <span>
-              <span className="block text-sm font-semibold text-ink">Their sales and commission</span>
-              <span className="block text-xs text-muted">{draft.allowViewSalesCommission ? "They can see it" : "Hidden from them"}</span>
-            </span>
-            <Toggle label="Their sales and commission" on={draft.allowViewSalesCommission} onChange={(v) => change("allowViewSalesCommission", v)} />
-          </label>
-          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 hover:bg-soft">
-            <span>
-              <span className="block text-sm font-semibold text-ink">Routers they are on</span>
-              <span className="block text-xs text-muted">{draft.allowViewAssignedRouters ? "They can see them" : "Hidden from them"}</span>
-            </span>
-            <Toggle label="Routers they are on" on={draft.allowViewAssignedRouters} onChange={(v) => change("allowViewAssignedRouters", v)} />
-          </label>
-        </div>
-      </Panel>
-
-      {!isOwner && (
-        <Panel
-          title="Portal & reselling"
+          title="Reselling"
           icon={ShoppingCart}
           testId="agent-portal-rules"
           info="Whether they see voucher codes, buy vouchers to resell and at what price, and sell by SMS. Off: they follow Settings → Hotspot → Agents, like everyone else."
@@ -380,10 +296,10 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
 
 /** Whether the agent can sign in at all (Active vs Suspended). Shown on the Access tab. */
 export function AgentSignInRow({ agent }: { agent: AgentProfile }) {
-  const { setAgentStatus } = useDashboard();
+  const { setAgentStatus, letAgentIn } = useDashboard();
   const [confirmOff, setConfirmOff] = useState(false);
-  const isOwner = agent.isDefault;
-  const accessOn = agent.status === "Active";
+  const isOwner = agent.isDefault && agent.portalAccessEnabled !== false;
+  const accessOn = agent.status === "Active" && agent.portalAccessEnabled !== false;
   const canToggle = !isOwner && agent.status !== "Pending";
   const [now] = useState(() => Date.now());
   const ended = agent.accessType === "Temporary" && !!agent.accessUntilMs && agent.accessUntilMs <= now;
@@ -404,7 +320,7 @@ export function AgentSignInRow({ agent }: { agent: AgentProfile }) {
                 : `${agent.name} can't sign in; they're told to contact you.`
         }
       >
-        <Toggle label={`Access for ${agent.name}`} on={accessOn} disabled={!canToggle} onChange={() => (accessOn ? setConfirmOff(true) : setAgentStatus(agent.id, "Active"))} />
+        <Toggle label={`Access for ${agent.name}`} on={accessOn} disabled={!canToggle} onChange={() => (accessOn ? setConfirmOff(true) : letAgentIn(agent.id))} />
       </Row>
       <ConfirmDialog
         open={confirmOff}

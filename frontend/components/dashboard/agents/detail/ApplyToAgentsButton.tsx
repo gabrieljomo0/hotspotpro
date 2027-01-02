@@ -76,13 +76,11 @@ export function ApplyToAgentsButton({ from, disabled, compact }: { from?: AgentP
             <InfoTip label="What gets copied">
               {from ? (
                 <>
-                  Settings: how they get vouchers, what they see, portal &amp; reselling, messages and alerts. Permissions: everything on their Permissions tab,
-                  including Ready to work and their packages. Each agent keeps their own alert contacts, message numbers and payout notes.
+                  Settings: reselling, messages and alerts. Permissions: everything on their Permissions tab, with how they get vouchers and their packages. Each agent keeps their own alert contacts, message numbers and payout notes.
                 </>
               ) : (
                 <>
-                  Settings: they pay first, then make vouchers; they see their sales and routers; they follow your business portal &amp; reselling rules; no
-                  sales summaries or alerts. Permissions: Ready to work. Each agent keeps their own alert contacts, message numbers and payout notes.
+                  Settings: they follow your business reselling rules; no sales summaries or alerts. Permissions: Ready to work; they pay first, then make vouchers. Each agent keeps their own alert contacts, message numbers and payout notes.
                 </>
               )}
             </InfoTip>

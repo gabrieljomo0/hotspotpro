@@ -10,7 +10,7 @@ import { isLoginDevice } from "../routers/deviceBrands";
 import { watchRouters } from "../routers/routerWatch";
 
 export function useOnlineCodes(routers: RouterInfo[], users: ActiveUser[]) {
-  // null: not known (agents may not ask); the status saved on the router is used then.
+  // null: not known yet; the status saved on the router is used then.
   const [silent, setSilent] = useState<string | null>(null);
   const any = routers.length > 0;
   useEffect(() => {

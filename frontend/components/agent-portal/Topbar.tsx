@@ -15,7 +15,7 @@ import { useAgentUnread } from "@/components/chat/useAgentUnread";
 import { Menu, Bell, Router, ChevronDown, LayoutDashboard, Wallet, LogOut } from "lucide-react";
 
 import { DropdownMenuPortal } from "@/components/dashboard/shared/DropdownMenuPortal";
-import { settingsOf } from "@/components/dashboard/agents/agentSettings";
+import { seesCommission, settingsOf } from "@/components/dashboard/agents/agentSettings";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
 import { signOutAndLeave } from "@/lib/signOut";
@@ -49,7 +49,7 @@ export function Topbar({
   // This agent's own switches (set by admin on their Settings tab).
   const agentSettings = settingsOf(agent);
   const showRouter = agentSettings.allowViewAssignedRouters;
-  const showCommission = agentSettings.allowViewSalesCommission;
+  const showCommission = seesCommission(agent);
   const [alertsMenuOpen, setAlertsMenuOpen] = useState(false);
   const [alertsMenuRect, setAlertsMenuRect] = useState<DOMRect | null>(null);
   const myAlerts = getAgentAlerts(agentId);

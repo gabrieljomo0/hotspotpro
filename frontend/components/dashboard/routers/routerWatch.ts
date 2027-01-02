@@ -13,7 +13,7 @@ async function ask(ip: string, watch: Watch) {
   watch.askedAt = Date.now();
   try {
     const response = await fetch(`/api/routers/control${ip ? `?ip=${encodeURIComponent(ip)}` : ""}`, { cache: "no-store", credentials: "same-origin" });
-    if (response.status === 401 || response.status === 403) watch.refused = true; // agents may not ask
+    if (response.status === 401 || response.status === 403) watch.refused = true; // signed out
     if (!response.ok) return;
     const json = (await response.json()) as { routers?: Routers } & Partial<ControlInfo>;
     watch.last = ip ? { [ip]: json as ControlInfo } : (json.routers ?? {});

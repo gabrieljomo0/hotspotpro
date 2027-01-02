@@ -39,7 +39,7 @@ const PERSONAL_SETTINGS = ["notifyEmailOverride", "notifyPhoneOverride", "payout
 
 import { defaultPermissionsForRole, PERMISSION_PRESETS, BASE_AGENT_PERMISSIONS, SELF_SERVICE_PERMISSIONS, READY_TO_WORK_PERMISSIONS } from "../agents/permissionSchema";
 import { DEFAULT_AGENT_ID } from "./utils";
-import { isAgentProfileComplete } from "../agents/agentPackages";
+import { creatorPackageNames, isAgentProfileComplete } from "../agents/agentPackages";
 import type {
   AgentProfile,
   AgentRole,
@@ -221,8 +221,11 @@ export function useAgentState(
       ? (getPermissionsForRole ?? defaultPermissionsForRole)(role)
       : { ...READY_TO_WORK_PERMISSIONS };
   /** "standard" (Ready to work) when the starting permissions are exactly that set. */
-  const startingMode = (permissions: AgentPermissions): AgentProfile["dashboardMode"] =>
-    Object.keys(READY_TO_WORK_PERMISSIONS).every((k) => permissions[k] === READY_TO_WORK_PERMISSIONS[k]) ? "standard" : "custom";
+  /** The kind of agent these permissions make: one of the ready-made ones, else "custom". */
+  const startingMode = (permissions: AgentPermissions): AgentProfile["dashboardMode"] => {
+    const same = (set: AgentPermissions) => Object.keys(set).every((k) => permissions[k] === set[k]);
+    return same(READY_TO_WORK_PERMISSIONS) ? "standard" : same(PERMISSION_PRESETS["Read Only"]) ? "viewOnly" : same(buildVoucherCreatorPermissions()) ? "voucherCreator" : "custom";
+  };
 
   /** Record money you paid an agent. */
   function recordAgentPayout(input: { agentId: string; amount: number; method: string; reference: string; note: string; atMs: number }) {
@@ -941,6 +944,15 @@ export function useAgentState(
     logActivity("Agent", `Turned ${enabled ? "on" : "off"} sign-in with the admin agent's login details.`);
   }
 
+  /** The one sign-in switch: undoes a suspension and a switched-off dashboard together. */
+  function letAgentIn(id: string) {
+    const agent = findAgent(id);
+    if (!agent) return;
+    if (agent.portalAccessEnabled === false) setAgents((current) => current.map((a) => (a.id === id ? { ...a, portalAccessEnabled: true } : a)));
+    if (agent.status !== "Active") setAgentStatus(id, "Active");
+    else showToast(`${agent.name} can sign in again.`);
+  }
+
   // "Allow agent dashboard" - lets this one agent open (or not) their own dashboard.
   function setAgentPortalAccess(id: string, enabled: boolean) {
     const agent = findAgent(id);
@@ -984,7 +996,7 @@ export function useAgentState(
     setAgents((current) =>
       current.map((agent) =>
         agent.id === id
-          ? { ...agent, permissions, dashboardMode: agent.dashboardMode === "viewOnly" || agent.dashboardMode === "voucherCreator" ? agent.dashboardMode : startingMode(permissions) }
+          ? { ...agent, permissions, dashboardMode: startingMode(permissions) }
           : agent,
       ),
     );
@@ -1074,6 +1086,41 @@ export function useAgentState(
     logActivity("Agent", `Gave agent "${agent.name}" their own permissions.`);
   }
 
+  /** Agent page -> Permissions: change what one agent may do. Only what is given changes. */
+  function setAgentRights(
+    id: string,
+    change: { permissions?: AgentPermissions; settings?: Partial<AgentSettings>; requiresWalletFunding?: boolean; allowWalletTopUp?: boolean; allowedPackageNames?: string[] },
+  ) {
+    const agent = findAgent(id);
+    if (!agent || agent.isDefault) return;
+    const { permissions, settings, allowedPackageNames, ...rest } = change;
+    setAgents((current) => current.map((a) => (a.id === id ? {
+      ...a,
+      ...rest,
+      ...(permissions ? { permissions: { ...permissions }, dashboardMode: startingMode(permissions), allowedPackageNames: creatorPackageNames(a) } : {}),
+      ...(settings ? { settings: { ...settingsOf(a), ...settings } } : {}),
+      ...(allowedPackageNames ? { allowedPackageNames, defaultPackageName: allowedPackageNames[0] ?? null } : {}),
+    } : a)));
+    // Changed for this agent alone: the rules for all agents stop changing them.
+    if (settings || change.requiresWalletFunding !== undefined) markOwnSettings(id);
+    if (permissions || change.allowWalletTopUp !== undefined) {
+      setPermissionDefaults((d) => ({
+        permissions: d?.permissions ?? { ...READY_TO_WORK_PERMISSIONS },
+        allowWalletTopUp: d?.allowWalletTopUp ?? false,
+        own: [...new Set([...(d?.own ?? []), id])],
+      }));
+    }
+    showToast(`${agent.name}'s permissions saved.`);
+    const what = [
+      permissions && "permissions",
+      ...Object.keys(settings ?? {}).map((k) => SETTING_LABELS[k as keyof AgentSettings].toLowerCase()),
+      change.requiresWalletFunding !== undefined && "how they pay for vouchers",
+      change.allowWalletTopUp !== undefined && "wallet top-up",
+      allowedPackageNames && "their packages",
+    ].filter(Boolean);
+    logActivity("Agent", `Changed what agent "${agent.name}" may do: ${what.join(", ")}.`);
+  }
+
   /** Put an agent back on the all-agents permissions. */
   function followDefaultPermissions(id: string) {
     const agent = findAgent(id);
@@ -1088,8 +1135,7 @@ export function useAgentState(
   }
 
   /**
-   * Copy one agent's saved permissions (with dashboard mode and wallet top-up) or settings (with how they get
-   * vouchers) to other agents. Personal settings (their own alert email/phone, your payout notes) are kept.
+   * Copy one agent's saved permissions (with how they get vouchers and wallet top-up) or settings to other agents. Personal settings (their own alert email/phone, your payout notes) are kept.
    * The account owner's own profile is never changed.
    */
   /** Copy one agent's permissions and/or settings to other agents, once. Later changes to either stay apart. */
@@ -1120,6 +1166,13 @@ export function useAgentState(
     }, "the default");
   }
 
+  const pickRights = (s: AgentSettings) => ({
+    allowCreateVouchers: s.allowCreateVouchers,
+    allowCustomVoucherCredentials: s.allowCustomVoucherCredentials,
+    allowViewSalesCommission: s.allowViewSalesCommission,
+    allowViewAssignedRouters: s.allowViewAssignedRouters,
+  });
+
   function copySetupTo(
     toIds: string[],
     what: "permissions" | "settings" | "both",
@@ -1143,15 +1196,18 @@ export function useAgentState(
             defaultPackageName: src.defaultPackageName,
             allowedPackageNames: src.allowedPackageNames ?? null,
             allowWalletTopUp: src.allowWalletTopUp,
+            requiresWalletFunding: src.requiresWalletFunding,
+            settings: { ...settingsOf(next), ...pickRights(src.settings) },
           };
         }
         if (sets) {
           const own = settingsOf(a);
           next = {
             ...next,
-            requiresWalletFunding: src.requiresWalletFunding,
             settings: {
               ...src.settings,
+              // On the Permissions tab, so copied with the permissions.
+              ...pickRights(settingsOf(next)),
               // Personal to each agent: kept as they are.
               notifyEmailOverride: own.notifyEmailOverride,
               notifyPhoneOverride: own.notifyPhoneOverride,
@@ -1275,7 +1331,7 @@ export function useAgentState(
     for (const key of Object.keys(PERMISSION_PRESETS["Read Only"])) {
       result[key] = "Denied";
     }
-    ["dashboard.view", "dashboard.viewOwnKpis", "voucher.view", "voucher.sell", "voucher.print", ...SELF_SERVICE_PERMISSIONS].forEach(
+    ["dashboard.view", "dashboard.viewOwnKpis", "voucher.view", "voucher.generate", "voucher.sell", "voucher.print", ...SELF_SERVICE_PERMISSIONS].forEach(
       (key) => {
         result[key] = "Allowed";
       },
@@ -1296,13 +1352,13 @@ export function useAgentState(
       current.map((agent) => {
         if (agent.id !== agentId) return agent;
         if (mode === "standard") {
-          return { ...agent, dashboardMode: mode, defaultPackageName: null, allowedPackageNames: null, permissions: { ...READY_TO_WORK_PERMISSIONS } };
+          return { ...agent, dashboardMode: mode, allowedPackageNames: creatorPackageNames(agent), permissions: { ...READY_TO_WORK_PERMISSIONS } };
         }
         if (mode === "viewOnly") {
           return {
             ...agent,
             dashboardMode: mode,
-            defaultPackageName: null,
+            allowedPackageNames: creatorPackageNames(agent),
             permissions: { ...PERMISSION_PRESETS["Read Only"] },
           };
         }
@@ -1330,8 +1386,8 @@ export function useAgentState(
       }),
     );
     const agent = findAgent(agentId);
-    const modeLabel = mode === "standard" ? "Ready to work" : mode === "viewOnly" ? "Viewer Only" : mode === "voucherCreator" ? "Voucher Creator" : "Custom";
-    showToast(`${agent?.name ?? "Agent"}'s dashboard set to "${modeLabel}".`);
+    const modeLabel = mode === "standard" ? "Ready to work" : mode === "viewOnly" ? "Viewer only" : mode === "voucherCreator" ? "Vouchers only" : "Custom";
+    showToast(`${agent?.name ?? "Agent"} is now "${modeLabel}".`);
     logActivity("Agent", `Set dashboard mode for "${agent?.name ?? agentId}" to ${modeLabel}.`);
   }
 
@@ -1526,7 +1582,7 @@ export function useAgentState(
     applyDefaultAgentSetup,
     permissionDefaults,
     saveDefaultPermissions,
-    setOwnAgentPermissions,
+    setOwnAgentPermissions, setAgentRights, letAgentIn,
     followDefaultPermissions,
     settingsDefaults,
     saveDefaultAgentSettings,

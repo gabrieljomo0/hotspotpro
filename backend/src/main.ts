@@ -85,6 +85,9 @@ if (supabaseEnabled()) {
 // just being closed; and a rush of new ones waits its turn instead of being refused.
 server.keepAliveTimeout = 75_000;
 server.headersTimeout = 80_000;
+// Somebody who sends a request drop by drop, to keep the server waiting, is cut off.
+server.requestTimeout = 120_000;
+server.maxHeadersCount = 100;
 server.listen(port, "0.0.0.0", 4096, () => {
   open = true;
   const lan = Object.values(os.networkInterfaces())

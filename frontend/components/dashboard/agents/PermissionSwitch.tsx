@@ -6,6 +6,7 @@ export function PermissionSwitch({
   label,
   allowed,
   locked = false,
+  lockedNote = "(always on)",
   onToggle,
   testId,
   strong = false,
@@ -13,6 +14,7 @@ export function PermissionSwitch({
   label: string;
   allowed: boolean;
   locked?: boolean;
+  lockedNote?: string;
   onToggle: () => void;
   testId?: string;
   strong?: boolean;
@@ -21,7 +23,7 @@ export function PermissionSwitch({
     <div className="flex items-center justify-between gap-3 py-2">
       <span className={`text-sm ${strong ? "font-bold text-ink" : "text-ink-2"}`}>
         {label}
-        {locked && <span className="ml-2 text-[11px] font-semibold text-faint">(always on)</span>}
+        {locked && lockedNote && <span className="ml-2 text-[11px] font-semibold text-faint">{lockedNote}</span>}
       </span>
       <button
         type="button"

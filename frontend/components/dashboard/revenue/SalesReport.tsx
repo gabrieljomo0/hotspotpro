@@ -10,7 +10,7 @@ import { Download, FileBarChart } from "lucide-react";
 
 import { reportPdf, savePdf, saveTable } from "@/lib/pdf";
 import { usePortal } from "@/components/shared/portalView";
-import { settingsOf } from "@/components/dashboard/agents/agentSettings";
+import { seesCommission } from "@/components/dashboard/agents/agentSettings";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { defaultPeriod, inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
@@ -293,7 +293,7 @@ export function SalesReport({ after }: { after?: (period: RevenuePeriod) => Reac
   // In an agent's dashboard: by agent only with a team, by router and site only with more than one.
   const byWho = !portal || agents.length > 1;
   const byWhere = !portal || routers.length > 1;
-  const showCommission = !!portal && !portal.agent.isDefault && settingsOf(portal.agent).allowViewSalesCommission;
+  const showCommission = !!portal && !portal.agent.isDefault && seesCommission(portal.agent);
   const myCommission = portal ? inside.filter((s) => s.seller === portal.agent.id && s.source !== "bought").reduce((t, s) => t + (s.amount * (portal.agent.commissionRatePercent ?? 0)) / 100, 0) : 0;
 
   // The whole report as one PDF: the figures on top of the page, then every table.

@@ -1,6 +1,6 @@
 "use client";
 
-import { sym, localizeAmountString, localizeAmountsInText } from "@/components/dashboard/shared/currency";
+import { sym, localizeAmountsInText } from "@/components/dashboard/shared/currency";
 import { use, useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -20,7 +20,6 @@ import {
   KeyRound,
   FileText,
   SlidersHorizontal,
-  Lock,
   ExternalLink,
   Printer,
   Pencil,
@@ -39,14 +38,7 @@ import { ActionsMenu } from "@/components/dashboard/agents/detail/ActionsMenu";
 import { AgentNotesCard } from "@/components/dashboard/agents/detail/AgentNotesCard";
 import { ApplicationDetails } from "@/components/dashboard/agents/application/ApplicationDetails";
 import { AgentChatPanel } from "@/components/chat/AgentMessagesBoard";
-import {
-  BASE_AGENT_PERMISSIONS,
-  PERMISSION_GROUPS,
-  countByState,
-} from "@/components/dashboard/agents/permissionSchema";
-import type { AgentStatus, AgentPermissions } from "@/components/dashboard/shared/types";
-import { PermissionSwitch } from "@/components/dashboard/agents/PermissionSwitch";
-import { SaveChangesBar } from "@/components/dashboard/shared/SaveChangesBar";
+import type { AgentStatus } from "@/components/dashboard/shared/types";
 import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
 import { AgentSalesTab } from "@/components/dashboard/agents/detail/AgentSalesTab";
 import { AgentCollectionsPanel } from "@/components/dashboard/agents/detail/AgentCollectionsPanel";
@@ -54,10 +46,9 @@ import { RecordCollectionModal } from "@/components/dashboard/agents/detail/Reco
 import { ReprintVouchersModal } from "@/components/dashboard/agents/detail/ReprintVouchersModal";
 import { EditAgentModal } from "@/components/dashboard/agents/detail/EditAgentModal";
 import { AgentSettingsPanel, AgentSignInRow } from "@/components/dashboard/agents/detail/AgentSettingsPanel";
-import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { Panel, Row, Toggle } from "@/components/dashboard/agents/detail/ui";
-import { creatorPackageNames } from "@/components/dashboard/agents/agentPackages";
 import { AgentActivityTab } from "@/components/dashboard/agents/detail/AgentActivityTab";
+import { AgentPermissionsTab } from "@/components/dashboard/agents/detail/AgentPermissionsTab";
 import { AgentVouchersTab } from "@/components/dashboard/agents/detail/AgentVouchersTab";
 import { ApplyToAgentsButton } from "@/components/dashboard/agents/detail/ApplyToAgentsButton";
 import { getAgentSales } from "@/components/agent-portal/salesData";
@@ -138,15 +129,10 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
     adjustAgentWallet,
     setAgentDeviceStatus,
     dispatchAgentAccess,
-    revokeAgentAccess,
     setDefaultAgentLogin,
-    setAgentPortalAccess,
     isAgentDashboardLockedForAdmin,
     updateAgentRouter,
-    setOwnAgentPermissions,
     updateAgentContactDetails,
-    applyAgentDashboardMode,
-    toggleAgentWalletTopUp,
     packages,
     showToast,
     agentPayments,
@@ -196,8 +182,6 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
     d.setHours(23, 59, 59, 0);
     return d.getTime();
   })();
-  const [activePermGroupKey, setActivePermGroupKey] = useState(PERMISSION_GROUPS[0].key);
-  const [permDraft, setPermDraft] = useState<AgentPermissions | null>(null);
 
   if (!agent) {
     return <NotFoundCard message="This agent may have been removed." backHref="/dashboards/agents" />;
@@ -578,19 +562,13 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 { label: "Copy login link", icon: <Link2 size={14} />, onClick: async () => showToast(await copyAgentLoginLink(agent.id, agent.name)) },
                 { label: "Reset password", icon: <KeyRound size={14} />, onClick: () => void askConfirm(`Reset ${agent.name}'s password? The old one stops working and they are signed out. You get a new password to give them.`).then((ok) => ok && resetAgentPassword(agent.id)) },
                 { label: "Sign out everywhere", icon: <Ban size={14} />, danger: true, onClick: () => void askConfirm(`Sign ${agent.name} out on every device? They'll need to sign in again everywhere.`).then((ok) => ok && forceLogoutAgent(agent.id)) },
-                ...(agent.status === "Active" && !agent.isDefault
-                  ? [{ label: "Take access away", icon: <Ban size={14} />, danger: true, onClick: () => void askConfirm(`Take ${agent.name}'s access away? They'll be locked out immediately.`).then((ok) => ok && revokeAgentAccess(agent.id)) }]
-                  : []),
               ]}
             />
           </section>
 
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel title="Switches" note="Change these any time; they work straight away.">
+            <Panel title="Sign-in and router" note="Changes work straight away.">
               <AgentSignInRow agent={agent} />
-              <Row testId="agent-dashboard-access" label="Can open their agent dashboard" sub="Turn off to lock them out of it.">
-                <Toggle testId="agent-dashboard-access-switch" label="Allow agent dashboard" on={agent.portalAccessEnabled !== false} onChange={() => setAgentPortalAccess(agent.id, agent.portalAccessEnabled === false)} />
-              </Row>
               {agent.isDefault && (
                 <Row testId="admin-agent-login" label="Sign in with this agent's login" sub="Off by default. You can still open its dashboard from here.">
                   <Toggle testId="admin-agent-login-switch" label="Allow sign-in with the admin agent's login details" on={!!agent.portalLoginEnabled} onChange={() => setDefaultAgentLogin(agent.id, !agent.portalLoginEnabled)} />
@@ -672,7 +650,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
           </div>
 
           {!agent.isDefault && (
-            <Panel title="Their own login" note="They sign in on the agent sign-in page with their email (or phone number) and their own password." testId="own-login">
+            <Panel title="Their own login" note="They sign in with their email (or phone number) and their own password." testId="own-login">
               <Row label="Email they sign in with" sub={loginEmailDraft !== null && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(loginEmailDraft.trim()) ? <span className="font-semibold text-red-600">Enter a valid email.</span> : "Changing it changes how they sign in."}>
                 <div className="flex items-center gap-2">
                   <input type="email" value={loginEmailDraft ?? agent.email} onChange={(e) => setLoginEmailDraft(e.target.value)} aria-label="Login email" className="h-9 w-60 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus" data-testid="login-email" />
@@ -688,22 +666,6 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                     Save
                   </button>
                 </div>
-              </Row>
-              <Row label="Can change their own password" sub="From Profile in their agent dashboard, any time they want.">
-                <Toggle
-                  testId="self-password-switch"
-                  label="Can change their own password"
-                  on={agent.permissions["settings.changePassword"] === "Allowed"}
-                  onChange={(on) => setOwnAgentPermissions(agent.id, { ...agent.permissions, "settings.changePassword": on ? "Allowed" : "Denied" }, agent.allowWalletTopUp)}
-                />
-              </Row>
-              <Row label="Can change their email and contact details" sub="Email, phone, WhatsApp and area, from Profile in their agent dashboard.">
-                <Toggle
-                  testId="self-profile-switch"
-                  label="Can change their email and contact details"
-                  on={agent.permissions["settings.editProfile"] === "Allowed"}
-                  onChange={(on) => setOwnAgentPermissions(agent.id, { ...agent.permissions, "settings.editProfile": on ? "Allowed" : "Denied" }, agent.allowWalletTopUp)}
-                />
               </Row>
             </Panel>
           )}
@@ -799,7 +761,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 agent.isDefault ? undefined : (
                   <>
                     <span data-testid="wallet-mode"><strong>{VOUCHER_MODES.find((m) => m.value === voucherModeOf(agent))?.label}</strong></span>{" · "}
-                    <button type="button" onClick={() => { setActiveTab("Settings"); setTimeout(() => document.querySelector('[data-testid="agent-voucher-mode"]')?.scrollIntoView({ behavior: "smooth", block: "center" }), 150); }} className="font-semibold text-ink hover:underline">Change</button>
+                    <button type="button" onClick={() => { setActiveTab("Permissions"); setTimeout(() => document.querySelector('[data-testid="agent-voucher-mode"]')?.scrollIntoView({ behavior: "smooth", block: "center" }), 150); }} className="font-semibold text-ink hover:underline">Change</button>
                   </>
                 )
               }
@@ -912,212 +874,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
 
       {show("Settings") && <AgentSettingsPanel agent={agent} />}
 
-      {show("Permissions") && (() => {
-        const activePermGroup = PERMISSION_GROUPS.find((g) => g.key === activePermGroupKey) ?? PERMISSION_GROUPS[0];
-        const midpoint = Math.ceil(activePermGroup.permissions.length / 2);
-        const leftColumn = activePermGroup.permissions.slice(0, midpoint);
-        const rightColumn = activePermGroup.permissions.slice(midpoint);
-        const savedPermissions = agent!.permissions;
-        const displayedPermissions = permDraft ?? savedPermissions;
-        const changedKeys = permDraft
-          ? Object.keys(permDraft).filter((key) => permDraft[key] !== savedPermissions[key])
-          : [];
-
-        function togglePermission(permissionKey: string) {
-          if (BASE_AGENT_PERMISSIONS.includes(permissionKey)) return;
-          const current = displayedPermissions[permissionKey] ?? "Denied";
-          setPermDraft({
-            ...displayedPermissions,
-            [permissionKey]: current === "Allowed" ? "Denied" : "Allowed",
-          });
-        }
-
-        function renderPermCheckbox(permission: { key: string; label: string }) {
-          const isBase = BASE_AGENT_PERMISSIONS.includes(permission.key);
-          return (
-            <PermissionSwitch
-              key={permission.key}
-              label={permission.label}
-              allowed={isBase || displayedPermissions[permission.key] === "Allowed"}
-              locked={isBase}
-              testId={`perm-${permission.key}`}
-              onToggle={() => togglePermission(permission.key)}
-            />
-          );
-        }
-
-        // One switch for "this agent runs their users like the admin does".
-        const FULL_USER_KEYS = ["users.view", "users.edit", "users.block", "users.viewSessions", "users.terminateOwn", "users.terminateOther"];
-        const fullUserControl = FULL_USER_KEYS.every((key) => displayedPermissions[key] === "Allowed");
-        function toggleFullUserControl() {
-          const next: AgentPermissions = { ...displayedPermissions };
-          FULL_USER_KEYS.forEach((key) => {
-            if (!BASE_AGENT_PERMISSIONS.includes(key)) next[key] = fullUserControl ? "Denied" : "Allowed";
-          });
-          setPermDraft(next);
-        }
-
-        const MODES = [
-          { value: "viewOnly", label: "Viewer only", about: "Can look, can't create or edit anything." },
-          { value: "voucherCreator", label: "Voucher creator", about: "Only makes and sells vouchers, from the packages you pick." },
-          { value: "custom", label: "Custom", about: "Whatever you allow below." },
-        ] as const;
-        const allowedCount = countByState(displayedPermissions, "Allowed");
-        const totalCount = Object.keys(displayedPermissions).length;
-
-        return (
-          <div className="space-y-4" data-testid="permissions-tab">
-            {agent!.isDefault ? (
-              <Panel title="Permissions" note="This is the account owner.">
-                <p className="flex items-center gap-2 py-4 text-sm text-ink-2">
-                  <Lock size={16} className="shrink-0 text-muted" />
-                  All {totalCount} permissions are always on for the owner, so the main dashboard never loses access. This can&apos;t be changed.
-                </p>
-              </Panel>
-            ) : (
-              <>
-
-                <Panel
-                    title="Starting point"
-                    note={agent!.dashboardMode === "standard" ? "Now: Ready to work, the default every new agent gets." : undefined}
-                    info="New agents start Ready to work: everything a normal agent needs, with nothing to set up. Pick one of these, or change single permissions below, to limit them. To go back to the default, use Apply default settings on the agent list."
-                    action={
-                      <span className="text-right" data-testid="perm-allowed-count">
-                        <span className="text-lg font-black tabular-nums text-ink">{allowedCount}</span>
-                        <span className="text-xs font-semibold text-muted"> of {totalCount} allowed</span>
-                      </span>
-                    }
-                  >
-                    <div role="radiogroup" aria-label="Starting point" className="grid gap-2 py-3 sm:grid-cols-3">
-                      {MODES.map((m) => (
-                        <button
-                          key={m.value}
-                          type="button"
-                          role="radio"
-                          aria-checked={agent!.dashboardMode === m.value}
-                          onClick={() => {
-                            setPermDraft(null);
-                            applyAgentDashboardMode(agent!.id, m.value);
-                          }}
-                          className={`rounded-xl border px-3 py-2.5 text-left ${agent!.dashboardMode === m.value ? "border-focus bg-tint" : "border-line hover:bg-soft"}`}
-                        >
-                          <span className="block text-sm font-bold text-ink">{m.label}</span>
-                          <span className="block text-xs text-muted">{m.about}</span>
-                        </button>
-                      ))}
-                    </div>
-                    <Row label="Can top up their own wallet" help="Works with any starting point.">
-                      <Toggle label="Allow wallet top-up" on={!!agent!.allowWalletTopUp} onChange={() => toggleAgentWalletTopUp(agent!.id)} />
-                    </Row>
-                    {agent!.dashboardMode === "voucherCreator" && (
-                      <div className="border-t border-line-soft py-3" data-testid="creator-packages">
-                        <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-ink">
-                          Packages they can make vouchers from
-                          <InfoTip label="About their packages">Pick one or more. With &quot;All&quot; they use every package they can see. With just one, it is picked for them.</InfoTip>
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                          {(() => {
-                            const chosen = creatorPackageNames(agent!) ?? [];
-                            const set = (names: string[]) => applyAgentDashboardMode(agent!.id, "voucherCreator", undefined, names);
-                            const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-xs font-semibold ${on ? "border-focus bg-tint text-ink" : "border-line text-muted hover:bg-soft hover:text-ink"}`;
-                            return (
-                              <>
-                                <button type="button" aria-pressed={chosen.length === 0} onClick={() => set([])} className={chip(chosen.length === 0)}>
-                                  All
-                                </button>
-                                {packages.filter((pkg) => pkg.status === "Active" || chosen.includes(pkg.name)).map((pkg) => {
-                                  const on = chosen.includes(pkg.name);
-                                  return (
-                                    <button
-                                      key={pkg.id}
-                                      type="button"
-                                      aria-pressed={on}
-                                      onClick={() => set(on ? chosen.filter((n) => n !== pkg.name) : [...chosen, pkg.name])}
-                                      className={chip(on)}
-                                    >
-                                      {pkg.name} · {localizeAmountString(pkg.price)}
-                                    </button>
-                                  );
-                                })}
-                              </>
-                            );
-                          })()}
-                        </div>
-                      </div>
-                    )}
-                  </Panel>
-
-
-                <section className="overflow-hidden rounded-2xl border border-line bg-surface">
-                  <div className="flex flex-wrap gap-2 border-b border-line px-4 py-3" data-testid="perm-groups">
-                    {PERMISSION_GROUPS.map((group) => {
-                      const groupAllowed = group.permissions.filter((p) => displayedPermissions[p.key] === "Allowed").length;
-                      const active = activePermGroupKey === group.key;
-                      return (
-                        <button
-                          key={group.key}
-                          type="button"
-                          onClick={() => setActivePermGroupKey(group.key)}
-                          className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold ${active ? "border-focus bg-tint text-ink" : "border-line text-muted hover:bg-soft hover:text-ink"}`}
-                        >
-                          {group.label}
-                          <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] ${groupAllowed === group.permissions.length ? "bg-emerald-100 text-emerald-700" : groupAllowed === 0 ? "bg-soft text-faint" : "bg-amber-100 text-amber-800"}`}>
-                            {groupAllowed}/{group.permissions.length}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="p-5">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm font-bold text-ink">{activePermGroup.label}</p>
-                      <div className="flex gap-2 text-xs font-semibold">
-                        {(["Allowed", "Denied"] as const).map((to) => (
-                          <button
-                            key={to}
-                            type="button"
-                            data-testid={`perm-group-${to === "Allowed" ? "all" : "none"}`}
-                            onClick={() => {
-                              const next: AgentPermissions = { ...displayedPermissions };
-                              activePermGroup.permissions.forEach((p) => {
-                                if (!BASE_AGENT_PERMISSIONS.includes(p.key)) next[p.key] = to;
-                              });
-                              setPermDraft(next);
-                            }}
-                            className="rounded-lg border border-line px-3 py-1.5 text-ink-2 hover:bg-soft"
-                          >
-                            {to === "Allowed" ? "Allow all here" : "Turn all off here"}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    {activePermGroup.key === "users" && (
-                      <div className="mb-3 rounded-xl border border-line bg-soft px-4">
-                        <PermissionSwitch strong label="Full control over users (same as admin)" allowed={fullUserControl} testId="perm-full-user-control" onToggle={toggleFullUserControl} />
-                      </div>
-                    )}
-                    <div className="grid gap-x-8 sm:grid-cols-2">
-                      <div className="divide-y divide-line-soft">{leftColumn.map(renderPermCheckbox)}</div>
-                      <div className="divide-y divide-line-soft">{rightColumn.map(renderPermCheckbox)}</div>
-                    </div>
-                  </div>
-                </section>
-
-                <SaveChangesBar
-                  dirty={changedKeys.length > 0}
-                  changeCount={changedKeys.length}
-                  onSave={() => {
-                    setOwnAgentPermissions(agent!.id, { ...savedPermissions, ...permDraft }, agent!.allowWalletTopUp);
-                    setPermDraft(null);
-                  }}
-                  onDiscard={() => setPermDraft(null)}
-                  confirmMessage={`This updates ${agent!.name}'s permissions directly — they'll immediately gain or lose access to the ${changedKeys.length} permission${changedKeys.length === 1 ? "" : "s"} you changed.`}
-                />
-              </>
-            )}
-          </div>
-        );
-      })()}
+      {show("Permissions") && <AgentPermissionsTab agent={agent} />}
 
       {show("Limits") && <PartTitle>Limits</PartTitle>}
       {show("Limits") && (

@@ -21,7 +21,9 @@ async function whoAmI(request: NextRequest): Promise<Check> {
   const cookie = request.headers.get("cookie");
   if (!cookie || !cookie.includes("hotspotpro_session")) return { me: null, reason: "no-cookie" };
   try {
-    const response = await fetch(`${BACKEND}/api/auth/me`, { headers: { cookie }, cache: "no-store", signal: AbortSignal.timeout(4000) });
+    const headers = new Headers({ cookie });
+    signVisitor(request, headers);
+    const response = await fetch(`${BACKEND}/api/auth/me`, { headers, cache: "no-store", signal: AbortSignal.timeout(4000) });
     if (!response.ok) {
       const body = (await response.json().catch(() => null)) as { reason?: string } | null;
       return { me: null, reason: body?.reason === "idle" ? "idle" : "rejected" };
@@ -30,6 +32,15 @@ async function whoAmI(request: NextRequest): Promise<Check> {
   } catch {
     return { me: null, reason: "backend-down" }; // backend not running; the login page explains
   }
+}
+
+/** Tells the backend who is asking, signed, so its limits count people and not this website. */
+function signVisitor(request: NextRequest, headers: Headers) {
+  const secret = process.env.HOTSPOTPRO_PROXY_SECRET;
+  if (!secret) return;
+  const ip = request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "";
+  headers.set("x-hp-proxy", secret);
+  if (ip) headers.set("x-hp-client-ip", ip);
 }
 
 /**
@@ -42,15 +53,15 @@ function signApiRequest(request: NextRequest) {
   const origin = request.headers.get("origin");
   if (origin && origin !== "null" && deviceId(URL.canParse(origin) ? new URL(origin).hostname : "")) return NextResponse.json({ message: "Not allowed from here." }, { status: 403 });
   if (origin === "null" && request.method !== "GET" && request.headers.get("cookie")?.includes("hotspotpro_session")) return NextResponse.json({ message: "Not allowed from here." }, { status: 403 });
+  // Another website may not make a signed-in person's browser change anything here.
+  if (origin && !["GET", "HEAD", "OPTIONS"].includes(request.method) && request.headers.get("cookie")?.includes("hotspotpro_session")) {
+    const from = URL.canParse(origin) ? new URL(origin).host : "";
+    if (from !== (request.headers.get("host") ?? "").toLowerCase()) return NextResponse.json({ message: "Not allowed from here." }, { status: 403 });
+  }
   const headers = new Headers(request.headers);
   headers.delete("x-hp-proxy");
   headers.delete("x-hp-client-ip");
-  const secret = process.env.HOTSPOTPRO_PROXY_SECRET;
-  if (secret) {
-    const ip = request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "";
-    headers.set("x-hp-proxy", secret);
-    if (ip) headers.set("x-hp-client-ip", ip);
-  }
+  signVisitor(request, headers);
   return NextResponse.next({ request: { headers } });
 }
 

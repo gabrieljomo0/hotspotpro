@@ -15,7 +15,7 @@ import { getAgentSales, type VoucherSource } from "@/components/agent-portal/sal
 import { saveTable } from "@/lib/pdf";
 import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
-import { settingsOf } from "@/components/dashboard/agents/agentSettings";
+import { seesCommission } from "@/components/dashboard/agents/agentSettings";
 import { inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
 
@@ -53,7 +53,7 @@ function AgentActivity({ agent, period }: { agent: AgentProfile; period: Revenue
   const canMoney = agent.permissions["reports.viewFinancial"] === "Allowed";
   const canExport = agent.permissions["reports.export"] === "Allowed";
   const canSales = agent.permissions["sales.viewOwn"] === "Allowed";
-  const showCommission = canMoney && settingsOf(agent).allowViewSalesCommission;
+  const showCommission = canMoney && seesCommission(agent);
   const rate = agent.commissionRatePercent ?? 0;
   const code = (c: string) => (showCodes ? c : maskCode(c));
 

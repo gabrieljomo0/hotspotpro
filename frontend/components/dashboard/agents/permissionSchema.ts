@@ -30,7 +30,7 @@ export type PermissionGroup = {
 // permission editors; everything else is an "additional permission".
 export const BASE_AGENT_PERMISSIONS: string[] = ["dashboard.view", "dashboard.viewOwnKpis"];
 /** On for every new agent and every starting point: they manage their own profile, email and password.
- *  The owner can still turn these off for one agent (Agent page -> Access -> Their own login). */
+ *  The owner can still turn these off for one agent (Agent page -> Permissions -> Their profile). */
 export const SELF_SERVICE_PERMISSIONS: string[] = ["settings.viewProfile", "settings.editProfile", "settings.changePassword"];
 
 export const PERMISSION_GROUPS: PermissionGroup[] = [
@@ -71,14 +71,14 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     key: "voucher",
     label: "Vouchers",
     permissions: [
-      { key: "voucher.view", label: "View" },
-      { key: "voucher.generate", label: "Generate" },
-      { key: "voucher.allocate", label: "Allocate" },
-      { key: "voucher.sell", label: "Sell" },
-      { key: "voucher.cancel", label: "Cancel" },
+      { key: "voucher.view", label: "See their vouchers" },
+      { key: "voucher.generate", label: "Make vouchers" },
+      { key: "voucher.allocate", label: "Allocate vouchers" },
+      { key: "voucher.sell", label: "Sell vouchers (and make one to sell)" },
+      { key: "voucher.cancel", label: "Cancel, block or delete vouchers" },
       { key: "voucher.print", label: "Print / Share" },
-      { key: "voucher.bulk", label: "Bulk generation" },
-      { key: "voucher.viewAssignedByAdmin", label: "View vouchers assigned by admin" },
+      { key: "voucher.bulk", label: "Make many at once" },
+      { key: "voucher.viewAssignedByAdmin", label: "See vouchers you gave them" },
       { key: "voucher.presets", label: "Create, save & use voucher presets" },
       { key: "voucher.presetsManage", label: "Edit & delete their own voucher presets" },
     ],
@@ -150,11 +150,11 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
   },
   {
     key: "settings",
-    label: "Settings",
+    label: "Their profile",
     permissions: [
-      { key: "settings.viewProfile", label: "View profile settings" },
-      { key: "settings.editProfile", label: "Edit profile settings" },
-      { key: "settings.changePassword", label: "Change password" },
+      { key: "settings.viewProfile", label: "See their profile" },
+      { key: "settings.editProfile", label: "Change their email and contact details" },
+      { key: "settings.changePassword", label: "Change their own password" },
       { key: "agentManagement.inviteManager", label: "Invite a manager to their own site" },
     ],
   },

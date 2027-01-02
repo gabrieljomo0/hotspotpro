@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 // The login page's settings, read on the server before the page is sent. The page then arrives in the
 // owner's own theme at once, instead of opening in the standard one and changing a moment later.
 // Null (backend slow or away): the page asks for them itself.
+import { fromWebsite } from "./site";
+
 const BACKEND = (process.env.HOTSPOTPRO_BACKEND_URL || "http://127.0.0.1:4000").replace(/\/+$/, "");
 
 export type PortalConfig = Record<string, unknown>;
@@ -41,7 +43,7 @@ const recent = new Map<string, { at: number; answer: Promise<PortalConfig | null
 
 async function ask(query: string, cookie: string): Promise<PortalConfig | null> {
   try {
-    const response = await fetch(`${BACKEND}/api/portal/config?${query}`, { cache: "no-store", headers: cookie ? { cookie } : {}, signal: AbortSignal.timeout(3000) });
+    const response = await fetch(`${BACKEND}/api/portal/config?${query}`, { cache: "no-store", headers: { ...fromWebsite(), ...(cookie ? { cookie } : {}) }, signal: AbortSignal.timeout(3000) });
     if (!response.ok) return null;
     const config = (await response.json()) as PortalConfig;
     return Array.isArray(config.packages) ? config : null;

@@ -553,6 +553,8 @@ export type DashboardContextValue = {
   /** Agents -> Agent Settings -> Permissions: the set for all agents, and who has their own. */
   permissionDefaults: AgentPermissionDefaults | null;
   saveDefaultPermissions: (permissions: AgentPermissions, allowWalletTopUp: boolean) => void;
+  setAgentRights: (id: string, change: { permissions?: AgentPermissions; settings?: Partial<AgentSettings>; requiresWalletFunding?: boolean; allowWalletTopUp?: boolean; allowedPackageNames?: string[] }) => void;
+  letAgentIn: (id: string) => void;
   setOwnAgentPermissions: (id: string, permissions: AgentPermissions, allowWalletTopUp: boolean) => void;
   followDefaultPermissions: (id: string) => void;
   /** Agents -> Agent Settings -> Settings: the set for all agents, and who has their own. */
@@ -1131,7 +1133,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     applyDefaultAgentSetup,
     permissionDefaults,
     saveDefaultPermissions,
-    setOwnAgentPermissions,
+    setOwnAgentPermissions, setAgentRights, letAgentIn,
     followDefaultPermissions,
     settingsDefaults,
     saveDefaultAgentSettings,
@@ -3383,7 +3385,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     applyDefaultAgentSetup,
     permissionDefaults,
     saveDefaultPermissions,
-    setOwnAgentPermissions,
+    setOwnAgentPermissions, setAgentRights, letAgentIn,
     followDefaultPermissions,
     settingsDefaults,
     saveDefaultAgentSettings,

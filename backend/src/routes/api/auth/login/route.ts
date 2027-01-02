@@ -13,11 +13,11 @@ import {
   verifyAdmin,
 } from "@/server/auth";
 import { findAgentById, listOf, scanAll } from "@/server/directory";
-import { addAudit, findAccountByEmail, getState, getTenant, phoneTail, saveAccount, withTenant } from "@/server/store";
+import { addAudit, findAccountByEmail, findAccountByLogin, getState, getTenant, phoneTail, saveAccount, withTenant } from "@/server/store";
 import { accessBlockedMessage, agentSignInBlock } from "@/server/agentAccess";
 import { recordAgentActivity } from "@/server/agentActivity";
 import { DEVICE_BLOCKED_MESSAGE, deviceBlocked, deviceId, recordAgentSignIn } from "@/server/agentSignIns";
-import { noteSignIn } from "@/server/signInDevices";
+import { noteSignIn, signedInBefore } from "@/server/signInDevices";
 import { staffRoleName, staffRoleOf, type StaffRow } from "@/server/staff";
 
 type LoginBody = { email?: string; password?: string; agentId?: string; biz?: string };
@@ -67,6 +67,20 @@ export async function POST(request: Request) {
 
   // Wrong passwords from one address, whatever names were tried. Many people can share one (a phone network), so it is high.
   if (atLimit(`login-wrong|${ip}`, 100, 10 * 60_000)) return fail("Too many attempts from here. Wait a few minutes and try again.", 429);
+
+  // One account tried from many addresses at once (a network of bots): only a phone or computer this person used before
+  // gets a try, so the bots cannot go on and cannot lock the person out either.
+  const everywhere = `login-account|${email.toLowerCase()}`;
+  if (atLimit(everywhere, 50, 10 * 60_000)) {
+    const sameLogin = (row: { email?: string | null; phone?: string | null }) =>
+      email.includes("@") ? (row.email ?? "").toLowerCase() === email.toLowerCase() : !!phoneTail(email) && phoneTail(String(row.phone ?? "")) === phoneTail(email);
+    const account = findAccountByLogin(email);
+    const people = [
+      ...(account ? [{ id: account.id, tenantId: account.tenantId ?? "" }] : []),
+      ...[...scanAll<StaffRow>("systemUsers"), ...scanAll<AgentRow>("agents")].filter((f) => sameLogin(f.row as AgentRow)).map((f) => ({ id: f.row.id, tenantId: f.tenant.id })),
+    ];
+    if (!signedInBefore(request, people)) return fail("Too many wrong passwords for this account. Sign in on a phone or computer you used before, or press Forgot password.", 429);
+  }
 
   function done(token: string, payload: Record<string, unknown>, tenantId: string | null) {
     console.log(`[auth] signed in: ${email} (${String(payload.role)})`);
@@ -174,6 +188,7 @@ export async function POST(request: Request) {
 
   recordFailedAttempt(limiterKey);
   limited(`login-wrong|${ip}`, 100, 10 * 60_000);
+  limited(everywhere, 50, 10 * 60_000);
   console.log(
     `[auth] sign-in refused for ${email}: ${findAccountByEmail(email) ? "wrong password" : "no account with that email (and no matching agent)"}`,
   );

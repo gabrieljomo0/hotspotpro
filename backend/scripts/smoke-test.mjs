@@ -1300,6 +1300,8 @@ try {
   await efuaPut("vouchers", [{ code: "AGB1V", packageName: "B", status: "Used", agentId: "ag-b1", batchId: null }, { code: "BIZV", packageName: "B", status: "Used", agentId: "agent-owner-default", batchId: null }]);
   await efuaPut("activeUsers", [{ id: "u1", routerIp: "10.5.0.1" }, { id: "u2", routerIp: "10.5.0.2", voucherUsername: "AGB1V" }, { id: "u3", routerIp: "10.5.0.2", voucherUsername: "BIZV" }]);
   check("…only their own customers, and the packages on their router", (await efuaGet("activeUsers", agB1))?.map((x) => x.id).join() === "u2" && (await efuaGet("packages", agB1))?.map((x) => x.id).sort().join() === "pk-all,pk-b");
+  const agCtl = (await json(await send("GET", "/api/routers/control", undefined, agB1))).routers ?? {};
+  check("an agent hears whether their own router is in contact, and nothing secret", Object.keys(agCtl).join() === "10.5.0.2" && "lostSignal" in agCtl["10.5.0.2"] && !agCtl["10.5.0.2"].setupPath, JSON.stringify(agCtl));
   const agRows = await efuaGet("agents", agB1);
   await efuaPut("agents", agRows.map((x) => (x.id === "ag-b1" ? { ...x, routerIps: ["10.5.0.1", "10.5.0.3"] } : x)), agB1);
   check("an agent cannot give themselves more routers", (await efuaGet("routers", agB1))?.length === 1);

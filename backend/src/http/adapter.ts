@@ -6,6 +6,8 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { routeTable, type RouteEntry } from "./routeTable";
 import { sessionFromRequest } from "../server/auth";
+import { enter, leave } from "../server/guard";
+import { clientIp, proxiedThroughWebsite } from "../server/limit";
 import { tenantForRequest } from "../server/tenancy";
 import { onDefaultLogin } from "../server/defaultLogin";
 import { moneyCodeBlock } from "../server/moneyCode";
@@ -81,7 +83,24 @@ function safeJson(buffer: Buffer): unknown {
   try { return JSON.parse(buffer.toString("utf8")); } catch { return undefined; }
 }
 
+/** Every request passes the guard first (server/guard.ts), before anything of it is read. */
 export async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<number> {
+  const headers = { get: (name: string) => { const v = req.headers[name]; return (Array.isArray(v) ? v.join(", ") : v) ?? (name === "x-forwarded-for" ? (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "") || null : null); } };
+  // The website's own pages ask for many visitors at once, and say so with its signature.
+  const website = !headers.get("x-hp-client-ip") && proxiedThroughWebsite({ headers });
+  const address = website ? "proxy" : clientIp({ headers });
+  const url = req.url ?? "/", path = url.split("?")[0];
+  const signedIn = () => !!req.headers.cookie && !!sessionFromRequest(new Request("http://localhost/", { headers: { cookie: req.headers.cookie } }));
+  const wait = enter(address, path, signedIn);
+  if (wait) {
+    json(res, 429, { message: "Too many requests from here. Wait a little and try again." }, { "Retry-After": String(wait), Connection: "close" });
+    return 429;
+  }
+  let status = 500;
+  try { return (status = await answer(req, res)); } finally { leave(address, url, path, status, !!req.headers.cookie); }
+}
+
+async function answer(req: IncomingMessage, res: ServerResponse): Promise<number> {
   const host = req.headers.host ?? "localhost";
   let url: URL;
   try { url = new URL(req.url ?? "/", `http://${host}`); } catch { json(res, 400, { message: "Bad request." }); return 400; }

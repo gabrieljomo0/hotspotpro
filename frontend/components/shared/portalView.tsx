@@ -5,6 +5,7 @@
 
 import { createContext, useCallback, useContext } from "react";
 
+import type { ActiveUser } from "@/components/dashboard/data/dashboard-data";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
 
 export type PortalView = {
@@ -13,6 +14,8 @@ export type PortalView = {
   base: string;
   /** Any one of these permissions is enough. */
   can: (...permissions: string[]) => boolean;
+  /** The business's own agent account: the customers on vouchers made on the business side, which are not in its lists. */
+  businessUsers?: ActiveUser[];
 };
 
 export const PortalContext = createContext<PortalView | null>(null);

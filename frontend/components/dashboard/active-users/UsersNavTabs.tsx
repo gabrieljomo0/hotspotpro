@@ -25,6 +25,8 @@ export function UsersNavTabs() {
 
   const states = users.map((u) => ({ s: getConnectionState(getUserId(u)) }));
   const active = states.filter(({ s }) => !s.paused && !s.blocked && !s.away).length;
+  // Why the owner sees 0 here while somebody is online: that voucher was made on the business side.
+  const onBusiness = (portal?.businessUsers ?? []).filter((u) => { const s = getConnectionState(getUserId(u)); return !s.paused && !s.blocked && !s.away; }).length;
   const inactive = states.filter(({ s }) => s.paused || (!s.blocked && s.away)).length;
   const blocked = states.filter(({ s }) => s.blocked).length;
   const expired = vouchers.filter((v) => isUsedUp(v)).length;
@@ -48,6 +50,7 @@ export function UsersNavTabs() {
 
   if (!seesLists) return null;
   return (
+    <>
     <nav className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7" aria-label="User lists" data-testid="users-nav">
       {tabs.map((tab) => {
         const Icon = tab.icon;
@@ -75,5 +78,11 @@ export function UsersNavTabs() {
         );
       })}
     </nav>
+    {onBusiness > 0 && (
+      <p className="-mt-2 mb-5 text-sm text-muted" data-testid="business-online">
+        {onBusiness} more {onBusiness === 1 ? "person is" : "people are"} online with vouchers made on the business side. They show on the business dashboard.
+      </p>
+    )}
+    </>
   );
 }

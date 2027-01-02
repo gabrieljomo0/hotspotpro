@@ -1125,8 +1125,8 @@ export function syncRouterPresenceFromBeats(flipsOnly = false): void {
       }
       return row;
     }
-    // In contact again — restore Online unless something else already did.
-    if (row.status === "Offline" && row.health === "offline") {
+    // In contact: never left at "Offline", whatever wrote that (a router just added or reconnected).
+    if (row.status === "Offline") {
       changed = true;
       return { ...row, status: "Online", health: "ok", lastSeen: "Just now" };
     }

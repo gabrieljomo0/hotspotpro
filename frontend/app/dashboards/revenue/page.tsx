@@ -8,7 +8,7 @@ import { Router as RouterIcon, Globe, Store, Settings2 } from "lucide-react";
 import { saveTable } from "@/lib/pdf";
 
 import { usePortal } from "@/components/shared/portalView";
-import { settingsOf } from "@/components/dashboard/agents/agentSettings";
+import { seesCommission } from "@/components/dashboard/agents/agentSettings";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { defaultPeriod, inPeriod, periodFromQuery, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
@@ -140,7 +140,7 @@ function RevenueOverview() {
   });
 
   // An agent's own part: nothing on vouchers they bought from their wallet.
-  const showCommission = !!portal && !portal.agent.isDefault && settingsOf(portal.agent).allowViewSalesCommission;
+  const showCommission = !!portal && !portal.agent.isDefault && seesCommission(portal.agent);
   const myCommission = agentSales.find((a) => a.agent.id === portal?.agent.id)?.commission ?? 0;
 
   // Revenue by source: sold by hand (voucher) or bought online on the login page.

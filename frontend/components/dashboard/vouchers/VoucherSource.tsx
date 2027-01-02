@@ -11,6 +11,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, RefreshCw, Smartphone, Users } from "lucide-react";
 import { durationLabel, endsBy } from "../packages/duration";
 import { HoverNote } from "../packages/formBits";
+import { datedBatchName } from "./batchName";
 import { FREE_VOUCHER_MAX } from "./voucherQuantity";
 
 export { FREE_VOUCHER_MAX, capFreeQuantity, freeTrialRemaining, isFreePackage } from "./voucherQuantity";
@@ -431,7 +432,7 @@ export function BatchNameField({ value, onChange }: { value: string; onChange: (
         maxLength={60}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        placeholder="Made for you if empty"
+        placeholder={`${datedBatchName()} if empty`}
         className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink outline-none focus:border-focus"
       />
     </label>

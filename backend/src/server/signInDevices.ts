@@ -21,6 +21,12 @@ export type Person = { id: string; tenantId: string; email?: string | null; name
 
 const hashOf = (person: string, device: string) => createHash("sha256").update(`${person}|${device}`).digest("hex").slice(0, 24);
 
+/** This browser was used before by one of these people. */
+export function signedInBefore(request: Request, people: Person[]): boolean {
+  const device = deviceFromRequest(request);
+  return !!device && people.some((p) => !!p.tenantId && !!getTenant(p.tenantId)?.signInDevices?.[p.id]?.includes(hashOf(p.id, device)));
+}
+
 /**
  * Remember the browser of a sign-in that worked, and email the person when it is a new one.
  * `quiet`: they came through a link sent to them, so they know. Never fails or holds up the sign-in.

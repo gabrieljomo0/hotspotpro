@@ -107,6 +107,38 @@ try {
   const posts = await Promise.all(Array.from({ length: 200 }, (_, k) => call("POST", "/api/webhooks/hubtel", { Data: { ClientReference: `none-${k}` } })));
   check("a flood of made-up payment messages is turned away", posts.some((r) => r.status === 429) && !posts.some((r) => r.status >= 500), posts.filter((r) => r.status === 429).length);
   check("and the server still answers", await alive());
+
+  // ---- the guard over the whole server ----
+  const from = (ip, extra = {}) => ({ "x-forwarded-for": ip, ...extra });
+  const many2 = async (count, one) => { const out = []; for (let i = 0; i < count; i += 100) out.push(...await Promise.all(Array.from({ length: Math.min(100, count - i) }, (_, k) => one(i + k)))); return out.map((r) => r.status); };
+  const times = (list, status) => list.filter((s) => s === status).length;
+  for (const p of ["/api/.env", "/api/wp-login.php", "/api/.git/config", "/api/phpmyadmin/", "/api/backup.sql"]) await call("GET", p, undefined, from("41.0.0.1"));
+  const scan = await call("GET", "/api/public/none", undefined, from("41.0.0.1"));
+  check("someone looking for ways in is shut out", scan.status === 429, scan.status);
+  check("...and asking for a password is not", (await call("POST", "/api/auth/login", { email: "p0@x.test", password: "a-password-1" }, from("41.0.0.1"))).status === 200);
+  check("...nor is a signed-in person behind the same address", (await call("GET", "/api/state", undefined, from("41.0.0.1", { cookie: own }))).status === 200);
+  check("...nor the router there", (await fetch(`${base}/api/provision/tok-harden-0001/pending?active=0&users=`, { headers: from("41.0.0.1") })).status === 200);
+  check("...nor anybody elsewhere", (await call("GET", "/api/public/none", undefined, from("41.0.0.2"))).status !== 429);
+  const poke = await many2(200, (k) => call("GET", `/api/nothing-${k}`, undefined, from("41.0.0.3")));
+  check("trying one address after another is stopped", times(poke, 404) >= 100 && times(poke, 429) + times(await many2(5, () => call("GET", "/api/nothing", undefined, from("41.0.0.3"))), 429) >= 5, [times(poke, 404), times(poke, 429)]);
+  const v6 = await many2(6, (k) => call("GET", `/api/x${k}.php`, undefined, from(`2c0f:f8f0:1:2::${k + 1}`)));
+  check("a new IPv6 address of the same line does not help", times(v6, 404) >= 5 && (await call("GET", "/api/nothing", undefined, from("2c0f:f8f0:1:2:9:9:9:9"))).status === 429, v6);
+  const shop = await many2(1200, () => call("GET", "/api/portal/config?rt=tok-harden-0001", undefined, from("41.0.0.4")));
+  check("a full shop opening the login page at once is not stopped by the guard", times(shop, 200) === 1200, shop.find((s) => s !== 200));
+  const flood = await many2(2600, () => call("GET", "/api/health", undefined, from("41.0.0.5")));
+  check("a flood from one address is cut off", times(flood, 429) > 0 && times(flood, 200) >= 1900, [times(flood, 200), times(flood, 429)]);
+  const boss = same.find((r) => r.cookie)?.cookie;
+  const report = (await call("GET", "/api/super/protection", undefined, { cookie: boss })).body;
+  check("the super admin sees who was turned away", report.refused > 0 && report.blocked?.some((b) => b.address === "41.0.0.1"), report);
+  check("a business does not", (await call("GET", "/api/super/protection", undefined, { cookie: own })).status === 403);
+  await call("POST", "/api/super/protection", { address: "41.0.0.1" }, { cookie: boss });
+  check("and can let an address in again", (await call("GET", "/api/public/none", undefined, from("41.0.0.1"))).status !== 429);
+
+  // ---- one account tried from everywhere ----
+  const mine = await call("POST", "/api/auth/login", { email: "p3@x.test", password: "a-password-1" }, from("41.1.0.1"));
+  const bots = []; for (let k = 0; k < 60; k += 1) bots.push((await call("POST", "/api/auth/login", { email: "p3@x.test", password: `wrong-${k}-pass` }, from(`41.2.0.${k + 1}`))).status);
+  check("a network of bots on one account is stopped", times(bots, 401) === 50 && times(bots, 429) === 10, [times(bots, 401), times(bots, 429)]);
+  check("the owner still gets in on a phone used before", (await call("POST", "/api/auth/login", { email: "p3@x.test", password: "a-password-1" }, from("41.1.0.9", { cookie: mine.cookie }))).status === 200);
 } catch (error) {
   check("no error", false, String(error));
 } finally {

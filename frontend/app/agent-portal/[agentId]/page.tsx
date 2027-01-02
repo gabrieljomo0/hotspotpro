@@ -12,7 +12,7 @@ import { ResaleRuleBanner } from "@/components/agent-portal/ResaleRuleBanner";
 import { getAgentSales } from "@/components/agent-portal/salesData";
 import { useTopUp } from "@/components/agent-portal/topUp";
 import { CommunityJoinBanner } from "@/components/community/Community";
-import { settingsOf } from "@/components/dashboard/agents/agentSettings";
+import { seesCommission } from "@/components/dashboard/agents/agentSettings";
 import { commissionFor } from "@/components/dashboard/agents/commission";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { DashboardHeader } from "@/components/dashboard/overview/DashboardHeader";
@@ -27,7 +27,7 @@ function AgentMoney({ agent }: { agent: AgentProfile }) {
   const { agents, salesVouchers, voucherBatches, packages, agentPayments } = useDashboard();
   const topUp = useTopUp();
   if (agent.isDefault) return null;
-  const showCommission = settingsOf(agent).allowViewSalesCommission;
+  const showCommission = seesCommission(agent);
   const earned = showCommission ? commissionFor(agent.id, agent.commissionRatePercent ?? 0, getAgentSales(agent, agents, salesVouchers, voucherBatches, packages), agentPayments).earned : 0;
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-line bg-surface px-4 py-2 text-sm">

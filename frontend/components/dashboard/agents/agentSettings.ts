@@ -10,7 +10,6 @@
 // can be tested on their own and shared by the settings screen, the agent
 // portal and the data layer.
 
-import { sym } from "@/components/dashboard/shared/currency";
 import { ALL_PERMISSION_KEYS } from "./permissionSchema";
 import type {
   AgentPermissions,
@@ -291,7 +290,7 @@ export function agentSignInBlock(
 }
 
 // ---------- How an agent gets vouchers ----------
-// One choice the admin makes per agent (Agent → Settings → "How … gets vouchers"), stored in the two
+// One choice the admin makes per agent (Agent → Permissions → Vouchers), stored in the two
 // existing switches: allowCreateVouchers (may make vouchers) and requiresWalletFunding (pays first).
 // The admin can send vouchers to an agent in every mode.
 export type AgentVoucherMode = "self" | "prepaid" | "admin";
@@ -317,7 +316,14 @@ export const VOUCHER_MODES: { value: AgentVoucherMode; label: string; agentLabel
   },
 ];
 
-export function voucherModeOf(agent: Pick<AgentProfile, "requiresWalletFunding" | "settings">): AgentVoucherMode {
-  if (!settingsOf(agent as AgentProfile).allowCreateVouchers) return "admin";
+/** May see their sales and what they earn on them. */
+export function seesCommission(agent: Pick<AgentProfile, "isDefault" | "permissions" | "settings">): boolean {
+  return !!agent.isDefault || (settingsOf(agent).allowViewSalesCommission && agent.permissions?.["sales.viewOwn"] === "Allowed");
+}
+
+export function voucherModeOf(agent: Pick<AgentProfile, "requiresWalletFunding" | "settings" | "permissions" | "isDefault">): AgentVoucherMode {
+  if (!settingsOf(agent).allowCreateVouchers) return "admin";
+  // Without the permission (a viewer) they cannot make any either.
+  if (!agent.isDefault && agent.permissions && agent.permissions["voucher.generate"] !== "Allowed" && agent.permissions["voucher.sell"] !== "Allowed") return "admin";
   return agent.requiresWalletFunding ? "prepaid" : "self";
 }

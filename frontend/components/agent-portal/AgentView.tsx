@@ -25,9 +25,14 @@ export function AgentView({ agent, children }: { agent: AgentProfile; children: 
     businessLocations: allSites, accessPoints: allAps, agents: allAgents, activityLog: allActivity, approvalRequests, agentPayments, agentCollections, generateVoucherBatch: generate, findUser: findAnyUser,
   } = whole;
 
+  const businessUsers = useMemo(() => {
+    if (!agent.isDefault) return undefined;
+    const own = new Set(getAgentUsers(allUsers, allVouchers, allBatches, agent));
+    return allUsers.filter((u) => !own.has(u));
+  }, [agent, allUsers, allVouchers, allBatches]);
   const portal = useMemo<PortalView>(
-    () => ({ agent, base: `/agent-portal/${agent.id}`, can: (...keys) => keys.some((key) => agent.permissions[key] === "Allowed") }),
-    [agent],
+    () => ({ agent, businessUsers, base: `/agent-portal/${agent.id}`, can: (...keys) => keys.some((key) => agent.permissions[key] === "Allowed") }),
+    [agent, businessUsers],
   );
 
   const mine = useMemo(() => {

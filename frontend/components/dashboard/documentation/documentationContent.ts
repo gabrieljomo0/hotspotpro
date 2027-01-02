@@ -402,7 +402,7 @@ export const DOCUMENTATION: DocCategory[] = [
           "The revenue filter takes a day, week, month, date range or time of day; Remaining and Owed always show the current position.",
           "Add agent asks for name, email, username, phone and more. They are active straight away, with a temporary password shown once for you to give them.",
           "The Access switch turns an agent's sign-in on or off.",
-          "An agent's page has tabs: Overview (sales, wallet, commission, payments), Application details, Activity, Access, Settings and Permissions. Its menu has Copy login link, Reset password, Reset PIN, Sign out everywhere and Take access away.",
+          "An agent's page has tabs: Overview (sales, wallet, commission, payments), Application details, Activity, Access, Settings and Permissions. Its menu has Copy login link, Reset password, Reset PIN and Sign out everywhere. Access is who can sign in and for how long, Permissions is everything they may do, Settings is reselling, messages and alerts.",
           "Wallet funding can be required before an agent makes vouchers; the number they can make is then capped by wallet balance ÷ package price.",
           "Applications sent from the WiFi login page (\"Apply to be an Agent\") land in Agent Applications with everything the applicant entered, including ID and selfie, and a checklist before you approve or reject.",
           "Emails to applicants: each email is written for you there and Open in Gmail sends it.",
@@ -411,11 +411,11 @@ export const DOCUMENTATION: DocCategory[] = [
       {
         id: "agent-permissions",
         title: "Agent permissions",
-        summary: "On an agent's Permissions tab pick Viewer only, Voucher creator or Custom, then fine-tune what they may do.",
+        summary: "On an agent's Permissions tab pick Ready to work, Vouchers only or Viewer only, choose how they get vouchers, then fine-tune what they may do.",
         points: [
-          "Groups: Dashboard, Users / Connections, Sales, Vouchers, Wallet, Packages, Transactions, Reports, SMS, Support Tickets and Settings.",
-          "Each permission is Allowed, Denied or Approval Required.",
-          "Starting points: Full Agent, Sales Agent, Voucher Agent, Support Agent, Associate Admin and Read Only.",
+          "Groups: Dashboard, Users / Connections, Sales, Vouchers, Wallet, Packages, Transactions, Reports, SMS, Support Tickets and Their profile.",
+          "Each permission is on or off. Change one and the kind of agent says Custom.",
+          "How they get vouchers: they make their own, they pay first from their wallet, or they only get the ones you send.",
         ],
       },
       {
