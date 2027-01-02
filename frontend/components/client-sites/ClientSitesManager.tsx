@@ -7,6 +7,7 @@
 //    pass it on (typed here) or press Confirm in their dashboard, and it opens for a day.
 
 import { forgetTabView } from "@/lib/tabView";
+import { InstallerRequest } from "@/components/client-sites/InstallerRequest";
 import { SignInDetails } from "@/components/client-sites/SignInDetails";
 import { HAND_OVER_LABEL, handOverWarning } from "@/components/client-sites/handOverWarning";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
@@ -109,7 +110,7 @@ function StatusBadge({ c }: { c: Client }) {
   );
 }
 
-export function ClientSitesManager() {
+export function ClientSitesManager({ approved }: { /** Has installer access. Without it, New client site opens the request. */ approved: boolean }) {
   const params = useSearchParams(), handedName = params.get("handed");
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
@@ -139,13 +140,14 @@ export function ClientSitesManager() {
   }, []);
 
   useEffect(() => {
+    if (!approved) return;
     const first = setTimeout(() => void load(), 0);
     const timer = setInterval(() => void load(), 20000);
     return () => {
       clearTimeout(first);
       clearInterval(timer);
     };
-  }, [load]);
+  }, [load, approved]);
 
   async function call(key: string, url: string, init?: RequestInit) {
     setBusy(key);
@@ -238,7 +240,7 @@ export function ClientSitesManager() {
   return (
     <section className="w-full max-w-4xl">
         <div className="mb-6">
-          <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Client sites</h2>
+          <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">My client sites</h2>
           <p className="text-sm text-muted md:text-base">
             Build a complete WiFi business for a client, hand it over, and work on it later only when they let you in.
           </p>
@@ -260,7 +262,8 @@ export function ClientSitesManager() {
               </button>
             )}
           </div>
-          {adding && (
+          {adding && !approved && <div className="mt-4"><InstallerRequest onClose={() => setAdding(false)} /></div>}
+          {adding && approved && (
             <form onSubmit={create} className="mt-4 grid gap-3 sm:grid-cols-2" data-testid="new-client-form">
               <label className="block">
                 <span className="mb-1 block text-xs font-semibold text-ink-2">Client&apos;s full name</span>
@@ -294,11 +297,13 @@ export function ClientSitesManager() {
         <section className="rounded-2xl border border-line bg-surface">
           <div className="flex items-center justify-between border-b border-line-soft px-5 py-4">
             <h2 className="text-base font-bold">My clients{clients.length ? ` (${clients.length})` : ""}</h2>
-            <button type="button" onClick={() => void load()} className="text-muted hover:text-ink" aria-label="Refresh">
-              <RefreshCw size={15} />
-            </button>
+            {approved && (
+              <button type="button" onClick={() => void load()} className="text-muted hover:text-ink" aria-label="Refresh">
+                <RefreshCw size={15} />
+              </button>
+            )}
           </div>
-          {!data ? (
+          {approved && !data ? (
             <TowerLoading className="py-8" />
           ) : clients.length === 0 ? (
             <p className="px-5 py-8 text-center text-sm text-faint">No clients yet. Press New client site to build your first one.</p>

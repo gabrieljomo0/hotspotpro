@@ -482,7 +482,7 @@ export const navigationGroups: NavigationGroup[] = [
     ],
   },
   {
-    title: "Client Sites",
+    title: "Installer",
     items: [
       {
         label: "My Client Sites",
@@ -529,7 +529,7 @@ export const navigationGroups: NavigationGroup[] = [
 ];
 
 /** Sections of new features (see shared/features.ts), listed on Platform Admin → New features. */
-export const FEATURE_SECTION_GROUPS = navigationGroups.filter((group) => ["Analysis", "Marketing", "Client Sites"].includes(group.title));
+export const FEATURE_SECTION_GROUPS = navigationGroups.filter((group) => ["Analysis", "Marketing", "Installer"].includes(group.title));
 
 export const quickActions: QuickAction[] = [
   {

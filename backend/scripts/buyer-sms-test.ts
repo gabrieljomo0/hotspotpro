@@ -130,13 +130,33 @@ const settle = async () => { await new Promise((r) => setTimeout(r, 60)); const 
     check("applying as an installer: thanked, with the group link again", a.status === 200 && t.length === 1 && /application/.test(t[0].text) && t[0].text.includes("InStAlLeRs1234"), [a.status, t]);
   } else check("installers page is on", false);
 
+  // ---- installer access: asked for, answered, and told ----
+  const access = await import("../src/server/installerAccess");
+  const apps = await import("../src/routes/api/super/installer-apps/route");
+  const clients = await import("../src/routes/api/installer/clients/route");
+  const build = () => st.withTenant(esi.id, () => clients.GET(req(cookie(esi, "esi"), "GET")));
+  const decideApp = (action: string) => apps.POST(req(sup, "POST", { action, id: (st.platformSettings().installerApps ?? [])[0]!.id }));
+  check("waiting: no clients can be built yet", !access.mayInstall("esi") && (await build()).status === 403);
+  await decideApp("reject"); t = await settle();
+  check("not this time: the owner is texted", t.length === 1 && t[0].to === "233243000003" && /not approved/.test(t[0].text) && (await build()).status === 403, t);
+  await decideApp("approve"); t = await settle();
+  check("approved: the owner is texted once and can build", t.length === 1 && /request is approved/.test(t[0].text) && (await build()).status === 200, t);
+  site.showPart("installers", false);
+  const shut = await st.withTenant(ama.id, () => apply.POST(req(cookie(ama, "ama"), "POST", { name: "Ama Net", phone: "0244000001", region: "Ghana", brands: ["MikroTik"] }))); await settle();
+  check("asking works while the public installers page is off", shut.status === 200, shut.status);
+
   // ---- the super admin's own words, and access points ----
   const act = async (body: unknown) => { const r = await conn.POST(req(sup, "POST", body)); return { status: r.status, body: await r.json() }; };
-  check("words without {name} are refused", (await act({ action: "alert-words", kind: "ap", text: "It is off" })).status === 400);
-  const w = await act({ action: "alert-words", kind: "ap", text: "AP {name} at {router} is down" });
-  check("own words are saved and used", w.body.ownerTexts?.words.ap === "AP {name} at {router} is down" && O.alertWord("ap", { name: "Gate", router: "Shop" }) === "AP Gate at Shop is down", w);
-  await act({ action: "alert-words", kind: "ap", text: "" });
-  check("empty goes back to the first wording", O.alertWord("ap", { name: "Gate", router: "Shop (ether2)" }) === "HotspotPro: access point Gate on Shop (ether2) is OFF. Check its power and cable.");
+  check("words without {name} are refused", (await act({ action: "messages", texts: { router: "Router {name} is down", ap: "It is off" } })).status === 400 && O.words("router", { name: "A" }).includes("OFFLINE"));
+  check("something that cannot be filled in is refused", (await act({ action: "messages", texts: { ap: "{name} {price}" } })).status === 400 && (await act({ action: "messages", texts: { nope: "hello there" } })).status === 400 && (await act({ action: "messages", texts: {} })).status === 400);
+  const w = await act({ action: "messages", texts: { ap: "AP {name} at {router} is down", "welcome:learner": "Hello {name}, welcome to school" } });
+  check("several are saved at once", w.body.welcome?.learner.text === "Hello {name}, welcome to school" && w.body.welcome.learner.sms === true, w.body.welcome);
+  await act({ action: "messages", texts: { "welcome:learner": "" } });
+  check("every automatic text is listed, with words to fill in", w.body.ownerTexts.words.length === Object.keys(O.WORDS).length && w.body.ownerTexts.words.every((x: { of: string; text: string }) => x.text && (x.of === "buyer" || w.body.ownerTexts.texts.some((y: { key: string }) => y.key === x.of))));
+  check("every first wording passes its own check", (Object.keys(O.WORDS) as (keyof typeof O.WORDS)[]).every((k) => !O.wordsProblem(k, O.WORDS[k].text) && !/[{}]/.test(O.sampleWords(k))));
+  check("own words are saved and used", w.body.ownerTexts?.words.find((x: { key: string }) => x.key === "ap").text === "AP {name} at {router} is down" && O.words("ap", { name: "Gate", router: "Shop" }) === "AP Gate at Shop is down", w);
+  await act({ action: "messages", texts: { ap: "" } });
+  check("empty goes back to the first wording", O.words("ap", { name: "Gate", router: "Shop (ether2)" }) === "HotspotPro: access point Gate on Shop (ether2) is OFF. Check its power and cable.");
 
   const { checkRouterAlerts } = await import("../src/server/alerts");
   const nm = await import("../src/server/networkMap");

@@ -36,7 +36,6 @@ export function myInstallerApp(accountId: string) {
 }
 
 export function applyAsInstaller(accountId: string, input: Record<string, unknown>) {
-  if (!siteView().nav.installers) return { error: "Applications are closed right now." };
   const name = text(input.name, 80);
   const phone = text(input.phone, 30).replace(/[^0-9+]/g, "");
   const email = text(input.email, 120).toLowerCase();

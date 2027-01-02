@@ -2,6 +2,7 @@
 // money is confirmed — issue the voucher exactly once, record the sale, and
 // text the code.
 
+import { words } from "./ownerTexts";
 import crypto from "node:crypto";
 import {
   type PaymentRecord, allPayments, currentTenantId, getPayment, getState, listAccounts, platformSettings, savePayment, withTenant,
@@ -248,11 +249,11 @@ export function markPaid(id: string, details: { providerTxId?: string; amount?: 
 
   const to = payment.buyerType === "other" ? payment.recipientPhone ?? payment.phone : payment.phone;
   const from = senderNameFor(payment.routerIp);
-  const sms = `${from}: ` + (added
-    ? `${payment.packageName} was added to your internet. You can keep browsing with the same voucher. Ref ${payment.id}.`
+  const sms = added
+    ? `${from}: ${payment.packageName} was added to your internet. You can keep browsing with the same voucher. Ref ${payment.id}.`
     : deviceMac
-    ? `Your ${payment.packageName} is ready for device ${deviceMac}. Code ${code} (only that device). Ref ${payment.id}.`
-    : `Your ${payment.packageName} internet voucher: ${code}. Enter it on the WiFi login page. Ref ${payment.id}.`);
+    ? `${from}: Your ${payment.packageName} is ready for device ${deviceMac}. Code ${code} (only that device). Ref ${payment.id}.`
+    : words("buyer", { business: from, package: payment.packageName, code, ref: payment.id });
   // A top-up or another device keeps the usual words, which say what to do; the name is the business's either way.
   const mine = buyerSmsFor({ code, package: payment.packageName });
   const own = mine && (added || deviceMac) ? { ...mine, text: sms } : mine;

@@ -9,7 +9,7 @@
 import { syncRouterPresenceFromBeats } from "./control";
 import { sendMail } from "./mail";
 import { sendSms } from "./sms";
-import { alertWord, checkSubscriptionTexts, ownerPhone, said, tellOwner, textOwner, wanted } from "./ownerTexts";
+import { checkSubscriptionTexts, ownerPhone, said, tellOwner, textOwner, wanted, words } from "./ownerTexts";
 import { platformTenant } from "./sms";
 import { addAudit, beatOf, currentTenantId, forEachTenant, getState, listTenants, pruneOrphanRouterRecords, setState, withTenant } from "./store";
 import { logActivity } from "./packages";
@@ -63,8 +63,8 @@ async function notify(row: Row, offline: boolean, since: string) {
   const name = said((row.name ?? row.ip ?? "A router").split(" (")[0]) || "A router";
   const when = new Date(since).toISOString().slice(11, 16);
   const text = offline
-    ? alertWord("router", { name, time: when })
-    : `HotspotPro: ${name} is back ONLINE.`;
+    ? words("router", { name, time: when })
+    : words("routerBack", { name });
   addAudit({ type: offline ? "router-offline" : "router-online", text: `${name} ${offline ? "went offline" : "is back online"}`, actor: "system" });
   const agentPhones = agentPhonesFor(row);
   const phones = [...new Set((who?.phones ?? []).slice(0, 5))];
@@ -83,7 +83,7 @@ async function notifyDevice(c: DeviceChange) {
   const ap = c.kind === "ap";
   const who = c.alert && (!ap || wanted("aps")) ? contactsFor(c.router as Row, ap) : null;
   if (!who) return;
-  const text = c.off && ap ? alertWord("ap", { name: said(c.name) || "without a name", router: `${said(at)}${c.port ? ` (${said(c.port)})` : ""}` }) : c.off
+  const text = ap ? words(c.off ? "ap" : "apBack", { name: said(c.name) || "without a name", router: `${said(at)}${c.off && c.port ? ` (${said(c.port)})` : ""}` }) : c.off
     ? `HotspotPro: ${what} on ${at}${c.port ? `, port ${c.port},` : ""} is OFF. Check its power and cable.`
     : `HotspotPro: ${what} on ${at} is back ON.`;
   if (who.phones.length) await textOwner(ap ? "aps" : "routers", text, who.phones.slice(0, 5));
@@ -112,7 +112,7 @@ export async function checkRouterAlerts(now = Date.now()) {
       changed = true;
       // First look only records the state, so an outage from before this started is not reported late.
       if (!was) {
-        if (nowState === "online") tellOwner("routerAdded", `HotspotPro: the router ${said((row.name ?? row.ip ?? "").split(" (")[0])} is connected.`);
+        if (nowState === "online") tellOwner("routerAdded", words("routerAdded", { name: said((row.name ?? row.ip ?? "").split(" (")[0]) }));
         continue;
       }
       const tenantId = tenant.id;

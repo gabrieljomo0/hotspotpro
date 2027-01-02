@@ -143,6 +143,12 @@ const fill = (text: string, name: string, business: string) => {
   return (shop ? named : named.replace(/ (?:for|with|at) \{business\}/g, "")).replaceAll("{business}", shop || "HotspotPro");
 };
 
+/** The welcome as somebody called Kofi would get it, for the super admin's test. */
+export function welcomeSample(kind: WelcomeKind, text = "") {
+  const group = groupKind(kind), link = group ? inviteLinks()[group] : "";
+  return fill(text || welcomeSettings()[kind].text, "Kofi", "Kofi WiFi") + (link ? ` Join our ${groupName(link)}WhatsApp group: ${link}` : "");
+}
+
 /**
  * Greet a new account: the super admin's welcome by SMS and email (each only if switched on), with the
  * WhatsApp group link in the same text. With the welcome text off, the group link still goes by itself.

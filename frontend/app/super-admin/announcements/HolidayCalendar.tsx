@@ -107,11 +107,12 @@ export function HolidayCalendar() {
             {([["hideSite", "Landing page"], ["hidePortals", "Captive portals"], ["hideDashboards", "Business and agent dashboards"]] as const).map(([key, label]) => (
               <span key={key} className="flex items-center gap-2"><Toggle on={!s[key]} label={label} testId={`hol-${key}`} onChange={(on) => set({ [key]: !on })} /> {label}</span>
             ))}
-            <select value={s.display ?? "popup"} onChange={(e) => set({ display: e.target.value })} aria-label="How it shows" data-testid="hol-display" className={`${inputClass} max-w-[190px]`}>
+            <select value={s.display ?? "strip"} onChange={(e) => set({ display: e.target.value })} aria-label="How it shows on the landing page and captive portals" data-testid="hol-display" className={`${inputClass} max-w-[190px]`}>
               <option value="strip">Strip across the top</option>
               <option value="popup">Pop-up in the middle</option>
               <option value="corner">Card in the corner</option>
             </select>
+            <InfoTip label="How it shows">This is for the landing page and captive portals. On dashboards a wish is always a banner at the top: once somebody closes it, it never comes back for them.</InfoTip>
           </div>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-ink">
             <span className="flex items-center gap-2">

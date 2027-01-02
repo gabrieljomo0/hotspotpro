@@ -1,7 +1,7 @@
 "use client";
 
 // The wish on the business's own login page: everyone who opens the login page of any of its routers sees it as a
-// pop-up, until its last day.
+// banner at the top, until its last day.
 
 import { useState } from "react";
 import { AnnouncementCard } from "@/components/AnnouncementBar";
@@ -32,7 +32,7 @@ export function WishOnPortal({ saved, day, premium, onSave }: { saved: PortalWis
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
         <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
           On your login page
-          <InfoTip>Everyone who opens the login page of any of your routers sees this wish as a pop-up, and can close it. It costs no SMS.</InfoTip>
+          <InfoTip>Everyone who opens the login page of any of your routers sees this wish as a banner at the top, and can close it. It costs no SMS.</InfoTip>
         </h3>
         <span className={`text-xs font-semibold ${live && premium ? "is-on" : "text-muted"}`} data-testid="portal-wish-state">{live && premium ? `Showing until ${dayText(saved!.until)}` : "Not showing"}</span>
       </div>

@@ -6,7 +6,7 @@
 // Sender ID is used, and its message starts at once.
 
 import { featureOn } from "./features";
-import { tellOwner } from "./ownerTexts";
+import { tellOwner, words } from "./ownerTexts";
 import { ownSmsReady } from "./sms";
 import { addAudit, currentTenantId, getState, getTenant, updateTenant, withTenant } from "./store";
 
@@ -67,9 +67,7 @@ export function decideSender(tenantId: string, action: "approve" | "reject" | "s
   if (action === "approve") updateTenant(tenantId, { buyerSms: { ...b, status: "approved", live: b.name, decidedAt: now } });
   else updateTenant(tenantId, { buyerSms: { ...b, status: "rejected", decidedAt: now, live: action === "stop" ? undefined : b.live } });
   addAudit({ type: "request", text: `SMS sender name "${b.name}" of ${tenant.name} ${action === "approve" ? "approved" : action === "stop" ? "stopped" : "rejected"}`, tenantId, actor: by });
-  if (action !== "stop") withTenant(tenantId, () => tellOwner("senderName", action === "approve"
-    ? `HotspotPro: your SMS name ${b.name} is ready. People who buy your vouchers online now get your message from ${b.name}.`
-    : `HotspotPro: the SMS name ${b.name} was not accepted. Choose another one in Settings, Messages & alerts.`));
+  if (action !== "stop") withTenant(tenantId, () => tellOwner("senderName", words(action === "approve" ? "nameReady" : "nameRefused", { name: b.name! })));
   return { ok: true };
 }
 

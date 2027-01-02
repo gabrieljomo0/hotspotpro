@@ -51,7 +51,7 @@ export function DashboardSidebar({
     Revenue: false,
     Marketing: false,
     Configuration: false,
-    "Client Sites": false,
+    Installer: false,
     "My Network": false,
     Settings: false,
   });
@@ -147,8 +147,8 @@ export function DashboardSidebar({
                     }),
                 };
               })
-              // Client Sites: approved installers only. A business someone set up for this owner: none, and "My Network" instead of Configuration.
-              .filter((group) => !((isClientView(me) || !me?.installs) && group.title === "Client Sites"))
+              // Installer: every owner sees it and asks for access there. A business someone set up for this owner: none, and "My Network" instead of Configuration.
+              .filter((group) => !(isClientView(me) && group.title === "Installer"))
               .map((group) => (noConfiguration(me) && group.title === "Configuration" ? clientNetworkGroup : group))
               .map((group) => (me?.clientOff?.length ? { ...group, items: group.items.filter((item) => !keptBack(me, item.href)) } : group))
               // A system user: only the sections their role uses.
@@ -177,7 +177,7 @@ export function DashboardSidebar({
                       ? ShoppingCart
                       : group.title === "Configuration" || group.title === "My Network"
                         ? Router
-                        : group.title === "Client Sites"
+                        : group.title === "Installer"
                           ? UserPlus
                           : Settings;
 

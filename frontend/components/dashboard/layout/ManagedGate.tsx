@@ -120,7 +120,7 @@ export function ManagedGate({ children }: { children: ReactNode }) {
       <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-on-primary">
         <Lock size={20} />
       </div>
-      <p className="text-lg font-bold text-ink">{config ? "Configuration is handled for you" : "Client Sites is not part of this account"}</p>
+      <p className="text-lg font-bold text-ink">{config ? "Configuration is handled for you" : "Installer is not part of this account"}</p>
       <p className="mt-2 text-sm text-muted">
         {config
           ? me?.installerEnded ? "HotspotPro looks after router settings, sites, the hotspot and the login page for you. You can still see your routers and the network map, reboot routers and manage users in My Network. If something needs changing, contact us." : "The person who set up your business looks after router settings, sites, the hotspot and the login page. You can still see your routers and the network map, reboot routers and manage users in My Network. If something needs changing, ask them: they send you a request and you let them in. If they do not help you, contact HotspotPro and we do it for you."

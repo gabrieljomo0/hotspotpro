@@ -39,7 +39,7 @@ export default function InstallersPage() {
   }, [all, tab, query]);
 
   async function act(a: Application, action: "approve" | "reject" | "remove", done: string) {
-    if (action === "reject" && !(await askConfirm(`Reject ${a.name}? They are not listed as a certified installer and cannot use Client Sites.`, "Reject"))) return;
+    if (action === "reject" && !(await askConfirm(`Reject ${a.name}? They are not listed as a certified installer and cannot build client sites.`, "Reject"))) return;
     if (action === "remove" && !(await askConfirm(`Remove ${a.name}'s application for good?`, "Remove"))) return;
     setBusy(true);
     setMessage(null);
@@ -59,7 +59,7 @@ export default function InstallersPage() {
 
   return (
     <>
-    <PageInfo>Applications from the Certified Installers page (/installers). Approve someone to list them publicly and let them build businesses for clients (Client Sites). Client businesses shows what installers built: click a name for its sales, activity and a notice, press Open to work in it with full access, or give it back to an installer to work on. Switch the page on or off under Super admin → Landing page. Own MoMo setup, on a client business: when it is on, the client sets up their own Mobile Money or payment gateway; when it is off, only you can, and what is already set keeps working.</PageInfo>
+    <PageInfo>Requests for installer access, from New client site on a dashboard or the Certified Installers page (/installers). Approve someone to list them publicly and let them build businesses for clients. Client businesses shows what installers built: click a name for its sales, activity and a notice, press Open to work in it with full access, or give it back to an installer to work on. Switch the page on or off under Super admin → Landing page. Own MoMo setup, on a client business: when it is on, the client sets up their own Mobile Money or payment gateway; when it is off, only you can, and what is already set keeps working.</PageInfo>
     {tab === "activity" ? <ListBar value={tab} onPick={(id) => { setMessage(null); setTab(id); }} testId="installers" pills={pills} /> : <ListBar
       query={query} onQuery={setQuery} placeholder={tab === "clients" ? "Search by client ID, name, email, phone or installer" : "Search by name, phone or place"} testId="installers" value={tab} onPick={(id) => { setMessage(null); setTab(id); }}
       pills={pills}
@@ -83,7 +83,7 @@ export default function InstallersPage() {
                   {a.tenantId && <button type="button" className={`${quietButton} py-1.5!`} disabled={busy} onClick={() => void openDashboard(a.tenantId).catch((e: Error) => setMessage({ ok: false, text: e.message }))} data-testid="installer-open">Open</button>}
                   {a.tenantId && <Link href={`/super-admin/announcements?business=${encodeURIComponent(a.tenantId)}`} className={`${quietButton} py-1.5!`}>Notice</Link>}
                   {clientsOf(a) > 0 && <button type="button" className={`${quietButton} py-1.5!`} onClick={() => { setMessage(null); setQuery(built.data?.clients.find((c) => c.installer.id === a.accountId)?.installer.name ?? a.name); setTab("clients"); }} data-testid="installer-their-clients">Clients {clientsOf(a)}</button>}
-                  {a.status !== "approved" && <button type="button" className={`${primaryButton} py-1.5!`} disabled={busy} onClick={() => act(a, "approve", `${a.name} is now a certified installer and can use Client Sites.`)} data-testid="approve">Approve</button>}
+                  {a.status !== "approved" && <button type="button" className={`${primaryButton} py-1.5!`} disabled={busy} onClick={() => act(a, "approve", `${a.name} is now a certified installer and can build client sites.`)} data-testid="approve">Approve</button>}
                   {a.status !== "rejected" && <button type="button" className={`${quietButton} py-1.5!`} disabled={busy} onClick={() => act(a, "reject", a.status === "approved" ? `${a.name} is no longer listed.` : "Rejected.")}>{a.status === "approved" ? "Take off the list" : "Reject"}</button>}
                   <button type="button" className={`${dangerButton} px-2.5! py-1.5!`} disabled={busy} aria-label={`Remove ${a.name}`} title="Remove" onClick={() => act(a, "remove", "Removed.")}><Trash2 size={14} /></button>
                 </span>

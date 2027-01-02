@@ -523,8 +523,8 @@ export const DOCUMENTATION: DocCategory[] = [
       },
       {
         id: "client-sites-parts",
-        title: "Client Sites: what the client can use",
-        summary: "Client Sites → What they can use: give the client the full business, or a simple one like an agent's.",
+        title: "Installer: what the client can use",
+        summary: "Installer → My Client Sites → What they can use: give the client the full business, or a simple one like an agent's.",
         feature: "client-sites",
         points: [
           "Configuration always stays with you: the client cannot add or set up a router. They can look at the network map.",
@@ -533,8 +533,8 @@ export const DOCUMENTATION: DocCategory[] = [
       },
       {
         id: "client-sites-access",
-        title: "Client Sites: installers and access after handing over",
-        summary: "Client Sites opens once your installer application is approved. Apply on the Certified Installers page of the website.",
+        title: "Installer: getting access, and access after handing over",
+        summary: "Installer → My Client Sites → New client site. The first time it asks for installer access; you get a text when it is approved.",
         feature: "client-sites",
         points: [
           "Handing a business over is for good: it becomes the client's and you can no longer open it.",

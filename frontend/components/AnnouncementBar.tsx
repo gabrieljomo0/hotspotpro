@@ -6,7 +6,7 @@
 //  - corner: a small card at the bottom right.
 // "site": the public website. "dashboards": inside every business dashboard. "agents": the agent dashboards (greetings only). "portal": the customers'
 // WiFi login page (its notices come with the portal settings, passed in as `items`).
-// Closing one hides it in this browser until it is edited. One the super admin made "can't be closed"
+// Closing one hides it in this browser until it is edited; on a dashboard the server remembers it for the account, so it never comes back. One the super admin made "can't be closed"
 // has no close button (a pop-up can still be put away, but comes back on the next page open).
 
 import Link from "next/link";
@@ -50,6 +50,16 @@ export function FallingEffect({ effect }: { effect: AnnouncementEffect }) {
 }
 
 const HIDDEN_KEY = "hotspotpro:hidden-announcements";
+/** Snow or confetti already seen on a dashboard: it falls once, the banner stays until it is closed. */
+const FELL_KEY = "hotspotpro:effects-seen";
+function readFell(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(FELL_KEY) ?? "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
 const hiddenKey = (a: LiveAnnouncement) => `${a.id}@${a.updatedAt}`;
 
 function readHidden(): string[] {
@@ -127,6 +137,8 @@ export function AnnouncementBar({ audience, items }: { audience: "site" | "dashb
   // Pop-ups put away for this page view only (ones that can't be closed for good).
   const [putAway, setPutAway] = useState<string[]>([]);
   const [index, setIndex] = useState(0);
+  const [fell, setFell] = useState<string[]>([]);
+  const onDashboard = audience === "dashboards" || audience === "agents";
 
   useEffect(() => {
     if (audience !== "portal") return;
@@ -148,6 +160,7 @@ export function AnnouncementBar({ audience, items }: { audience: "site" | "dashb
       .then((body: { announcements?: LiveAnnouncement[] }) => {
         if (cancelled) return;
         setHidden(readHidden());
+        setFell(readFell());
         setAll(Array.isArray(body.announcements) ? body.announcements : []);
         setReady(true);
       })
@@ -164,7 +177,11 @@ export function AnnouncementBar({ audience, items }: { audience: "site" | "dashb
   const strips = visible.filter((a) => (a.display ?? "strip") === "strip");
   const popup = ready ? visible.find((a) => a.display === "popup") : undefined;
   const corners = ready ? visible.filter((a) => a.display === "corner").slice(0, 2) : [];
-  const falling = ready ? visible.find((a) => a.effect) : undefined;
+  const falling = ready ? visible.find((a) => a.effect && !(onDashboard && fell.includes(a.id))) : undefined;
+  const fallingId = falling?.id;
+  useEffect(() => {
+    if (onDashboard && fallingId) localStorage.setItem(FELL_KEY, JSON.stringify([...readFell().slice(-20), fallingId]));
+  }, [onDashboard, fallingId]);
 
   function close(a: LiveAnnouncement) {
     if (a.dismissible === false) {
@@ -175,9 +192,9 @@ export function AnnouncementBar({ audience, items }: { audience: "site" | "dashb
     localStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
     setHidden(next);
     setIndex(0);
+    if (onDashboard) void fetch("/api/announcements", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: a.id }) }).catch(() => undefined);
   }
 
-  const onDashboard = audience === "dashboards" || audience === "agents";
   const current = strips.length ? strips[Math.min(index, strips.length - 1)] : null;
   const style = current ? kindStyle(current.kind, onDashboard) : null;
   const Icon = style?.icon;

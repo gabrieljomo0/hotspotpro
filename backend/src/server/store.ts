@@ -766,8 +766,8 @@ type Root = {
     textBuyersOff?: boolean;
     /** Texts to business owners the platform does not send (ownerTexts.ts). Missing = all are sent. */
     ownerTextsOff?: string[];
-    /** The super admin's own words for a router or an access point that is off (ownerTexts.ts). Missing = the first wording. */
-    alertWords?: { router?: string; ap?: string };
+    /** The super admin's own words for each automatic text (ownerTexts.ts). Missing = the first wording. */
+    alertWords?: Record<string, string | undefined>;
     /** SMS sold to businesses that have no SMS company of their own. */
     smsBundles?: { id: string; sms: number; price: number }[];
     /** WhatsApp through Arkesel KOVA IQ (see whatsappSend.ts); the token is in the vault. */

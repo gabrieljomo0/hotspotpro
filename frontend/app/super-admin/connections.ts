@@ -32,7 +32,7 @@ export type Connections = {
   groups: Record<Kind, boolean | null>;
   textBuyers: boolean;
   /** Texts to business owners the platform sends when a business has no SMS company of its own. */
-  ownerTexts: { daily: number; texts: { key: string; label: string; about: string; on: boolean }[]; /** The words for a router or access point that is off. */ words: { router: string; ap: string; first: { router: string; ap: string } } };
+  ownerTexts: { daily: number; texts: { key: string; label: string; about: string; on: boolean }[]; /** Each automatic text: the switch it belongs to, its words, the first wording and what can be filled in. */ words: { key: string; of: string; when: string; text: string; first: string; fields: string[] }[] };
   smsSale: {
     bundles: { id: string; sms: number; price: number }[]; holders: { id: string; name: string; left: number; added: number }[];
     currency: string; businesses: { id: string; name: string }[];

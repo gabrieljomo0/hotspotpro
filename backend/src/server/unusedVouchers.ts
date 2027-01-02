@@ -4,7 +4,7 @@
 
 import { ringOwner } from "./bellAlerts";
 import { list, logActivity, type Vch } from "./packages";
-import { said, tellOwner } from "./ownerTexts";
+import { said, tellOwner, words as textWords } from "./ownerTexts";
 import { region } from "./region";
 import { currentTenantId, getState, getTenant, setState } from "./store";
 
@@ -74,7 +74,7 @@ export function checkUnusedVouchers(now = Date.now(), force = false) {
   setState(KEY, { ...n, count: old.length, noticedAtMs: now, deleteAtMs }, "server");
   ringOwner("unusedVouchers", `${words(old.length)} not used for 3 months will be deleted on ${day(deleteAtMs)}. Press Keep on the dashboard if you still need ${old.length === 1 ? "it" : "them"}.`, now);
   const business = getTenant(tenant);
-  tellOwner("unused", `HotspotPro: ${said(business?.name) || "Your business"} has ${words(old.length)} not used for 3 months. ${old.length === 1 ? "It" : "They"} will be deleted on ${day(deleteAtMs)}. To keep ${old.length === 1 ? "it" : "them"}, open your dashboard and press Keep.`);
+  tellOwner("unused", textWords("unused", { business: said(business?.name) || "Your business", count: words(old.length), date: day(deleteAtMs) }));
 }
 
 /** The owner's answer. Returns how many vouchers it was about. */

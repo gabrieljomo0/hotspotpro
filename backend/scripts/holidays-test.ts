@@ -107,7 +107,7 @@ const at = (iso: string) => Date.parse(iso);
     check("a wish without words or with a day that is over is refused", (await ask({ action: "portal", on: true, until: "2099-01-01" })).status === 400 && (await ask({ action: "portal", on: true, title: "Hi", until: "2020-01-01" })).status === 400);
     check("the own wish is saved", (await ask({ action: "portal", on: true, title: "Thank you from {business}", message: "x", sticker: "🎁", effect: "confetti", until: "2099-01-05" })).status === 200);
     const wish = on("2027-03-06T12:00Z", () => a.liveFor("portal", t.id, "Africa/Accra"))[0];
-    check("shown first on its login page as a pop-up, with the name, up to its last day", wish?.title === "Thank you from Ama Wifi" && wish.display === "popup" && portal("2099-01-05T23:00Z")[0] === "Thank you from Ama Wifi" && !portal("2099-01-06T00:10Z").length, wish);
+    check("shown first on its login page as a banner, with the name, up to its last day", wish?.title === "Thank you from Ama Wifi" && wish.display === "strip" && portal("2099-01-05T23:00Z")[0] === "Thank you from Ama Wifi" && !portal("2099-01-06T00:10Z").length, wish);
     await ask({ action: "portal", on: true, title: "merry christmas!", until: "2099-01-05" });
     check("the same wish from both shows once", portal("2027-12-25T12:00Z").join() === "merry christmas!", portal("2027-12-25T12:00Z"));
     check("not on the landing page, nor on dashboards", !shows("site", "2027-02-02T12:00Z").length && !shows("dashboards", "2027-02-02T12:00Z").length);
@@ -120,7 +120,19 @@ const at = (iso: string) => Date.parse(iso);
 
     // ---- wishes of the super admin ----
     const xmas = on("2026-12-26T12:00Z", () => (["site", "dashboards", "portal", "agents"] as const).map((w) => a.liveFor(w, w === "site" ? null : t.id, "Africa/Accra")));
-    check("the calendar is a pop-up in all four places", xmas.every((l) => l.length === 1 && l[0].display === "popup"), xmas);
+    check("one wish in all four places, a banner on the dashboards", xmas.every((l) => l.length === 1) && xmas[1][0].display === "strip" && xmas[3][0].display === "strip", xmas);
+    h.changeHolidays({ action: "settings", display: "popup" });
+    const when = "2027-01-01T12:00Z";
+    check("a pop-up can be chosen for the landing page, never for dashboards", on(when, () => a.liveFor("site", null, "Africa/Accra"))[0]?.display === "popup" && on(when, () => a.liveFor("dashboards", t.id))[0]?.display === "strip");
+    h.changeHolidays({ action: "settings", display: "strip" });
+    // Closed once = gone for that person, on every device, until the next year's.
+    const sees = (who: string, iso: string, as: "dashboards" | "agents" = "dashboards") => on(iso, () => a.liveFor(as, t.id).filter(a.notClosed(who))).map((x) => x.title);
+    const id = on(when, () => a.liveFor("dashboards", t.id))[0]!.id;
+    check("everybody gets the new year wish", sees("me", when).length === 1 && sees("other", when).length === 1);
+    on(when, () => { a.closeNotice("dashboards", t.id, "me", id); a.closeNotice("dashboards", t.id, "me", id); a.closeNotice("dashboards", t.id, "me", "nonsense"); });
+    check("closed: gone for good for that person only", !sees("me", when).length && !sees("me", "2027-01-02T09:00Z").length && sees("other", when).length === 1 && (s.getState("closedNotices")?.value as Record<string, string[]>).me.length === 1);
+    check("next year there is a new one", sees("me", "2028-01-01T12:00Z").length === 1);
+    check("who closed what is not readable", !access.canRead({ ...owner, email: "", exp: 0 } as never, "closedNotices") && !access.canWrite({ ...owner, email: "", exp: 0 } as never, "closedNotices"));
 
     // ---- by itself ----
     texts.length = 0;

@@ -56,7 +56,8 @@ try {
   check("menu switches reach the landing page", r.status === 200 && [s.nav.shop, s.nav.installers, s.nav.team, s.nav.plan, s.nav.schoolghana].every((x) => x === false) && s.nav.pricing === true, s.nav);
   check("an extra menu item shows, a hidden one does not", s.customNav.length === 1 && s.customNav[0].label === "Book us" && s.customNav[0].comingSoon === true, s.customNav);
   const buyer = (await call("POST", "/api/shop/account", { name: "Buyer", phone: "0241112223", reach: "sms" })).cookie;
-  check("a page that is off takes no orders, invoices or applications", (await call("POST", "/api/shop/order", { items: [] }, buyer)).status === 400 && (await call("POST", "/api/plan/estimate", {}, buyer)).body.message?.includes("closed") && (await call("POST", "/api/installers/apply", {}, ama)).body.message?.includes("closed"));
+  check("a page that is off takes no orders or invoices", (await call("POST", "/api/shop/order", { items: [] }, buyer)).status === 400 && (await call("POST", "/api/plan/estimate", {}, buyer)).body.message?.includes("closed"));
+  check("installer access can still be asked for from a dashboard", !/closed/.test((await call("POST", "/api/installers/apply", {}, ama)).body.message ?? "closed"));
   check("a menu address that is no address is refused", (await sup("POST", "site", { action: "save", customNav: [{ label: "Bad", url: "javascript:alert(1)" }] })).status === 400);
   await sup("POST", "site", { action: "save", nav: s0.nav, customNav: [] });
   r = await sup("POST", "site", {

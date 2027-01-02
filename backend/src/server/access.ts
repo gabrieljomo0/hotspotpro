@@ -235,6 +235,7 @@ export function canRead(session: Session, key: string) {
   if (installerKeyHidden(session, key)) return false;
   if (key === "devicePhotos") return false; // pictures: one at a time through /api/routers/device-photo
   if (key === "portalAds" || key === "ownInvoices") return false; // read through /api/business/adverts and /invoices
+  if (key === "closedNotices") return false; // who closed which notice: the server leaves those out by itself
   if (key === "greetingSends") return false; // holds hidden numbers of online buyers: read through /api/greetings
   if (session.st) {
     const staff = staffOf(session);
@@ -244,7 +245,7 @@ export function canRead(session: Session, key: string) {
 }
 
 /** Written by the server only: past sales, points and the network map (/api/routers/map). */
-const SERVER_ONLY = new Set(["portalAds", "ownInvoices", "salesHistory", "loyaltyPoints", "networkMap", "devicePhotos", "stockAlertState", "freeTrials", "agentVoucherAlertLog", "unusedVouchers", "runningOut", "greetingSends", "greetingAuto", "portalWish", "offerOptOuts", "wifiReach", "ownerTexts", "subscriptionTexted"]);
+const SERVER_ONLY = new Set(["closedNotices", "portalAds", "ownInvoices", "salesHistory", "loyaltyPoints", "networkMap", "devicePhotos", "stockAlertState", "freeTrials", "agentVoucherAlertLog", "unusedVouchers", "runningOut", "greetingSends", "greetingAuto", "portalWish", "offerOptOuts", "wifiReach", "ownerTexts", "subscriptionTexted"]);
 
 export function canWrite(session: Session, key: string) {
   if (SERVER_ONLY.has(key) || installerKeyLocked(session, key) || moneyKeyLocked(session, key) || (defaultLoginLocked(key) && onDefaultLogin(session))) return false;

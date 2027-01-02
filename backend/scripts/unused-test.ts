@@ -25,7 +25,7 @@ const D = 86_400_000;
     s.setState("vouchers", [V("NEW", 5), V("ALMOST", 89), V("OLD1", 91), V("OLD2", 200), V("USED", 200, { status: "Used", activatedAtMs: now - 100 * D }), V("SOLD", 200, { soldByHandMs: now - 150 * D }), V("HELD", 200, { hold: "paused" })], "t");
     look(now, true); await new Promise((r) => setTimeout(r, 50));
     check("a notice for the two old ones, for 14 days", notice().count === 2 && Math.round((notice().deleteAtMs! - now) / D) === 14, notice());
-    check("one text to the owner, with how many and when", texts.length === 1 && /has 2 vouchers not used for 3 months\. They will be deleted on \d+ \w+ 20\d\d\./.test(texts[0]), texts);
+    check("one text to the owner, with how many and when", texts.length === 1 && /has 2 vouchers not used for 3 months, to be deleted on \d+ \w+ 20\d\d\./.test(texts[0]), texts);
     check("and one in the bell", get<{ message: string }[]>("alertEvents")?.filter((e) => /not used for 3 months/.test(e.message)).length === 1);
     look(now + 3 * D, true);
     check("no second text, nothing deleted yet", texts.length === 1 && codes().includes("OLD1"));

@@ -23,7 +23,7 @@ export type Me = {
   moneyLocked?: boolean;
   /** Still on the default password their installer gave them: money and staff wait until they choose their own. */
   defaultLogin?: { email: string; phone: string } | null;
-  /** An approved installer (or the super admin): may use Client Sites. */
+  /** An approved installer (or the super admin): may build client sites. Others can ask for it there. */
   installs?: boolean;
   /** The same business, for somebody its owner added. */
   setUpFor?: boolean;
@@ -101,7 +101,7 @@ export function staffMenu(me: Me | null | undefined): { hide: Set<string>; netwo
   if (!role) return { hide: new Set(), network: false, settingsItems: null };
   const perms = me?.staff?.perms ?? {};
   const can = (k: keyof typeof perms) => role === "administrator" || perms[k] === true;
-  const hide = new Set(["Client Sites"]);
+  const hide = new Set(["Installer"]);
   if (!can("money")) ["Revenue", "Analysis", "Marketing"].forEach((t) => hide.add(t));
   // No router set-up or commands: no Configuration. Customer Support keeps "My Network" (see routers and their passwords).
   const routerWork = can("routers") || can("commands");

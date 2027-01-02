@@ -53,7 +53,7 @@ export function setPortalWish(b: Record<string, unknown>): string | null {
 export function liveWish(now = Date.now()) {
   const w = portalWish();
   if (!w?.on || !wishesOn() || !greetingsAllowed() || localDay(now, region().timezone) > w.until) return null;
-  return { id: "own-wish", title: fill(w.title), message: fill(w.message), updatedAt: w.updatedAt, kind: "greeting" as const, display: "popup" as const, dismissible: true, sticker: w.sticker || undefined, effect: w.effect as "snow" | "confetti" | "hearts" | undefined };
+  return { id: "own-wish", title: fill(w.title), message: fill(w.message), updatedAt: w.updatedAt, kind: "greeting" as const, display: "strip" as const, dismissible: true, sticker: w.sticker || undefined, effect: w.effect as "snow" | "confetti" | "hearts" | undefined };
 }
 
 /** The owner, and system users who may change settings: texts cost the business money. */

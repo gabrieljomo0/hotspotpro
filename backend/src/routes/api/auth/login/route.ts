@@ -96,7 +96,7 @@ export async function POST(request: Request) {
     const admin = await verifyAdmin(email, password);
     if (admin && admin.role === "installer") {
       // Installer-only accounts were replaced by Client Sites inside every normal account.
-      return fail("Installer accounts are no longer used. Create a normal account; Client Sites is in its menu.", 403);
+      return fail("Installer accounts are no longer used. Create a normal account; Installer is in its menu.", 403);
     }
     if (admin) {
       const isSuper = admin.role === "superadmin";

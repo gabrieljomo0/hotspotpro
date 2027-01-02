@@ -2,7 +2,7 @@
 // for everyone signed in to a business dashboard ("what's coming up", offers, maintenance).
 
 import crypto from "node:crypto";
-import { listTenants, platformSettings, setPlatformSettings, type AnnouncementRecord } from "./store";
+import { getState, listTenants, platformSettings, setPlatformSettings, setState, type AnnouncementRecord } from "./store";
 import { countryOfZone, holidaySettings, holidaysNow } from "./holidays";
 import { liveWish } from "./greetings";
 import { acceptsPlatformAds } from "./portalAds";
@@ -58,6 +58,21 @@ export function isLive(a: AnnouncementRecord, now = Date.now()) {
 const forBusiness = (a: AnnouncementRecord, tenantId: string | null | undefined) =>
   !a.tenantIds?.length || (!!tenantId && a.tenantIds.includes(tenantId));
 
+/** Wishes never stand in front of somebody's work: on the dashboards they are a banner at the top. */
+const inside = (audience: Audience) => audience === "dashboards" || audience === "agents";
+
+/** What this person closed on a dashboard. Remembered for the account, so it does not come back on another phone or browser. */
+const CLOSED = "closedNotices";
+const closedBy = (sub: string) => ((getState(CLOSED)?.value as Record<string, string[]> | undefined)?.[sub] ?? []);
+const closeKey = (a: { id: string; updatedAt: string }) => `${a.id}@${a.updatedAt}`;
+export const notClosed = (sub: string) => { const gone = closedBy(sub); return (a: { id: string; updatedAt: string; dismissible?: boolean }) => a.dismissible === false || !gone.includes(closeKey(a)); };
+export function closeNotice(audience: Audience, tenantId: string, sub: string, id: string) {
+  const a = liveFor(audience, tenantId).find((x) => x.id === id);
+  if (!a || a.dismissible === false || closedBy(sub).includes(closeKey(a))) return;
+  const all = (getState(CLOSED)?.value ?? {}) as Record<string, string[]>;
+  setState(CLOSED, { ...all, [sub]: [...closedBy(sub).slice(-40), closeKey(a)] }, "server");
+}
+
 /** The calendar's greetings for one audience. Dashboards and portals follow the business's country, the landing
  *  page the visitor's time zone. */
 function calendarFor(audience: Audience, tenantId: string | null | undefined, zone: string | null | undefined, now: number) {
@@ -69,7 +84,7 @@ function calendarFor(audience: Audience, tenantId: string | null | undefined, zo
     .map((h) => ({
       // Closed in a browser: stays closed until the words change.
       id: `hol_${h.id}_${h.date.slice(0, 4)}`, title: h.title, message: h.message, updatedAt: h.title + h.message,
-      kind: "greeting" as const, display: s.display ?? ("popup" as const), dismissible: true, sticker: h.sticker || undefined, effect: h.effect || undefined,
+      kind: "greeting" as const, display: inside(audience) ? ("strip" as const) : s.display ?? ("strip" as const), dismissible: true, sticker: h.sticker || undefined, effect: h.effect || undefined,
       holiday: h.id,
     }));
 }
@@ -93,7 +108,8 @@ function postedFor(audience: Audience, tenantId?: string | null) {
     .slice(0, 5)
     .map(({ id, title, message, linkUrl, linkLabel, updatedAt, kind, display, dismissible, imageUrl, endsAt, sticker, effect, video }) => ({
       id, title, message, linkUrl, linkLabel, updatedAt, endsAt,
-      kind: kind ?? "info", display: display ?? "strip", dismissible: dismissible !== false,
+      kind: kind ?? "info", display: inside(audience) && kind === "greeting" && (title || message) && !imageUrl && !video ? "strip" : display ?? "strip",
+      dismissible: dismissible !== false || (inside(audience) && kind === "greeting"),
       // An uploaded picture is served from its own address so the list stays small.
       imageUrl: imageUrl && DATA_IMAGE.test(imageUrl) ? `/api/site-image?announcement=${encodeURIComponent(id)}&v=${updatedAt}` : imageUrl,
       sticker, effect,

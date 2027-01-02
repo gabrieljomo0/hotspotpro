@@ -97,9 +97,9 @@ export function ago(iso: string | null | undefined) {
 
 /** A white box with an optional title. Its content gets an inner margin, except a table (which sits
  *  edge to edge) or when `flush` is passed because the content brings its own margins. */
-export function Card({ title, subtitle, action, flush, children }: { title?: string; subtitle?: string; action?: ReactNode; flush?: boolean; children: ReactNode }) {
+export function Card({ title, subtitle, action, flush, bar, children }: { /** Has a bar that stays at the bottom of the screen. */ bar?: boolean; title?: string; subtitle?: string; action?: ReactNode; flush?: boolean; children: ReactNode }) {
   return (
-    <section className="mb-4 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:mb-6">
+    <section className={`mb-4 ${bar ? "overflow-clip" : "overflow-hidden"} rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:mb-6`}>
       {(title || action) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 md:px-5 md:py-4">
           <div className="min-w-0">

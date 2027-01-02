@@ -3,7 +3,7 @@ import { ringOwner } from "@/server/bellAlerts";
 import { portalConfigFor } from "@/server/hotspotPages";
 import { clientIp, limited } from "@/server/limit";
 import { logActivity } from "@/server/packages";
-import { said, tellOwner } from "@/server/ownerTexts";
+import { said, tellOwner, words } from "@/server/ownerTexts";
 import { findRouterByToken } from "@/server/provision";
 
 // Public: the Feedback button on the login page. It goes to the owner's bell and the Activity log.
@@ -20,6 +20,6 @@ export async function POST(request: Request) {
   logActivity(line, "User", router.ip);
   ringOwner("customerFeedback", line);
   // Their words stay in the bell: anyone on the WiFi can type them.
-  tellOwner("feedback", `HotspotPro: a customer on ${said(where)} sent you feedback. Read it in the bell on your dashboard.`);
+  tellOwner("feedback", words("feedback", { router: said(where) }));
   return NextResponse.json({ ok: true });
 }

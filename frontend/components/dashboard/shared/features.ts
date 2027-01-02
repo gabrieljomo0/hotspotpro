@@ -81,10 +81,10 @@ export const FEATURES: Feature[] = [
   },
   {
     key: "client-sites",
-    name: "Client Sites",
+    name: "Installer",
     about: "Businesses an installer sets up and manages for their clients.",
     tryHref: "/dashboards/client-sites",
-    sections: ["Client Sites"],
+    sections: ["Installer"],
     paths: ["/dashboards/client-sites"],
     steps: LOOK_STEPS,
   },

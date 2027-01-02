@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { aiKeyOnServer, aiSupportConfigured, askAiSupport, checkAiKey } from "@/server/aiSupport";
 import { verifyPassword, type Session } from "@/server/auth";
 import { billingCurrency, monthlyPrice, monthlyPriceChosen, paystackEnabled, paystackKey, setMonthlyPrice } from "@/server/billing";
-import { groupKind, inviteLinks, WELCOME_KINDS, WELCOME_TEXT, welcomeSettings } from "@/server/groupInvites";
+import { groupKind, inviteLinks, WELCOME_KINDS, WELCOME_TEXT, welcomeSample, welcomeSettings } from "@/server/groupInvites";
 import { EXTRAS, pricing, setPricing } from "@/server/pricing";
 import { limited } from "@/server/limit";
 import { mailConfig, sendMailDetailed } from "@/server/mail";
@@ -11,7 +11,7 @@ import { checkPaystackKey } from "@/server/payments";
 import { SMS_GATEWAYS, arkeselBalance, senderMax, sendSms, type SmsSettings } from "@/server/sms";
 import { giveSms, saveSmsBundles, smsBundles, smsHolders } from "@/server/smsCredit";
 import { ORG_ID, saveWhatsApp, sendWhatsApp, whatsappInboxes, whatsappSettings, whatsappTemplates, WHATSAPP_USES, type WhatsAppUse } from "@/server/whatsappSend";
-import { alertWordsView, isOwnerText, PLATFORM_DAILY, platformTextsView, setPlatformText, setAlertWord } from "@/server/ownerTexts";
+import { isOwnerText, isWordKey, PLATFORM_DAILY, platformTextsView, sampleWords, setPlatformText, setWords, WORDS_MAX, wordsProblem, wordsView } from "@/server/ownerTexts";
 import { saveShopPay, shopPay } from "@/server/shop";
 import { siteView } from "@/server/siteSettings";
 import { addAudit, getState, listAccounts, listTenants, platformSettings, setPlatformSettings, setState, withTenant } from "@/server/store";
@@ -64,7 +64,7 @@ function view() {
     groups: inviteGroups(),
     // Who the platform texts besides new accounts, and the SMS it sells to businesses.
     textBuyers: !platformSettings().textBuyersOff,
-    ownerTexts: { daily: PLATFORM_DAILY, texts: platformTextsView(), words: alertWordsView() },
+    ownerTexts: { daily: PLATFORM_DAILY, texts: platformTextsView(), words: wordsView() },
     smsSale: { bundles: smsBundles(), holders: smsHolders(), currency: billingCurrency(), businesses: listTenants().filter((t) => t.id !== superAccount()?.tenantId).map((t) => ({ id: t.id, name: t.name })) },
     whatsapp: { ...keyInfo("whatsapp", false), ...whatsappSettings(), uses: WHATSAPP_USES },
   };
@@ -211,7 +211,13 @@ export async function POST(request: Request) {
       const to = text("to", 20);
       if (to.replace(/\D/g, "").length < 9) return fail("Enter your phone number.");
       if (limited(`sms-test|${guard.sub}`, 5, 60_000)) return fail("Wait a minute before testing again.", 429);
-      const r = await withTenant(me.tenantId, () => sendSms(to, "HotspotPro: test message. Your SMS account works."));
+      // One of the automatic messages, as somebody would get it: saved, or still being written.
+      const own = text("text", WORDS_MAX).replace(/\s+/g, " "), welcome = WELCOME_KINDS.find((k) => `welcome:${k}` === body.message);
+      if (body.message !== undefined && !welcome && !isWordKey(body.message)) return fail("Unknown text.");
+      const no = own && isWordKey(body.message) ? wordsProblem(body.message, own) : null;
+      if (no) return fail(no);
+      const words = welcome ? welcomeSample(welcome, own) : isWordKey(body.message) ? sampleWords(body.message, own) : "HotspotPro: test message. Your SMS account works.";
+      const r = await withTenant(me.tenantId, () => sendSms(to, words));
       return r.ok ? NextResponse.json({ ok: true }) : fail(r.detail, 502);
     }
     case "email": {
@@ -277,12 +283,27 @@ export async function POST(request: Request) {
       setPlatformText(body.key, body.on === true);
       log(`switched the text to business owners "${body.key}" ${body.on === true ? "on" : "off"}`);
       break;
-    case "alert-words": {
-      const kind = (["router", "ap"] as const).find((k) => k === body.kind);
-      if (!kind) return fail("Unknown text.");
-      const no = setAlertWord(kind, text("text", 400));
-      if (no) return fail(no);
-      log(`changed the text sent when ${kind === "ap" ? "an access point" : "a router"} goes off`);
+    // The form with every automatic message: { texts: { "welcome:owner": "...", router: "...", ... } }, only the changed ones.
+    case "messages": {
+      const given = Object.entries((body.texts ?? {}) as Record<string, unknown>).map(([key, v]) => [key, String(v ?? "").replace(/\s+/g, " ").trim().slice(0, WORDS_MAX)] as const);
+      if (!given.length) return fail("Nothing was changed.");
+      const welcomeOf = (key: string) => WELCOME_KINDS.find((k) => `welcome:${k}` === key);
+      // All or nothing: one that is wrong must not leave half of them saved.
+      for (const [key, words] of given) {
+        if (!welcomeOf(key) && !isWordKey(key)) return fail("Unknown text.");
+        const no = !words ? null : words.length < 5 ? "Write the message first." : isWordKey(key) ? wordsProblem(key, words) : null;
+        const of = isWordKey(key) ? wordsView().find((w) => w.key === key) : null;
+        const name = of ? [platformTextsView().find((t) => t.key === of.of)?.label ?? "Voucher bought online", of.when].filter(Boolean).join(", ") : `New ${key.slice(8)}`;
+        if (no) return fail(`${name}: ${no}`);
+      }
+      const welcome = { ...(platformSettings().welcome ?? {}) };
+      for (const [key, words] of given) {
+        const kind = welcomeOf(key);
+        if (kind) welcome[kind] = { ...welcomeSettings()[kind], text: words || WELCOME_TEXT[kind] };
+        else if (isWordKey(key)) setWords(key, words);
+      }
+      setPlatformSettings({ welcome });
+      log(`changed the words of ${given.length} automatic message${given.length === 1 ? "" : "s"}`);
       break;
     }
     case "sms-bundles": {

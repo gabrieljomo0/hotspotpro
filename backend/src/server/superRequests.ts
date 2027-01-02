@@ -57,7 +57,7 @@ export function requestItems(now = Date.now()): RequestItem[] {
   }
   for (const a of listInstallerApps()) out.push({
     key: `installer:${a.id}`, kind: "installer", id: a.id, at: a.createdAt, from: a.name, contact: person(a.name, a.phone, a.email),
-    what: "Wants to be a certified installer", detail: [a.business, [a.town, a.region].filter(Boolean).join(", "), a.brands.join(", ")].filter(Boolean).join(" · "), amount: null,
+    what: "Wants installer access", detail: [a.business, [a.town, a.region].filter(Boolean).join(", "), a.brands.join(", ")].filter(Boolean).join(" · "), amount: null,
     waiting: a.status === "pending", state: a.status === "pending" ? "Waiting" : cap(a.status),
   });
   for (const r of listReviews()) {

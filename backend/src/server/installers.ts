@@ -23,7 +23,7 @@ export function requireInstaller(request: Request): Session | NextResponse {
 export function requireApproved(request: Request): Session | NextResponse {
   const session = requireInstaller(request);
   if (session instanceof Response || mayInstall(session.sub)) return session;
-  return NextResponse.json({ message: "Client Sites is for approved installers. Apply first: it opens when you are approved.", apply: true }, { status: 403 });
+  return NextResponse.json({ message: "This is for approved installers. Ask for access first: it opens when you are approved.", apply: true }, { status: 403 });
 }
 
 export function isResponse(value: unknown): value is NextResponse {

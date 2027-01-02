@@ -64,7 +64,7 @@ Analysis
 Marketing
 - Wish Customers (premium): text a greeting or an offer to customers who used vouchers here or bought online, and show a wish on your own login page.
 - Point of Sale (sell vouchers at the counter), Orders, Transactions, Top Sellers and Reports for shop sales.
-Client Sites: hotspots you manage for other businesses.
+Installer, My Client Sites: WiFi businesses you build for clients. Press New client site; the first time it asks for installer access, which HotspotPro approves.
 Settings: System Settings (business details, payments, SMS, hotspot page and more), System Users and Roles (staff who can sign in and what they may do), Activity Logs (who did what), and Documentation (guides).
 At the bottom of the sidebar: Theme (dashboard colours), AI support (this chat) and Contact Support.
 

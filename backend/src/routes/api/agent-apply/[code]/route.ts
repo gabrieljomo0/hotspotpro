@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { said, tellOwner } from "@/server/ownerTexts";
+import { said, tellOwner, words } from "@/server/ownerTexts";
 import { hashPassword } from "@/server/auth";
 import { clientIp, limited } from "@/server/limit";
 import { addAudit, forEachTenant, getState, setState } from "@/server/store";
@@ -92,7 +92,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
       ...requests,
     ].slice(0, 200), "portal");
     addAudit({ type: "agent-application", text: `${hit.row.name ?? username} finished their agent application`, tenantId: tenant.id, actor: "portal" });
-    tellOwner("agentApplied", `HotspotPro: ${said(hit.row.name) || "Someone"} wants to be your agent. Open Agents on your dashboard to approve or refuse.`);
+    tellOwner("agentApplied", words("agentApplied", { name: said(hit.row.name) || "Someone" }));
     return NextResponse.json({ ok: true, business: hit.business });
   }).find(Boolean) ?? NextResponse.json({ message: "Could not save. Try again." }, { status: 500 });
 }
